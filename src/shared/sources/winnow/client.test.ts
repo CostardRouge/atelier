@@ -938,3 +938,49 @@ describe('app token mode', () => {
     expect(sameSite('atelier.example.org', 'winnow.other.org')).toBe(false);
   });
 });
+
+describe('the hand-off calls (Winnow #364)', () => {
+  const ID = '0b8c8f9e-2a1d-4c3e-9f6a-1b2c3d4e5f60';
+  const target = { kind: 'roll', id: 'r1', title: 'Noosa edits', route: '/develop/noosa-edits-r1' };
+
+  it('reads a hand-off, and a foreign id is notfound', async () => {
+    const row = { id: ID, scope: 'session', assets: [], counts: { photo: 0, video: 0 } };
+    const fetchImpl = vi.fn<FetchLike>(async () => ok(row));
+    expect(await client(fetchImpl).handoff(ID)).toEqual(row);
+    expect(fetchImpl.mock.calls[0][0]).toBe(`${BASE}/api/handoffs/${ID}`);
+    await expect(client(async () => new Response('', { status: 404 })).handoff(ID)).rejects.toMatchObject({
+      kind: 'notfound',
+    });
+  });
+
+  it('claims with the pointer as JSON, which forces the preflight', async () => {
+    const fetchImpl = vi.fn<FetchLike>(async () => ok({ claimed_at: 'now' }));
+    await client(fetchImpl).claimHandoff(ID, target);
+    const [url, init] = fetchImpl.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`${BASE}/api/handoffs/${ID}/claim`);
+    expect(init.method).toBe('POST');
+    expect(new Headers(init.headers).get('content-type')).toBe('application/json');
+    expect(JSON.parse(init.body as string)).toEqual(target);
+  });
+
+  it('registers a document of ours with its ids and the tool', async () => {
+    const fetchImpl = vi.fn<FetchLike>(async () => ok({ id: 'h', count: 2, added: 2, skipped: 0 }));
+    expect(await client(fetchImpl).registerDocument([3, 1], target, 'develop')).toEqual({
+      id: 'h',
+      count: 2,
+      added: 2,
+      skipped: 0,
+    });
+    const [url, init] = fetchImpl.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`${BASE}/api/handoffs/register`);
+    expect(JSON.parse(init.body as string)).toEqual({ asset_ids: [3, 1], target, tool_hint: 'develop' });
+  });
+
+  it('never replays a claim the network lost — it may have landed', async () => {
+    const fetchImpl = vi.fn<FetchLike>(async () => {
+      throw new TypeError('Failed to fetch');
+    });
+    await expect(client(fetchImpl).claimHandoff(ID, target)).rejects.toMatchObject({ kind: 'unreachable' });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+});

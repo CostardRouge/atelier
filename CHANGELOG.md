@@ -11,6 +11,12 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 
 ### Added
 
+- **Open in Atelier** from Winnow: a link from Winnow's *Open in Atelier…* lands on a screen that shows what came and
+  sends it to **Develop** (a roll), the **Studio** (a project, the media fetched into the Library) or **Trips** (a trip
+  over the days they were shot) — a new one, or added to one already started (the one chosen in Winnow is
+  pre-selected) — after asking to allow the instance when this browser has not yet. Winnow's *In Atelier* list on the
+  folder then links back to it, and lists the rolls filled from Atelier's own Winnow picker too.
+
 - Develop: **⇧L** levels the picture from any tab (Auto level; pressed again, the crop from before comes back), and
   **Same angle on…** under Straighten writes the angle alone onto the selected pictures — or the rest of the roll —
   each keeping its own crop.
