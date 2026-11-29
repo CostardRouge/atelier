@@ -9,6 +9,8 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 
 ## [Unreleased]
 
+## [1.13.0] - 2026-11-29 — Graphite
+
 ### Added
 
 - **Open in Atelier** from Winnow: a link from Winnow's *Open in Atelier…* lands on a screen that shows what came and
