@@ -226,6 +226,29 @@ export function handoffDocName(h: Pick<WinnowHandoff, 'session' | 'assets' | 'sc
   return `Roll · ${DAY_FORMAT.format(now)}`;
 }
 
+/**
+ * A hand-off that holds stills AND videos can SPLIT when it goes to Develop:
+ * the stills make (or join) the roll, the videos a Studio project of their own
+ * — the person's choice on the screen, clips on the roll staying the default
+ * (2026-11-29, his « go with A, then build B »).
+ */
+export function canSplit(h: Pick<WinnowHandoff, 'counts'>): boolean {
+  return h.counts.photo > 0 && h.counts.video > 0;
+}
+
+/** The hand-off cut by kind, each half counted from its own frames. */
+export function splitByKind(h: WinnowHandoff): { photos: WinnowHandoff; videos: WinnowHandoff } {
+  const half = (video: boolean): WinnowHandoff => {
+    const assets = h.assets.filter((a) => (a.media_type === 'video') === video);
+    return {
+      ...h,
+      assets,
+      counts: { photo: video ? 0 : assets.length, video: video ? assets.length : 0 },
+    };
+  };
+  return { photos: half(false), videos: half(true) };
+}
+
 /** The document a claimed or continued hand-off points at, for the "Add to «…»" choice. */
 export function preselectedTarget(h: Pick<WinnowHandoff, 'continues' | 'target'>, kind: string): HandoffTarget | null {
   const t = h.continues?.target ?? h.target;

@@ -8,6 +8,7 @@ import { refreshCapabilitiesOnce } from '../shared/sources/winnow/refresh-capabi
 import WinnowThumb from '../shared/sources/winnow/WinnowThumb';
 import {
   HANDOFF_TOOLS,
+  canSplit,
   handoffDays,
   handoffDocName,
   handoffPath,
@@ -21,7 +22,7 @@ import {
 } from '../shared/sources/winnow/handoff';
 import { DEFAULT_SOURCE_ID } from '../shared/sources/source';
 import { useAssetLibrary } from '../shared/library/AssetLibraryContext';
-import { DESTINATIONS, type TargetDoc } from './handoff-targets';
+import { DESTINATIONS, landSplit, type Landed, type SplitLanded, type TargetDoc } from './handoff-targets';
 import { startTask, type TaskHandle } from '../shared/tasks/tasks';
 
 /** How many tiles the contact strip draws before "+N more". */
@@ -268,6 +269,10 @@ function Confirm({ handoff: h, client, source }: { handoff: WinnowHandoff; clien
   const [busy, setBusy] = useState<string | null>(null);
   const [ratio, setRatio] = useState<number | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  // Where a mixed hand-off's videos go when Develop takes it: clips on the
+  // roll (the default), or a Studio project of their own (`landSplit`).
+  const [videosTo, setVideosTo] = useState<'roll' | 'studio'>('roll');
+  const [done, setDone] = useState<SplitLanded | null>(null);
   const preset = dest ? preselectedTarget(h, dest.kind) : null;
   const remote = dest ? dest.keptOn(source) : null;
 
@@ -302,6 +307,8 @@ function Confirm({ handoff: h, client, source }: { handoff: WinnowHandoff; clien
   const presetMissing = preset && docs && !docs.some((d) => d.id === preset.id);
   const fits = tool ? toolFit(tool, h) : null;
   const canGo = !busy && !!dest && fits?.ok === true && (into.kind === 'new' ? name.trim() !== '' : !!target);
+  const mixed = dest?.tool === 'develop' && canSplit(h);
+  const split = mixed && videosTo === 'studio';
 
   async function go() {
     if (!canGo || !dest) return;
@@ -326,16 +333,27 @@ function Confirm({ handoff: h, client, source }: { handoff: WinnowHandoff; clien
       return rows;
     };
     progress('Starting…');
+    const claim = async (landed: Landed) => {
+      if (landed.claimsItself) return;
+      progress(`Telling ${source} where it went…`);
+      const pointer = handoffTarget(dest.kind, landed.id, landed.name || name, landed.route);
+      // The document stands either way; a claim that does not land only
+      // costs Winnow's link back.
+      if (pointer) await client.claimHandoff(h.id, pointer).catch(() => undefined);
+    };
     try {
       const input = { handoff: h, client, source, rows: rowsOf, addFiles: lib.addFiles, progress };
-      const landed = into.kind === 'doc' && target ? await dest.addTo(input, target.id) : await dest.make(input, name, keepOn);
-      if (!landed.claimsItself) {
-        progress(`Telling ${source} where it went…`);
-        const pointer = handoffTarget(dest.kind, landed.id, landed.name || name, landed.route);
-        // The document stands either way; a claim that does not land only
-        // costs Winnow's link back.
-        if (pointer) await client.claimHandoff(h.id, pointer).catch(() => undefined);
+      if (split) {
+        // Two documents: the person opens the one they want from here.
+        const made = await landSplit(input, { name, keepOn, addToRoll: into.kind === 'doc' && target ? target.id : null });
+        await claim(made.roll);
+        setBusy(null);
+        setRatio(null);
+        setDone(made);
+        return;
       }
+      const landed = into.kind === 'doc' && target ? await dest.addTo(input, target.id) : await dest.make(input, name, keepOn);
+      await claim(landed);
       progress(`Opening ${dest.label}…`);
       landed.open();
     } catch (err) {
@@ -351,6 +369,8 @@ function Confirm({ handoff: h, client, source }: { handoff: WinnowHandoff; clien
   const on = 'border-ink bg-surface';
   const off = 'border-line bg-transparent';
   const field = 'px-2.5 py-1.5 rounded-[8px] border border-line-strong bg-paper text-sm';
+
+  if (done) return <SplitDone made={done} source={source} />;
 
   return (
     <>
@@ -406,7 +426,11 @@ function Confirm({ handoff: h, client, source }: { handoff: WinnowHandoff; clien
                 />
                 <span className="text-sm font-semibold">{t.label}</span>
                 <span className="text-xs text-muted">{fit.ok ? t.blurb : fit.why}</span>
-                {fit.ok && fit.note && <span className="text-xs text-ink">{fit.note}</span>}
+                {fit.ok && fit.note && (
+                  <span className="text-xs text-ink">
+                    {t.id === 'develop' && split ? `${plural(h.counts.video, 'video goes', 'videos go')} to a Studio project` : fit.note}
+                  </span>
+                )}
               </label>
             );
           })}
@@ -482,6 +506,33 @@ function Confirm({ handoff: h, client, source }: { handoff: WinnowHandoff; clien
               new {dest.noun} instead.
             </p>
           )}
+          {mixed && (
+            <div className="flex flex-col gap-1.5 mt-1">
+              <span className={legend}>The {plural(h.counts.video, 'video', 'videos')}</span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {(
+                  [
+                    ['roll', 'Clips on the roll', 'Graded with the photos: colour, look and crop.'],
+                    ['studio', 'A Studio project', 'Their own project, under the same name, ready to cut.'],
+                  ] as const
+                ).map(([value, title, blurb]) => (
+                  <label key={value} className={`${label} ${videosTo === value ? on : off}`}>
+                    <input
+                      type="radio"
+                      name="handoff-videos"
+                      checked={videosTo === value}
+                      disabled={!!busy}
+                      onChange={() => setVideosTo(value)}
+                    />
+                    <span className="flex flex-col gap-0.5">
+                      <span className="text-sm font-semibold">{title}</span>
+                      <span className="text-xs text-muted">{blurb}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
           {dest.tool === 'studio' && (
             <p className="m-0 text-xs text-muted">
               The {n(total)} proxies are fetched into the Library first, then the project opens on them.
@@ -494,7 +545,15 @@ function Confirm({ handoff: h, client, source }: { handoff: WinnowHandoff; clien
 
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" className={buttonClass('primary')} disabled={!canGo} onClick={() => void go()}>
-          {busy ? 'Working…' : dest ? dest.verb(target, total) : 'Open'}
+          {busy
+            ? 'Working…'
+            : split
+              ? target
+                ? `Add ${n(h.counts.photo)} to «${target.name}», ${n(h.counts.video)} to a project`
+                : 'Make the roll and the project'
+              : dest
+                ? dest.verb(target, total)
+                : 'Open'}
         </button>
         {!busy && (
           <>
@@ -506,6 +565,43 @@ function Confirm({ handoff: h, client, source }: { handoff: WinnowHandoff; clien
         )}
       </div>
       {busy && <RunLine words={busy} ratio={ratio} />}
+    </>
+  );
+}
+
+/**
+ * After a split: two documents, so the person picks which to open — the roll
+ * first (the tool they chose). The project's clips were fetched into THIS
+ * tab's Library, which a reload empties (the Studio destination's rule: a
+ * project made from a hand-off records no refs), so it says so.
+ */
+function SplitDone({ made, source }: { made: SplitLanded; source: string }) {
+  const { roll, project } = made;
+  return (
+    <>
+      <Head kicker={`From ${source}`} title={project ? 'A roll and a project' : 'A roll'}>
+        «{roll.name}» in Develop — {plural(made.photos, 'photo', 'photos')}
+        {project && ` · «${project.name}» in the Studio — ${plural(made.videos, 'clip', 'clips')}`}
+      </Head>
+      {made.projectProblem && <p className="m-0 text-sm text-danger">No project: {made.projectProblem}</p>}
+      {roll.claimsItself && (
+        <p className="m-0 text-sm text-muted">The photos join «{roll.name}» when it opens.</p>
+      )}
+      {project && (
+        <p className="m-0 text-sm text-muted">
+          The clips are in this tab’s Library: open the project before closing the tab.
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="button" className={buttonClass('primary')} onClick={roll.open}>
+          Open the roll
+        </button>
+        {project && (
+          <button type="button" className={buttonClass('default')} onClick={project.open}>
+            Open the project
+          </button>
+        )}
+      </div>
     </>
   );
 }

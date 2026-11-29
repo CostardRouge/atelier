@@ -15,6 +15,9 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
   rolls, atlases, mosaics, recaps — offers your storage beside this browser and your Winnow: *Keep on* moves a
   document there, and it reopens on your iPhone, iPad or another computer signed in. Only the document travels,
   never a photo or a clip; signed out, nothing is asked of the storage.
+- Open in Atelier: when photos and videos come together and go to Develop, you choose where the videos go — **clips
+  on the roll**, as before, or **a Studio project** of their own under the same name. One confirmation makes both, a
+  closing screen opens either, and Winnow's *In Atelier* list shows both documents.
 
 ### Changed
 

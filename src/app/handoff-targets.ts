@@ -23,7 +23,15 @@
 import type { WinnowClient, WinnowAssetRow } from '../shared/sources/winnow/client';
 import { DOCS_APP } from '../shared/sources/winnow/client';
 import { materialize, rowMediaRef } from '../shared/sources/winnow/materialize';
-import { coverSpan, handoffDays, type HandoffTool, type WinnowHandoff } from '../shared/sources/winnow/handoff';
+import {
+  coverSpan,
+  handoffDays,
+  handoffTarget,
+  splitByKind,
+  type HandoffTool,
+  type WinnowHandoff,
+} from '../shared/sources/winnow/handoff';
+import { getWinnowConnection } from '../shared/sources/winnow/store';
 import { remoteFor, type RemoteSource } from '../shared/sources/doc-remote';
 import { newSyncRecord, reduceSync, reopenRecord } from '../shared/sources/doc-sync';
 import { DEFAULT_SOURCE_ID } from '../shared/sources/source';
@@ -305,3 +313,71 @@ const roadtrip: Destination = {
 };
 
 export const DESTINATIONS: Readonly<Record<WiredTool, Destination>> = { develop, studio, roadtrip };
+
+/** What a split made: the roll, and the project unless its clips would not come. */
+export interface SplitLanded {
+  roll: Landed;
+  project: Landed | null;
+  /** Why there is no project (no proxy came); the roll stands either way. */
+  projectProblem: string | null;
+  photos: number;
+  videos: number;
+}
+
+/**
+ * A mixed hand-off SPLIT (`canSplit`): the stills make or join the roll as
+ * Develop always does, then the videos' proxies come into the Library and a
+ * Studio project of their own is made under the roll's name. The roll goes
+ * FIRST — it is quick and it is what the person chose; a project whose clips
+ * will not come is said, never the end of the run.
+ *
+ * The roll claims the hand-off (the caller does it, or the open roll's intent
+ * does, as without a split); the project is REGISTERED with the videos' ids,
+ * so Winnow's *In Atelier* lists both documents under the folder. Kept where
+ * the roll is when the instance keeps projects, else in this browser.
+ */
+export async function landSplit(
+  input: LandingInput,
+  opts: { name: string; keepOn: string; addToRoll: string | null },
+): Promise<SplitLanded> {
+  const all = await input.rows();
+  const { photos, videos } = splitByKind(input.handoff);
+  const photoInput: LandingInput = {
+    ...input,
+    handoff: photos,
+    rows: async () => all.filter((r) => r.media_type !== 'video'),
+  };
+  const videoInput: LandingInput = {
+    ...input,
+    handoff: videos,
+    rows: async () => all.filter((r) => r.media_type === 'video'),
+  };
+  input.progress('Making the roll…');
+  const roll = opts.addToRoll
+    ? await develop.addTo(photoInput, opts.addToRoll)
+    : await develop.make(photoInput, opts.name, opts.keepOn);
+
+  let project: Landed | null = null;
+  let projectProblem: string | null = null;
+  try {
+    const keep = opts.keepOn !== DEFAULT_SOURCE_ID && studio.keptOn(opts.keepOn) ? opts.keepOn : DEFAULT_SOURCE_ID;
+    project = await studio.make(videoInput, roll.name || opts.name, keep);
+  } catch (err) {
+    projectProblem = err instanceof Error ? err.message : String(err);
+  }
+  if (project && getWinnowConnection(input.source)?.capabilities?.handoffs?.register) {
+    input.progress(`Telling ${input.source} about the project…`);
+    const pointer = handoffTarget(studio.kind, project.id, project.name, project.route);
+    // A refused register only costs the project's line in Winnow's band.
+    if (pointer) {
+      await input.client
+        .registerDocument(
+          videos.assets.map((a) => a.id),
+          pointer,
+          'studio',
+        )
+        .catch(() => undefined);
+    }
+  }
+  return { roll, project, projectProblem, photos: photos.assets.length, videos: videos.assets.length };
+}
