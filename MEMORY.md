@@ -89,7 +89,7 @@ One line each; the detail is under « Moved from the MEMORY.md index » in the f
 - 2026-09-19 (rev. 2026-09-21) — Purchased LUT packs built; the sync unverified against a real instance — `media-pipeline.md`.
 - 2026-09-20 — Deducing the itinerary is built; never run against the deployed pair — `roadtrip.md`.
 - 2026-09-20 (rev. 2026-10-07) — A DJI DNG carries no usable render; "RAW by default" is his call — `raw.md`.
-- 2026-09-21 — `Vary: Origin` on Winnow's derivative routes is the root fix, his to make in Winnow — `architecture.md`.
+- 2026-09-21 (rev. 2026-11-29) — `Vary: Origin` on every Winnow API answer: built in Winnow (`apiResponseHeaders`), live once that deploy lands; entries his browsers cached before it still heal once each — `architecture.md`.
 - 2026-09-21 — Capture renditions (a RAW as a separate file): the plan is built, five decisions his — `renditions.md`.
 - 2026-09-21 — Progress and Cancel suite-wide: T1 → T5 built — `tasks.md`.
 - 2026-09-22 — The trip overview on a phone: direction B built, four of §9's questions his — `roadtrip.md`.
