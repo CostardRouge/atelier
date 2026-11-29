@@ -2,6 +2,7 @@ import { Suspense, useEffect, useRef, useState, type CSSProperties } from 'react
 import AssetSidebar from './AssetSidebar';
 import LoadingState from '../shared/ui/LoadingState';
 import SourcesScreen from './SourcesScreen';
+import HandoffScreen from './HandoffScreen';
 import AgentsGuide from './AgentsGuide';
 import LegalNotice from './LegalNotice';
 import ErrorBoundary from './ErrorBoundary';
@@ -72,7 +73,11 @@ export default function App() {
   // `#/legal` — the legal notice (`LegalNotice.tsx`): who publishes and hosts
   // the site, what it keeps and counts. Linked from the footer, not counted.
   const legalPath = path === '/legal';
-  const reading = sourcesPath || agentsPath || legalPath;
+  // `#/handoff?source=…&id=…` — media a Winnow handed over ("Open in Atelier"
+  // there, `HandoffScreen.tsx`): a screen of the shell, since it decides
+  // WHICH tool the media go to.
+  const handoffPath = path === '/handoff' || path.startsWith('/handoff?');
+  const reading = sourcesPath || agentsPath || legalPath || handoffPath;
   const tool = reading ? undefined : toolForPath(path);
   const Active = tool?.Component ?? Home;
 
@@ -89,8 +94,10 @@ export default function App() {
           ? 'Agents — Atelier'
           : legalPath
             ? 'Legal notice — Atelier'
-            : 'Atelier — a studio for your captures';
-  }, [tool, sourcesPath, agentsPath, legalPath]);
+            : handoffPath
+              ? 'From Winnow — Atelier'
+              : 'Atelier — a studio for your captures';
+  }, [tool, sourcesPath, agentsPath, legalPath, handoffPath]);
 
   // Audience measurement, light (`app/audience.ts`): the home page's view
   // and a tool's opening, by its id — never the route inside it. Nothing is
@@ -115,6 +122,8 @@ export default function App() {
         <AgentsGuide />
       ) : legalPath ? (
         <LegalNotice />
+      ) : handoffPath ? (
+        <HandoffScreen query={path.includes('?') ? path.slice(path.indexOf('?') + 1) : ''} />
       ) : (
         <Suspense
           fallback={

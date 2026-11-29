@@ -144,9 +144,10 @@ export default function LegalNotice() {
           ))}
           <li>
             <b className="text-ink font-medium">A Winnow instance you connected yourself</b> — your own server: Atelier
-            reads media from it and writes to it in three places only (an export sent back, a document kept there, a
-            purchased look’s file), always on your gesture and under your account there, never to a third party. Its
-            session cookie is Winnow’s, under Winnow’s rules.
+            reads media from it and writes to it in five places only (an export sent back, a document kept there, a
+            purchased look’s file, which of your rolls a hand-off from it became, and which of its media a roll of yours
+            holds — so its “In Atelier” list can link back), always after your gesture and under your account there,
+            never to a third party. Its session cookie is Winnow’s, under Winnow’s rules.
           </li>
           <li>
             <b className="text-ink font-medium">A Postiz you connected yourself</b> — your own scheduler: only when you

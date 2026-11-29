@@ -31,6 +31,7 @@
  * unit-testable without a network.
  */
 
+import type { HandoffTarget, HandoffTool, WinnowHandoff } from './handoff';
 import { healCachedUrl } from './cache-heal';
 import { isAbortError, type FetchOptions } from '../fetch-options';
 import { TIMELINE_SYNC_ENABLED } from './features';
@@ -291,6 +292,13 @@ export interface WinnowCapabilities {
    * `favourite`, `/api/assets` filters on it. Absent on an older instance: no ♥.
    */
   curation?: { favourites?: boolean };
+  /**
+   * "Open in Atelier" (Winnow's migration 0063, `handoff.ts`): `GET
+   * /api/handoffs/:id` and its claim; `register` when the instance also takes
+   * a document Atelier started itself (`registerDocument`). Absent on an
+   * older instance, which sends no hand-offs.
+   */
+  handoffs?: { version: number; register?: boolean };
   scheduling: { reminders: boolean };
   limits: { maxUploadBytes: number | null };
   storage: { driver: string; signedRedirects: boolean };
@@ -1399,6 +1407,52 @@ export class WinnowClient {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: '{}',
+    });
+    return this.bodyOf(res);
+  }
+
+  /**
+   * `GET /api/handoffs/:id` — what a Winnow handed to Atelier (`handoff.ts`).
+   * 404 (`notfound`) when the id is not this account's: a forwarded link is
+   * useless to anyone else.
+   */
+  handoff(id: string): Promise<WinnowHandoff> {
+    return this.json(this.url(`/api/handoffs/${encodeURIComponent(id)}`));
+  }
+
+  /**
+   * `POST /api/handoffs/:id/claim` — which of our documents the hand-off
+   * became, so Winnow's "In Atelier" band links back. Opaque to Winnow; sent
+   * again when the document's title changes (last write wins).
+   */
+  async claimHandoff(id: string, target: HandoffTarget): Promise<void> {
+    await this.postJson(`/api/handoffs/${encodeURIComponent(id)}/claim`, target);
+  }
+
+  /**
+   * `POST /api/handoffs/register` — a document of ours holding this
+   * instance's media it never handed us (picked from our own Winnow picker).
+   * One row there per document: called again, the ids JOIN and the pointer is
+   * refreshed. Only when `capabilities.handoffs.register`.
+   */
+  async registerDocument(
+    ids: readonly number[],
+    target: HandoffTarget,
+    toolHint: HandoffTool | null = null,
+  ): Promise<{ id: string; count: number; added: number; skipped: number }> {
+    const body = await this.postJson('/api/handoffs/register', { asset_ids: ids, target, tool_hint: toolHint });
+    return body as { id: string; count: number; added: number; skipped: number };
+  }
+
+  /**
+   * A JSON write. `Content-Type: application/json` is deliberate: it forces
+   * the CORS preflight only the allowlisted origin passes (as `putDoc`).
+   */
+  private async postJson(path: string, payload: unknown): Promise<unknown> {
+    const res = await this.request(this.url(path), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(payload),
     });
     return this.bodyOf(res);
   }

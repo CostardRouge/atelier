@@ -1,0 +1,210 @@
+/**
+ * "Open in Atelier" from a Winnow — the pure half (Winnow's
+ * `docs/ATELIER-HANDOFF.md`; `docs/memory/architecture.md` here, « A hand-off
+ * from a Winnow »).
+ *
+ * A Winnow writes a HAND-OFF row on the person's click and opens
+ * `#/handoff?source=<host>&id=<uuid>`. The URL proposes, it never fetches:
+ * `source` is resolved against the connections this browser already holds
+ * (`sourceIdFor()`'s host), and an unknown one goes through `#/sources`'
+ * Allow first. Atelier reads the row, the person confirms, a document is made
+ * or added to, and Atelier CLAIMS the row with an opaque pointer — `{ kind,
+ * id, title, route }` — so Winnow's "In Atelier" band can link back.
+ *
+ * The other direction is REGISTER: a roll that holds a Winnow's media it was
+ * never handed (picked from Atelier's own picker) tells that Winnow so, keyed
+ * by the document — one row there per document, the media joining as it
+ * grows, the title refreshed on a rename.
+ *
+ * Pure and DOM-free.
+ */
+
+import { splitAssetId } from './finals';
+
+// --- the link ----------------------------------------------------------------
+
+/** A host, and only a host — no scheme, no path, no space (`trip-route.ts`'s rule). */
+const HOST_RE = /^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::\d{1,5})?$/i;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export const HANDOFF_BASE = '/handoff';
+
+export interface HandoffLink {
+  /** The instance's host, as `sourceIdFor()` mints it. */
+  source: string;
+  id: string;
+}
+
+/** `source=<host>&id=<uuid>` → the link, or null for anything else (never a fetch). */
+export function parseHandoffQuery(query: string): HandoffLink | null {
+  const params = new URLSearchParams(query);
+  const source = (params.get('source') ?? '').trim().toLowerCase();
+  const id = (params.get('id') ?? '').trim().toLowerCase();
+  if (!source || !HOST_RE.test(source) || !UUID_RE.test(id)) return null;
+  return { source, id };
+}
+
+/** The hash path of a hand-off — what `#/sources?return=` brings the person back to. */
+export function handoffPath(link: HandoffLink): string {
+  return `${HANDOFF_BASE}?${new URLSearchParams({ source: link.source, id: link.id }).toString()}`;
+}
+
+// --- what Winnow answers -------------------------------------------------------
+
+export type HandoffTool = 'develop' | 'studio' | 'roadtrip' | 'ask';
+export type HandoffScope = 'asset' | 'selection' | 'day' | 'session' | 'picks' | 'favourites' | 'atelier';
+
+/** The opaque pointer a claim or a register sends: Winnow prints the title and links to the route. */
+export interface HandoffTarget {
+  kind: string;
+  id: string;
+  title: string;
+  /** A hash path of OURS, one leading `/`: Winnow builds `ATELIER_URL + '#' + route`. */
+  route: string;
+}
+
+export interface HandoffAsset {
+  id: number;
+  media_type: 'photo' | 'video';
+  filename: string;
+  captured_at: string | null;
+  /** Thumbnail and proxy ready on the instance. */
+  ready: boolean;
+}
+
+/** `GET /api/handoffs/:id`. */
+export interface WinnowHandoff {
+  id: string;
+  app: string;
+  scope: HandoffScope;
+  tool_hint: HandoffTool | null;
+  created_at: string;
+  claimed_at: string | null;
+  target: HandoffTarget | null;
+  /** "Add to «…»" chosen in Winnow: the document to pre-select. */
+  continues: { id: string; target: HandoffTarget | null } | null;
+  session: {
+    id: number;
+    name: string;
+    folder: string;
+    captured_from: string | null;
+    captured_to: string | null;
+    /** Only when the instance opted in: displayed, never acted on. */
+    path?: string;
+  } | null;
+  counts: { photo: number; video: number };
+  assets: HandoffAsset[];
+  /** Frames trashed in Winnow since the hand-off. */
+  gone: number;
+}
+
+const KIND_RE = /^[a-z][a-z0-9-]{0,31}$/;
+const DOC_ID_RE = /^[A-Za-z0-9._-]{1,128}$/;
+
+/** A route Winnow will accept (and will not turn into another host). */
+export function isSafeRoute(route: string): boolean {
+  if (route.length < 1 || route.length > 512) return false;
+  if (!route.startsWith('/') || route.startsWith('//')) return false;
+  // eslint-disable-next-line no-control-regex
+  return !/[\s\u0000-\u001f\u007f\\]/.test(route);
+}
+
+/** The pointer as Winnow will take it, or null — checked here so a refusal is ours, not a 400. */
+export function handoffTarget(kind: string, id: string, title: string, route: string): HandoffTarget | null {
+  const t = title.trim().replace(/\s+/g, ' ').slice(0, 200);
+  if (!KIND_RE.test(kind) || !DOC_ID_RE.test(id) || !t || !isSafeRoute(route)) return null;
+  return { kind, id, title: t, route };
+}
+
+/**
+ * Winnow's timestamps are Postgres text — `2026-11-28 12:00:24.38259+00`, a
+ * space and a bare hour offset — which `Date.parse` refuses on some engines.
+ * Null when it is not a time.
+ */
+export function parseWinnowTime(raw: string | null | undefined): number | null {
+  if (!raw) return null;
+  const iso = raw
+    .trim()
+    .replace(' ', 'T')
+    .replace(/([+-]\d{2})$/, '$1:00');
+  const t = Date.parse(iso);
+  return Number.isNaN(t) ? null : t;
+}
+
+// --- the confirmation ----------------------------------------------------------
+
+/** The tools a hand-off can land in today, and why one cannot take these media. */
+export type ToolFit = { ok: true; note: string | null } | { ok: false; why: string };
+
+export const HANDOFF_TOOLS: readonly { id: HandoffTool; label: string; blurb: string }[] = [
+  { id: 'develop', label: 'Develop', blurb: 'A roll of these pictures, developed one by one.' },
+  { id: 'studio', label: 'Studio', blurb: 'Not yet — open them from the Studio’s own Winnow picker.' },
+  { id: 'roadtrip', label: 'Trips', blurb: 'Not yet — seed a trip from the Winnow tab of a trip.' },
+];
+
+/** Which tools are WIRED to take a hand-off; the others are drawn disabled with their blurb. */
+export const WIRED_TOOLS: ReadonlySet<HandoffTool> = new Set(['develop']);
+
+export function toolFit(tool: HandoffTool, counts: { photo: number; video: number }): ToolFit {
+  if (!WIRED_TOOLS.has(tool)) return { ok: false, why: 'not yet' };
+  if (tool === 'develop') {
+    const total = counts.photo + counts.video;
+    if (total === 0) return { ok: false, why: 'nothing left to develop' };
+    return { ok: true, note: null };
+  }
+  return { ok: true, note: null };
+}
+
+/** The tool pre-selected: the hint when it is wired and fits, else the first that fits. */
+export function initialTool(h: Pick<WinnowHandoff, 'tool_hint' | 'counts'>): HandoffTool | null {
+  if (h.tool_hint && h.tool_hint !== 'ask' && toolFit(h.tool_hint, h.counts).ok) return h.tool_hint;
+  return HANDOFF_TOOLS.find((t) => toolFit(t.id, h.counts).ok)?.id ?? null;
+}
+
+const DAY_FORMAT = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+
+/**
+ * What a new roll made from a hand-off is called: the session's name, else the
+ * day its pictures were shot (a calendar day's hand-off spans no single
+ * session), else the folder, else a dated default.
+ */
+export function handoffDocName(h: Pick<WinnowHandoff, 'session' | 'assets' | 'scope'>, now: number = Date.now()): string {
+  if (h.session?.name?.trim()) return h.session.name.trim();
+  const first = h.assets.map((a) => parseWinnowTime(a.captured_at)).find((t) => t !== null);
+  if (first != null) return `Roll · ${DAY_FORMAT.format(first)}`;
+  if (h.session?.folder?.trim()) return h.session.folder.trim();
+  return `Roll · ${DAY_FORMAT.format(now)}`;
+}
+
+/** The document a claimed or continued hand-off points at, for the "Add to «…»" choice. */
+export function preselectedTarget(h: Pick<WinnowHandoff, 'continues' | 'target'>, kind: string): HandoffTarget | null {
+  const t = h.continues?.target ?? h.target;
+  return t && t.kind === kind ? t : null;
+}
+
+// --- register ----------------------------------------------------------------
+
+/**
+ * A document's Winnow media, per instance: `host → ids`, in the document's
+ * order, each id once. Refs of another kind (a local file) are not Winnow's.
+ */
+export function winnowIdsBySource(assetIds: readonly (string | null | undefined)[]): Map<string, number[]> {
+  const out = new Map<string, number[]>();
+  for (const raw of assetIds) {
+    const split = splitAssetId(raw);
+    if (!split) continue;
+    const list = out.get(split.host) ?? [];
+    if (!list.includes(split.id)) list.push(split.id);
+    out.set(split.host, list);
+  }
+  return out;
+}
+
+/**
+ * What a register would SAY to one instance: the pointer and the ids. Equal
+ * signatures mean the call has nothing new to tell, so it is not made — a
+ * roll registers when it gains Winnow media or changes name, not on every save.
+ */
+export function registerSignature(target: HandoffTarget, ids: readonly number[]): string {
+  return `${target.kind}:${target.id}:${target.title}:${target.route}:${[...ids].sort((a, b) => a - b).join(',')}`;
+}
