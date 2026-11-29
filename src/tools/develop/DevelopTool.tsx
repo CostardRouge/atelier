@@ -18,7 +18,8 @@ import {
   putRoll,
   putSyncRecord,
 } from '../../shared/develop/roll-store';
-import { createRollDoc, type RollDoc } from '../../shared/develop/roll-types';
+import { addPictures, createRollDoc, type RollDoc } from '../../shared/develop/roll-types';
+import { claimForRoll, registerRoll, takeRollHandoff } from '../../shared/develop/roll-handoff';
 import { openPictureId, pictureAfterRestore } from '../../shared/develop/roll-editor';
 import useDevelopUndo, { type DevelopUndo } from './use-develop-undo';
 import { requestPersistentStorage } from '../../shared/projects/project-store';
@@ -183,6 +184,9 @@ export default function DevelopTool() {
     if (ok) {
       edited(doc);
       lockRef.current?.saved(doc);
+      // Tell each Winnow whose media the roll holds, when that changed
+      // (`roll-handoff.ts`): its "In Atelier" band then lists the roll.
+      void registerRoll(doc);
     }
   }, [edited]);
   flushRef.current = flush;
@@ -208,6 +212,23 @@ export default function DevelopTool() {
     },
     [flush],
   );
+
+  // "Add to «…»" from a Winnow's hand-off (`#/handoff`, `roll-handoff.ts`):
+  // the refs join through the edit funnel above, so they are saved, pushed
+  // and undoable like any addition, then the hand-off is claimed. Taken once,
+  // and only by the roll it names.
+  const openId = open?.id ?? null;
+  useEffect(() => {
+    if (!open || !openId) return;
+    const intent = takeRollHandoff(openId);
+    if (!intent) return;
+    handleChange(addPictures(open, intent.refs));
+    void claimForRoll(intent.source, intent.handoffId, open).catch(() => {
+      // The roll holds the pictures either way; the register on save tells
+      // Winnow about it all the same.
+    });
+    // `open` is read at the moment the roll arrives, not followed.
+  }, [openId, handleChange]);
 
   // Undo and redo over the whole roll, watched at the funnel above
   // (`shared/history/`): a picture added or dropped, reordered, developed,

@@ -685,9 +685,10 @@ Still open:
 
 - **Does `atelier.steeve.website` get created now?** It is the prerequisite for
   phase 1's zero-credential path, and it is a DNS record plus a `CNAME` file.
-- **Which Winnow surfaces get "Edit in Atelier"** — asset, selection, calendar
-  day? This decides how the hop actually feels, and it is the cheap half of the
-  integration.
+- ~~**Which Winnow surfaces get "Edit in Atelier"**~~ — answered 2026-11-29:
+  the viewer, the selection bars, a folder (all, picks, ♥) and a calendar day,
+  through a hand-off row and `#/handoff` (Winnow's `docs/ATELIER-HANDOFF.md`;
+  here `docs/memory/architecture.md`, « A hand-off from a Winnow »).
 - **Later**: whether an edit-grade proxy is worth a rendition of its own (1080p,
   low CRF) rather than "original by default, 720p on demand"; and what the generic
   scheduling primitive looks like when it is finally needed.

@@ -98,9 +98,11 @@ Today it ships twelve tools, converging into a few editors:
 >
 > A third kind of request exists only once you have connected a **Winnow**
 > instance of your own (see "Sources" under the Studio): media is fetched from
-> it, a trip or a project can be kept on it, and a **LUT pack's looks** are
-> fetched from it the first time a picture asks for one — all under your
-> account there. Nothing is sent to a server you did not name yourself.
+> it, a trip or a project can be kept on it, a **LUT pack's looks** are
+> fetched from it the first time a picture asks for one, and a roll tells it
+> which hand-off it became and which of its media it holds (so Winnow's
+> "In Atelier" list links back) — all under your account there. Nothing is
+> sent to a server you did not name yourself.
 >
 > Your **storage** works the same way once you sign in with **Sésame** on
 > `#/sources` (the passkey sign-in of the author's apps): every gallery then
@@ -2443,7 +2445,11 @@ can take a subject **out** of itself (*Except › The subject*): darken the
 whole picture except the person, and the person's own layer alone decides
 them. The model (17 MB) is served from this site and loads the first time a
 subject is asked for, in a worker of its own so the page stays live while it
-thinks; an export segments the same points on the picture it delivers.
+thinks — the stage's hairline, the masthead and the Subject line say so while
+it loads; an export segments the same points on the picture it delivers. With
+a brush or a pick armed the primary button is the tool's, so on the Develop
+stage the **middle button** drags a zoomed picture, and a trackpad's **two
+fingers** move it too (the pinch zooms, as does a mouse wheel's notch).
 
 **Combining masks.** A layer's mask can be combined with up to four more,
 the way Lightroom does it, and the mask reads as a **recipe** of them — a
@@ -2475,7 +2481,10 @@ to keep clear of the corners and grows back to what you drew when you
 straighten back; **Level** corrects the angle from a line you draw along the
 horizon, and **Auto** finds that line by itself — the strongest straight edge
 within 15° of level, a horizon or a wall, read off the picture as shot — or
-says that the picture holds none it can trust and turns nothing. **Crop to
+says that the picture holds none it can trust and turns nothing; **⇧L** runs
+Auto level from any tab. Once a picture is straightened, **Same angle on…**
+under the slider writes that angle alone onto the pictures selected in the band
+(or the rest of the roll), each keeping its own crop. **Crop to
 subject** draws the zone around the subject — what your Subject layers point
 at, else what the model finds at the centre of the picture, and the line says
 which — with room around it, in the format chosen, slid inside the picture
@@ -4228,6 +4237,36 @@ instance would need a credential of its own, which is not built. The timeline
 and the write-back are built against Winnow's forthcoming API and will be
 re-checked when it lands; the trip bucket is the patch under
 `docs/winnow-patches/` until it does.
+
+### Open in Atelier — a hand-off from Winnow
+
+Winnow's **Open in Atelier…** (a frame, a selection, a folder — all of it, its
+picks or its ♥ —, a calendar day) opens a new tab on
+`#/handoff?source=<instance>&id=<hand-off>`. The link names the instance and
+the hand-off and nothing else: an instance this browser has not been allowed
+to read goes through **Allow** on `#/sources` first and comes back, and a
+hand-off that is not your account's is refused there. Nothing is built on
+arrival — the screen shows what came (the folder or the day, the counts, a
+contact strip) and asks where it goes, each as a new document (named after
+the folder or the day, kept on the instance when it takes that kind, or in this
+browser) or added to one already started — the one you chose in Winnow with
+*Add to «…»* is pre-selected, fetched from the instance when this browser has
+never opened it:
+
+- **Develop** — a roll of these pictures; the roll fetches each one when it is
+  opened, and an addition is one undo step.
+- **Studio** — the proxies are fetched into the Library first (a frame whose
+  proxy will not come is skipped and counted; none at all and nothing is
+  made), then the project opens on them.
+- **Trips** — a trip is days, so a new trip spans the days the frames were shot
+  (the local day Winnow keeps), and adding stretches a trip to cover them; it
+  opens on the first of those days, where the Library's Winnow tab shows that
+  day's pictures.
+
+Once the document exists, Atelier tells Winnow which one it became, and
+Winnow's **In Atelier** band on the folder links straight back to it. A roll filled from
+Atelier's own Winnow picker is reported the same way when it is saved, so the
+band also lists the rolls you started here.
 
 ### Two tabs, one document
 

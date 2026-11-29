@@ -16,7 +16,26 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
   document there, and it reopens on your iPhone, iPad or another computer signed in. Only the document travels,
   never a photo or a clip; signed out, nothing is asked of the storage.
 
+## [1.13.0] - 2026-11-29 — Graphite
+
+### Added
+
+- **Open in Atelier** from Winnow: a link from Winnow's *Open in Atelier…* lands on a screen that shows what came and
+  sends it to **Develop** (a roll), the **Studio** (a project, the media fetched into the Library) or **Trips** (a trip
+  over the days they were shot) — a new one, or added to one already started (the one chosen in Winnow is
+  pre-selected) — after asking to allow the instance when this browser has not yet. Winnow's *In Atelier* list on the
+  folder then links back to it, and lists the rolls filled from Atelier's own Winnow picker too.
+
+- Develop: **⇧L** levels the picture from any tab (Auto level; pressed again, the crop from before comes back), and
+  **Same angle on…** under Straighten writes the angle alone onto the selected pictures — or the rest of the roll —
+  each keeping its own crop.
+- Develop: on the stage, the **middle mouse button** drags a zoomed picture whatever tool is armed (a brush, a subject
+  pick), and a trackpad's **two-finger** glide moves it instead of zooming — the pinch zooms, as does a mouse wheel.
+
 ### Changed
+
+- Develop's Look section is shorter: *Interpolation* and *Big pictures* live in Develop's settings only, and how looks
+  combine is behind the section's ⓘ instead of a loose ⓘ at its foot.
 
 - The Winnow picker's *Folder* scope is a navigator instead of one long list: type any words of a folder's name, a
   month or a device to find it, go down your own folder tree in **Columns** (with a preview of the folder at the
@@ -26,6 +45,10 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 
 ### Fixed
 
+- Develop: a film stock's dials and the grain and halation dials carry a ↺ like every other slider — back to the
+  stock's own number, or to where the switch turned them on.
+- Develop: the first subject picked says that the model is loading (17 MB, once per visit) — on the stage's hairline,
+  in the masthead and under the Subject buttons — instead of waiting in silence.
 - The Winnow picker's *Folder* list gives each folder the days it was shot on where you are, not in UTC: in
   Australia a folder used to read one day early (Sony's `10061122` listed as 21 November), while *Day* showed its
   pictures on the right date.
