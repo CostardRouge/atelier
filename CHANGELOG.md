@@ -16,6 +16,12 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
   document there, and it reopens on your iPhone, iPad or another computer signed in. Only the document travels,
   never a photo or a clip; signed out, nothing is asked of the storage.
 
+### Fixed
+
+- Open in Atelier: a big hand-off (hundreds of media) no longer looks stuck. The screen shows a bar while it reads
+  what Winnow sent, then says each step as it goes — reading the media 400 at a time, saving, opening the tool — and
+  the run appears in the masthead's activity pill too.
+
 ## [1.13.0] - 2026-11-29 — Graphite
 
 ### Added
