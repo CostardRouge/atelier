@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  canSplit,
   coverSpan,
   handoffDays,
   handoffDocName,
@@ -11,6 +12,7 @@ import {
   parseWinnowTime,
   preselectedTarget,
   registerSignature,
+  splitByKind,
   toolFit,
   winnowIdsBySource,
 } from './handoff';
@@ -64,7 +66,15 @@ describe('the confirmation', () => {
   it('lands in Develop, the Studio or Trips, and says why one cannot', () => {
     const dated = [{ id: 1, media_type: 'photo' as const, filename: 'A', captured_at: null, capture_date: '2025-03-14', ready: true }];
     const undated = [{ ...dated[0], capture_date: null }];
-    expect(toolFit('develop', { counts: { photo: 2, video: 1 } })).toEqual({ ok: true, note: null });
+    expect(toolFit('develop', { counts: { photo: 2, video: 1 } })).toEqual({
+      ok: true,
+      note: '1 video joins as a clip: colour, look and crop',
+    });
+    expect(toolFit('develop', { counts: { photo: 0, video: 7 } })).toEqual({
+      ok: true,
+      note: '7 videos join as clips: colour, look and crop',
+    });
+    expect(toolFit('develop', { counts: { photo: 2, video: 0 } })).toEqual({ ok: true, note: null });
     expect(toolFit('studio', { counts: { photo: 2, video: 1 } })).toEqual({ ok: true, note: null });
     expect(toolFit('roadtrip', { counts: { photo: 1, video: 0 }, assets: dated })).toEqual({ ok: true, note: null });
     expect(toolFit('roadtrip', { counts: { photo: 1, video: 0 }, assets: undated })).toEqual({
@@ -107,6 +117,45 @@ describe('the confirmation', () => {
     expect(preselectedTarget({ continues: { id: 'x', target: roll }, target: null }, 'roll')).toEqual(roll);
     expect(preselectedTarget({ continues: null, target: roll }, 'roll')).toEqual(roll);
     expect(preselectedTarget({ continues: { id: 'x', target: project }, target: null }, 'roll')).toBeNull();
+  });
+});
+
+describe('a split', () => {
+  const frame = (id: number, media_type: 'photo' | 'video') => ({
+    id,
+    media_type,
+    filename: `F${id}`,
+    captured_at: null,
+    ready: true,
+  });
+
+  it('is offered only when stills and videos came together', () => {
+    expect(canSplit({ counts: { photo: 3, video: 2 } })).toBe(true);
+    expect(canSplit({ counts: { photo: 3, video: 0 } })).toBe(false);
+    expect(canSplit({ counts: { photo: 0, video: 2 } })).toBe(false);
+  });
+
+  it('cuts by kind, in order, each half counted from its own frames', () => {
+    const h = {
+      id: 'x',
+      app: 'atelier',
+      scope: 'session' as const,
+      tool_hint: 'develop' as const,
+      created_at: '',
+      claimed_at: null,
+      target: null,
+      continues: null,
+      session: null,
+      counts: { photo: 3, video: 2 },
+      assets: [frame(1, 'photo'), frame(2, 'video'), frame(3, 'photo'), frame(4, 'video'), frame(5, 'photo')],
+      gone: 0,
+    };
+    const { photos, videos } = splitByKind(h);
+    expect(photos.assets.map((a) => a.id)).toEqual([1, 3, 5]);
+    expect(photos.counts).toEqual({ photo: 3, video: 0 });
+    expect(videos.assets.map((a) => a.id)).toEqual([2, 4]);
+    expect(videos.counts).toEqual({ photo: 0, video: 2 });
+    expect(videos.id).toBe('x');
   });
 });
 

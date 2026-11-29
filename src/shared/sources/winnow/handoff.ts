@@ -139,7 +139,7 @@ export function parseWinnowTime(raw: string | null | undefined): number | null {
 export type ToolFit = { ok: true; note: string | null } | { ok: false; why: string };
 
 export const HANDOFF_TOOLS: readonly { id: HandoffTool; label: string; blurb: string }[] = [
-  { id: 'develop', label: 'Develop', blurb: 'A roll of these pictures, developed one by one.' },
+  { id: 'develop', label: 'Develop', blurb: 'A roll of these media, developed one by one.' },
   { id: 'studio', label: 'Studio', blurb: 'A project, these media in the Library, ready to cut.' },
   { id: 'roadtrip', label: 'Trips', blurb: 'A trip over these days; each day’s pictures come from Winnow.' },
 ];
@@ -163,6 +163,13 @@ export function toolFit(tool: HandoffTool, h: FitInput): ToolFit {
   // A trip is DAYS: a frame that knows no day cannot place one.
   if (tool === 'roadtrip' && h.assets && handoffDays(h.assets).length === 0) {
     return { ok: false, why: 'no capture day to make a trip of' };
+  }
+  // A roll takes a video as a CLIP (`isClipPicture`, `develop-roll.md`): the
+  // colour, the look and one held crop, delivered as an MP4 — never the passes
+  // over one still frame. Said before the click, so nobody looks for a mask.
+  if (tool === 'develop' && h.counts.video > 0) {
+    const v = h.counts.video;
+    return { ok: true, note: `${v.toLocaleString('en-GB')} ${v === 1 ? 'video joins' : 'videos join'} as ${v === 1 ? 'a clip' : 'clips'}: colour, look and crop` };
   }
   return { ok: true, note: null };
 }
@@ -217,6 +224,29 @@ export function handoffDocName(h: Pick<WinnowHandoff, 'session' | 'assets' | 'sc
   if (first != null) return `Roll · ${DAY_FORMAT.format(first)}`;
   if (h.session?.folder?.trim()) return h.session.folder.trim();
   return `Roll · ${DAY_FORMAT.format(now)}`;
+}
+
+/**
+ * A hand-off that holds stills AND videos can SPLIT when it goes to Develop:
+ * the stills make (or join) the roll, the videos a Studio project of their own
+ * — the person's choice on the screen, clips on the roll staying the default
+ * (2026-11-29, his « go with A, then build B »).
+ */
+export function canSplit(h: Pick<WinnowHandoff, 'counts'>): boolean {
+  return h.counts.photo > 0 && h.counts.video > 0;
+}
+
+/** The hand-off cut by kind, each half counted from its own frames. */
+export function splitByKind(h: WinnowHandoff): { photos: WinnowHandoff; videos: WinnowHandoff } {
+  const half = (video: boolean): WinnowHandoff => {
+    const assets = h.assets.filter((a) => (a.media_type === 'video') === video);
+    return {
+      ...h,
+      assets,
+      counts: { photo: video ? 0 : assets.length, video: video ? assets.length : 0 },
+    };
+  };
+  return { photos: half(false), videos: half(true) };
 }
 
 /** The document a claimed or continued hand-off points at, for the "Add to «…»" choice. */

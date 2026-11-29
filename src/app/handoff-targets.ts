@@ -23,7 +23,15 @@
 import type { WinnowClient, WinnowAssetRow } from '../shared/sources/winnow/client';
 import { DOCS_APP } from '../shared/sources/winnow/client';
 import { materialize, rowMediaRef } from '../shared/sources/winnow/materialize';
-import { coverSpan, handoffDays, type HandoffTool, type WinnowHandoff } from '../shared/sources/winnow/handoff';
+import {
+  coverSpan,
+  handoffDays,
+  handoffTarget,
+  splitByKind,
+  type HandoffTool,
+  type WinnowHandoff,
+} from '../shared/sources/winnow/handoff';
+import { getWinnowConnection } from '../shared/sources/winnow/store';
 import { remoteFor, type RemoteSource } from '../shared/sources/doc-remote';
 import { newSyncRecord, reduceSync, reopenRecord } from '../shared/sources/doc-sync';
 import { DEFAULT_SOURCE_ID } from '../shared/sources/source';
@@ -77,7 +85,8 @@ export interface LandingInput {
   rows: () => Promise<WinnowAssetRow[]>;
   /** The shared Library's door (the Studio's media land there). */
   addFiles: (files: File[]) => void;
-  progress: (text: string) => void;
+  /** What the run is doing now, and its share done where it is known (null sweeps). */
+  progress: (text: string, ratio?: number | null) => void;
 }
 
 /** What a destination answers once the document exists: the claim's pointer. */
@@ -95,6 +104,8 @@ export interface Destination {
   tool: WiredTool;
   /** The claim's `kind`, and the document bucket's. */
   kind: string;
+  /** The tool's name, as the run says it ("Opening Develop…"). */
+  label: string;
   noun: string;
   /** The instance this kind may be kept on, or null. */
   keptOn: (source: string) => RemoteSource | null;
@@ -113,11 +124,13 @@ const plural = (n: number, one: string, many: string) => `${n.toLocaleString('en
 
 /** A remote copy pushed first, so a refusal there leaves nothing here (the galleries' rule). */
 async function pushFirst<D>(
+  input: LandingInput,
   remote: RemoteSource | null,
   doc: D,
   push: (r: RemoteSource, d: D) => Promise<{ status: string; error: string | null }>,
 ): Promise<void> {
   if (!remote) return;
+  input.progress(`Saving it on ${remote.label}…`, null);
   const rec = await push(remote, doc);
   if (rec.status !== 'synced') {
     throw new Error(`Could not save to ${remote.label}${rec.error ? `: ${rec.error}` : ''} — nothing was made.`);
@@ -127,6 +140,7 @@ async function pushFirst<D>(
 const develop: Destination = {
   tool: 'develop',
   kind: 'roll',
+  label: 'Develop',
   noun: 'roll',
   keptOn: (source) => remoteFor(source, ROLL_DOC_KIND),
   async list() {
@@ -150,7 +164,7 @@ const develop: Destination = {
     const refs = (await input.rows()).map((row) => rowMediaRef(input.source, row));
     if (refs.length === 0) throw new Error(`None of these media is on ${input.source} any more.`);
     const doc = addPictures(createRollDoc(name, keepOn), refs);
-    await pushFirst(keepOn !== DEFAULT_SOURCE_ID ? this.keptOn(keepOn) : null, doc, (r, d) => pushRoll(r, d, null));
+    await pushFirst(input, keepOn !== DEFAULT_SOURCE_ID ? this.keptOn(keepOn) : null, doc, (r, d) => pushRoll(r, d, null));
     if (!(await putRoll(doc))) throw new Error('This browser refused to store the roll.');
     const route = developPath(rollRef(doc));
     return { id: doc.id, name: doc.name, route, open: () => navigate(route) };
@@ -178,7 +192,7 @@ async function fetchIntoLibrary(input: LandingInput): Promise<{ fetched: number;
   const files: File[] = [];
   let failed = 0;
   for (const [i, row] of rows.entries()) {
-    input.progress(`Fetching ${i + 1}/${rows.length}`);
+    input.progress(`Fetching proxy ${(i + 1).toLocaleString('en-GB')} of ${rows.length.toLocaleString('en-GB')}`, i / rows.length);
     try {
       files.push(...(await materialize(input.client, input.source, row, { fidelity: 'proxy', quiet: true })));
     } catch {
@@ -195,6 +209,7 @@ async function fetchIntoLibrary(input: LandingInput): Promise<{ fetched: number;
 const studio: Destination = {
   tool: 'studio',
   kind: 'project',
+  label: 'Studio',
   noun: 'project',
   keptOn: (source) => remoteFor(source, PROJECT_DOC_KIND),
   async list() {
@@ -224,7 +239,7 @@ const studio: Destination = {
     doc.sourceId = keepOn;
     // No folder, and no refs without one (see the header).
     doc.media = { dirHandle: null, files: [], activeId: null, trims: {}, develops: {} };
-    await pushFirst(keepOn !== DEFAULT_SOURCE_ID ? this.keptOn(keepOn) : null, doc, (r, d) => pushProject(r, d, null));
+    await pushFirst(input, keepOn !== DEFAULT_SOURCE_ID ? this.keptOn(keepOn) : null, doc, (r, d) => pushProject(r, d, null));
     if (!(await putProject(doc))) throw new Error('This browser refused to store the project.');
     const route = `/studio/open/${encodeURIComponent(doc.id)}`;
     return { id: doc.id, name: doc.name, route, open: () => navigate(route) };
@@ -243,6 +258,7 @@ const studio: Destination = {
 const roadtrip: Destination = {
   tool: 'roadtrip',
   kind: 'trip',
+  label: 'Trips',
   noun: 'trip',
   keptOn: (source) => remoteFor(source, TRIP_DOC_KIND),
   async list() {
@@ -267,7 +283,7 @@ const roadtrip: Destination = {
     const days = handoffDays(input.handoff.assets);
     if (days.length === 0) throw new Error('These media know no capture day, and a trip is days.');
     const doc = createTripDoc(name, days[0], days[days.length - 1], keepOn);
-    await pushFirst(keepOn !== DEFAULT_SOURCE_ID ? this.keptOn(keepOn) : null, doc, (r, d) => pushTrip(r, d, null));
+    await pushFirst(input, keepOn !== DEFAULT_SOURCE_ID ? this.keptOn(keepOn) : null, doc, (r, d) => pushTrip(r, d, null));
     if (!(await putTrip(doc))) throw new Error('This browser refused to store the trip.');
     const route = roadtripPath(tripRef(doc));
     return { id: doc.id, name: doc.name, route, open: () => navigate(roadtripPath(tripRef(doc), days[0])) };
@@ -297,3 +313,71 @@ const roadtrip: Destination = {
 };
 
 export const DESTINATIONS: Readonly<Record<WiredTool, Destination>> = { develop, studio, roadtrip };
+
+/** What a split made: the roll, and the project unless its clips would not come. */
+export interface SplitLanded {
+  roll: Landed;
+  project: Landed | null;
+  /** Why there is no project (no proxy came); the roll stands either way. */
+  projectProblem: string | null;
+  photos: number;
+  videos: number;
+}
+
+/**
+ * A mixed hand-off SPLIT (`canSplit`): the stills make or join the roll as
+ * Develop always does, then the videos' proxies come into the Library and a
+ * Studio project of their own is made under the roll's name. The roll goes
+ * FIRST — it is quick and it is what the person chose; a project whose clips
+ * will not come is said, never the end of the run.
+ *
+ * The roll claims the hand-off (the caller does it, or the open roll's intent
+ * does, as without a split); the project is REGISTERED with the videos' ids,
+ * so Winnow's *In Atelier* lists both documents under the folder. Kept where
+ * the roll is when the instance keeps projects, else in this browser.
+ */
+export async function landSplit(
+  input: LandingInput,
+  opts: { name: string; keepOn: string; addToRoll: string | null },
+): Promise<SplitLanded> {
+  const all = await input.rows();
+  const { photos, videos } = splitByKind(input.handoff);
+  const photoInput: LandingInput = {
+    ...input,
+    handoff: photos,
+    rows: async () => all.filter((r) => r.media_type !== 'video'),
+  };
+  const videoInput: LandingInput = {
+    ...input,
+    handoff: videos,
+    rows: async () => all.filter((r) => r.media_type === 'video'),
+  };
+  input.progress('Making the roll…');
+  const roll = opts.addToRoll
+    ? await develop.addTo(photoInput, opts.addToRoll)
+    : await develop.make(photoInput, opts.name, opts.keepOn);
+
+  let project: Landed | null = null;
+  let projectProblem: string | null = null;
+  try {
+    const keep = opts.keepOn !== DEFAULT_SOURCE_ID && studio.keptOn(opts.keepOn) ? opts.keepOn : DEFAULT_SOURCE_ID;
+    project = await studio.make(videoInput, roll.name || opts.name, keep);
+  } catch (err) {
+    projectProblem = err instanceof Error ? err.message : String(err);
+  }
+  if (project && getWinnowConnection(input.source)?.capabilities?.handoffs?.register) {
+    input.progress(`Telling ${input.source} about the project…`);
+    const pointer = handoffTarget(studio.kind, project.id, project.name, project.route);
+    // A refused register only costs the project's line in Winnow's band.
+    if (pointer) {
+      await input.client
+        .registerDocument(
+          videos.assets.map((a) => a.id),
+          pointer,
+          'studio',
+        )
+        .catch(() => undefined);
+    }
+  }
+  return { roll, project, projectProblem, photos: photos.assets.length, videos: videos.assets.length };
+}

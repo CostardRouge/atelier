@@ -4254,7 +4254,15 @@ browser) or added to one already started — the one you chose in Winnow with
 never opened it:
 
 - **Develop** — a roll of these pictures; the roll fetches each one when it is
-  opened, and an addition is one undo step.
+  opened, and an addition is one undo step. A video joins the roll as a clip
+  (graded and cropped as a whole). When stills and videos came together, the
+  screen asks where the videos go: **clips on the roll** (the default) or **a
+  Studio project** of their own under the same name — one confirmation makes
+  both, and a closing screen opens either. The project's clips are fetched into
+  this tab's Library, so open it before closing the tab.
+- While it runs, the screen says each step — reading the media 400 at a time,
+  saving, fetching proxies — over a bar, and the masthead's activity pill shows
+  it too.
 - **Studio** — the proxies are fetched into the Library first (a frame whose
   proxy will not come is skipped and counted; none at all and nothing is
   made), then the project opens on them.
@@ -4264,7 +4272,8 @@ never opened it:
   day's pictures.
 
 Once the document exists, Atelier tells Winnow which one it became, and
-Winnow's **In Atelier** band on the folder links straight back to it. A roll filled from
+Winnow's **In Atelier** band on the folder links straight back to it — both of
+them after a split. A roll filled from
 Atelier's own Winnow picker is reported the same way when it is saved, so the
 band also lists the rolls you started here.
 

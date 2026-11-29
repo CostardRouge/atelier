@@ -15,6 +15,20 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
   rolls, atlases, mosaics, recaps — offers your storage beside this browser and your Winnow: *Keep on* moves a
   document there, and it reopens on your iPhone, iPad or another computer signed in. Only the document travels,
   never a photo or a clip; signed out, nothing is asked of the storage.
+- Open in Atelier: when photos and videos come together and go to Develop, you choose where the videos go — **clips
+  on the roll**, as before, or **a Studio project** of their own under the same name. One confirmation makes both, a
+  closing screen opens either, and Winnow's *In Atelier* list shows both documents.
+
+### Changed
+
+- Open in Atelier: when the media sent include videos, Develop's choice says what happens to them — « 62 videos join
+  as clips: colour, look and crop » — since a roll takes a video as a clip, graded and cropped as a whole.
+
+### Fixed
+
+- Open in Atelier: a big hand-off (hundreds of media) no longer looks stuck. The screen shows a bar while it reads
+  what Winnow sent, then says each step as it goes — reading the media 400 at a time, saving, opening the tool — and
+  the run appears in the masthead's activity pill too.
 
 ## [1.13.0] - 2026-11-29 — Graphite
 
