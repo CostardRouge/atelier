@@ -150,6 +150,13 @@ from `main`'s, so `release.yml` skips them with a warning and `second-brain`'s
 "Backfill releases" workflow publishes them with the owner's token. **Trap**: a
 tag or release made with `GITHUB_TOKEN` triggers no other workflow, so a deploy
 that should follow a release must run inside `release.yml`'s publish job.
+**Trap (2026-11-29, the 1.13.0 release)**: `node .github/release.mjs check`
+reads the TAGS and the history, and a cloud session's clone is shallow and
+tagless. Without history it fails on the backfilled 0.1.0/0.2.0 ("names a
+commit not in history"); without tags it calls 1.0.0, 1.1.0, 1.2.0… "no tag
+yet: name its commit to backfill it" — a release already published, not a
+CHANGELOG fault. Run `git fetch --depth=1500 --tags origin` before the check;
+it then answers "agree on x.y.z", which is the only result to report.
 
 2026-10-24 (rev. 2026-10-25) — **The shared workflows** (`.github/workflows/registry.yml`,
 `release.yml`, `.github/release.mjs`) are copied byte for byte from
