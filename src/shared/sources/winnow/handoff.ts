@@ -139,7 +139,7 @@ export function parseWinnowTime(raw: string | null | undefined): number | null {
 export type ToolFit = { ok: true; note: string | null } | { ok: false; why: string };
 
 export const HANDOFF_TOOLS: readonly { id: HandoffTool; label: string; blurb: string }[] = [
-  { id: 'develop', label: 'Develop', blurb: 'A roll of these pictures, developed one by one.' },
+  { id: 'develop', label: 'Develop', blurb: 'A roll of these media, developed one by one.' },
   { id: 'studio', label: 'Studio', blurb: 'A project, these media in the Library, ready to cut.' },
   { id: 'roadtrip', label: 'Trips', blurb: 'A trip over these days; each day’s pictures come from Winnow.' },
 ];
@@ -163,6 +163,13 @@ export function toolFit(tool: HandoffTool, h: FitInput): ToolFit {
   // A trip is DAYS: a frame that knows no day cannot place one.
   if (tool === 'roadtrip' && h.assets && handoffDays(h.assets).length === 0) {
     return { ok: false, why: 'no capture day to make a trip of' };
+  }
+  // A roll takes a video as a CLIP (`isClipPicture`, `develop-roll.md`): the
+  // colour, the look and one held crop, delivered as an MP4 — never the passes
+  // over one still frame. Said before the click, so nobody looks for a mask.
+  if (tool === 'develop' && h.counts.video > 0) {
+    const v = h.counts.video;
+    return { ok: true, note: `${v.toLocaleString('en-GB')} ${v === 1 ? 'video joins' : 'videos join'} as ${v === 1 ? 'a clip' : 'clips'}: colour, look and crop` };
   }
   return { ok: true, note: null };
 }

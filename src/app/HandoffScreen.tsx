@@ -406,6 +406,7 @@ function Confirm({ handoff: h, client, source }: { handoff: WinnowHandoff; clien
                 />
                 <span className="text-sm font-semibold">{t.label}</span>
                 <span className="text-xs text-muted">{fit.ok ? t.blurb : fit.why}</span>
+                {fit.ok && fit.note && <span className="text-xs text-ink">{fit.note}</span>}
               </label>
             );
           })}

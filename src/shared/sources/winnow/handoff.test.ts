@@ -64,7 +64,15 @@ describe('the confirmation', () => {
   it('lands in Develop, the Studio or Trips, and says why one cannot', () => {
     const dated = [{ id: 1, media_type: 'photo' as const, filename: 'A', captured_at: null, capture_date: '2025-03-14', ready: true }];
     const undated = [{ ...dated[0], capture_date: null }];
-    expect(toolFit('develop', { counts: { photo: 2, video: 1 } })).toEqual({ ok: true, note: null });
+    expect(toolFit('develop', { counts: { photo: 2, video: 1 } })).toEqual({
+      ok: true,
+      note: '1 video joins as a clip: colour, look and crop',
+    });
+    expect(toolFit('develop', { counts: { photo: 0, video: 7 } })).toEqual({
+      ok: true,
+      note: '7 videos join as clips: colour, look and crop',
+    });
+    expect(toolFit('develop', { counts: { photo: 2, video: 0 } })).toEqual({ ok: true, note: null });
     expect(toolFit('studio', { counts: { photo: 2, video: 1 } })).toEqual({ ok: true, note: null });
     expect(toolFit('roadtrip', { counts: { photo: 1, video: 0 }, assets: dated })).toEqual({ ok: true, note: null });
     expect(toolFit('roadtrip', { counts: { photo: 1, video: 0 }, assets: undated })).toEqual({

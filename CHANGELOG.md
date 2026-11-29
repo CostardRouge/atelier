@@ -16,6 +16,11 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
   document there, and it reopens on your iPhone, iPad or another computer signed in. Only the document travels,
   never a photo or a clip; signed out, nothing is asked of the storage.
 
+### Changed
+
+- Open in Atelier: when the media sent include videos, Develop's choice says what happens to them — « 62 videos join
+  as clips: colour, look and crop » — since a roll takes a video as a clip, graded and cropped as a whole.
+
 ### Fixed
 
 - Open in Atelier: a big hand-off (hundreds of media) no longer looks stuck. The screen shows a bar while it reads
