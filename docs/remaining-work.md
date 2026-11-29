@@ -82,7 +82,7 @@ precondition of the row that depends on it.
 
 | What | Why | Where | Who |
 | --- | --- | --- | --- |
-| Entry points into Atelier («Open in Atelier» on an asset, a selection, a folder, a day) | Built 2026-11-29 on both sides; Develop wired, the Studio and Trips not yet | `docs/memory/architecture.md`, « A hand-off from a Winnow » | Studio and Trips as targets, if he asks |
+| Entry points into Atelier («Open in Atelier» on an asset, a selection, a folder, a day) | Built 2026-11-29 on both sides; Develop, the Studio and Trips wired | `docs/memory/architecture.md`, « A hand-off from a Winnow » | Seen on his devices and instance |
 | A deep link that opens ONE asset in Winnow's viewer | «Open in Winnow» can only land on a session grid today | `architecture.md` | Winnow |
 | `original_asset_id` and `chapter_id` read by the upload route, and a final filed into a finals root | The write half of the timeline bridge is still assumed; and Develop's send home is UNPLUGGED until Winnow can receive a final (an upload lands in the incoming today, and his Gallery volume is mounted read-only) — re-plugging is one element in `ExportPanel` | `docs/winnow-timeline.md`, `develop-roll.md` «Sending a roll home is UNPLUGGED» | Winnow, then him |
 | A «Make a Road Trip from this leg» verb | Opens `#/roadtrip/new?source=<host>&chapters=<id>`, which Atelier already reads | `MEMORY.md` open item 2026-09-03, `docs/winnow-timeline.md` | Winnow |

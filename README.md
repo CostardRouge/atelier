@@ -4241,13 +4241,24 @@ the hand-off and nothing else: an instance this browser has not been allowed
 to read goes through **Allow** on `#/sources` first and comes back, and a
 hand-off that is not your account's is refused there. Nothing is built on
 arrival — the screen shows what came (the folder or the day, the counts, a
-contact strip) and asks where it goes: **Develop**, as **a new roll** (named
-after the folder, kept on the instance when it takes rolls, or in this browser)
-or **added to a roll already started** — the one you chose in Winnow with
+contact strip) and asks where it goes, each as a new document (named after
+the folder or the day, kept on the instance when it takes that kind, or in this
+browser) or added to one already started — the one you chose in Winnow with
 *Add to «…»* is pre-selected, fetched from the instance when this browser has
-never opened it. The Studio and Trips are shown but not wired yet. Once the
-roll holds the pictures, Atelier tells Winnow which roll it became, and Winnow's
-**In Atelier** band on the folder links straight back to it. A roll filled from
+never opened it:
+
+- **Develop** — a roll of these pictures; the roll fetches each one when it is
+  opened, and an addition is one undo step.
+- **Studio** — the proxies are fetched into the Library first (a frame whose
+  proxy will not come is skipped and counted; none at all and nothing is
+  made), then the project opens on them.
+- **Trips** — a trip is days, so a new trip spans the days the frames were shot
+  (the local day Winnow keeps), and adding stretches a trip to cover them; it
+  opens on the first of those days, where the Library's Winnow tab shows that
+  day's pictures.
+
+Once the document exists, Atelier tells Winnow which one it became, and
+Winnow's **In Atelier** band on the folder links straight back to it. A roll filled from
 Atelier's own Winnow picker is reported the same way when it is saved, so the
 band also lists the rolls you started here.
 

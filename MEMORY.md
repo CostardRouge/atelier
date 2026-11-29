@@ -72,7 +72,7 @@ One line each; the detail is under « Moved from the MEMORY.md index » in the f
 - 2026-08-22 — A lane under the TrimBar for element timing, not started — `studio.md`.
 - 2026-08-22 — A pre-roll / freeze-frame intro, deferred not rejected — `studio.md`.
 - 2026-08-25 — Free element placement on the outro's own card stage, agreed and deferred — `studio.md`.
-- 2026-11-29 — "Open in Atelier": a Winnow's hand-off lands on `#/handoff` and becomes a Develop roll (new, or added to one), claimed back; rolls register their Winnow media on save; driven against a real local Winnow (Winnow PR #364, unmerged), never against his instance; the Studio and Trips not wired — `architecture.md`.
+- 2026-11-29 — "Open in Atelier": a Winnow's hand-off lands on `#/handoff` and becomes a Develop roll, a Studio project (media fetched into the Library) or a trip over its days — new, or added to one — claimed back; rolls register their Winnow media on save; all three driven against a real local Winnow (Winnow PR #364, unmerged), never against his instance — `architecture.md`.
 - 2026-09-03 (rev. 2026-09-06) — Winnow's timeline: the read path is checked, the upload's two fields are still assumed — `roadtrip.md`.
 - 2026-09-06 (rev. 2026-09-20) — A piece takes the day's pictures from the Library's instance tab; multi-instance deferred — `architecture.md`.
 - 2026-09-07 — The Library's instance tab is a VIEW of the tool's span; a stage/leg span is next — `architecture.md`.

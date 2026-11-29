@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  coverSpan,
+  handoffDays,
   handoffDocName,
   handoffPath,
   handoffTarget,
@@ -59,13 +61,36 @@ describe('what Winnow answers', () => {
 });
 
 describe('the confirmation', () => {
-  it('lands only in a wired tool, and says why another cannot', () => {
-    expect(toolFit('develop', { photo: 2, video: 1 })).toEqual({ ok: true, note: null });
-    expect(toolFit('studio', { photo: 2, video: 1 })).toEqual({ ok: false, why: 'not yet' });
-    expect(toolFit('develop', { photo: 0, video: 0 })).toEqual({ ok: false, why: 'nothing left to develop' });
-    expect(initialTool({ tool_hint: 'studio', counts: { photo: 0, video: 1 } })).toBe('develop');
+  it('lands in Develop, the Studio or Trips, and says why one cannot', () => {
+    const dated = [{ id: 1, media_type: 'photo' as const, filename: 'A', captured_at: null, capture_date: '2025-03-14', ready: true }];
+    const undated = [{ ...dated[0], capture_date: null }];
+    expect(toolFit('develop', { counts: { photo: 2, video: 1 } })).toEqual({ ok: true, note: null });
+    expect(toolFit('studio', { counts: { photo: 2, video: 1 } })).toEqual({ ok: true, note: null });
+    expect(toolFit('roadtrip', { counts: { photo: 1, video: 0 }, assets: dated })).toEqual({ ok: true, note: null });
+    expect(toolFit('roadtrip', { counts: { photo: 1, video: 0 }, assets: undated })).toEqual({
+      ok: false,
+      why: 'no capture day to make a trip of',
+    });
+    expect(toolFit('develop', { counts: { photo: 0, video: 0 } })).toEqual({ ok: false, why: 'nothing left to open' });
+    expect(initialTool({ tool_hint: 'studio', counts: { photo: 0, video: 1 } })).toBe('studio');
+    expect(initialTool({ tool_hint: 'roadtrip', counts: { photo: 1, video: 0 }, assets: undated })).toBe('develop');
     expect(initialTool({ tool_hint: 'ask', counts: { photo: 1, video: 0 } })).toBe('develop');
     expect(initialTool({ tool_hint: 'develop', counts: { photo: 0, video: 0 } })).toBeNull();
+  });
+
+  it('reads the days a trip covers: the local day first, else the UTC one', () => {
+    const a = (captured_at: string | null, capture_date?: string | null) => ({ captured_at, capture_date });
+    expect(
+      handoffDays([a('2025-03-13 21:00:00+00', '2025-03-14'), a('2025-03-16T08:00:00Z'), a(null, null), a('2025-03-14T02:00:00Z', '2025-03-14')]),
+    ).toEqual(['2025-03-14', '2025-03-16']);
+    expect(coverSpan({ startDate: '2025-03-15', endDate: '2025-03-15' }, ['2025-03-14', '2025-03-16'])).toEqual({
+      startDate: '2025-03-14',
+      endDate: '2025-03-16',
+    });
+    expect(coverSpan({ startDate: '2025-03-01', endDate: '2025-03-31' }, ['2025-03-14'])).toEqual({
+      startDate: '2025-03-01',
+      endDate: '2025-03-31',
+    });
   });
 
   it('names a new roll after the session, else the day, else the folder', () => {

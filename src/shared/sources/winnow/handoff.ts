@@ -68,6 +68,8 @@ export interface HandoffAsset {
   media_type: 'photo' | 'video';
   filename: string;
   captured_at: string | null;
+  /** The capture's LOCAL day (`YYYY-MM-DD`); absent on an instance before Winnow #364's last commit. */
+  capture_date?: string | null;
   /** Thumbnail and proxy ready on the instance. */
   ready: boolean;
 }
@@ -138,27 +140,68 @@ export type ToolFit = { ok: true; note: string | null } | { ok: false; why: stri
 
 export const HANDOFF_TOOLS: readonly { id: HandoffTool; label: string; blurb: string }[] = [
   { id: 'develop', label: 'Develop', blurb: 'A roll of these pictures, developed one by one.' },
-  { id: 'studio', label: 'Studio', blurb: 'Not yet — open them from the Studio’s own Winnow picker.' },
-  { id: 'roadtrip', label: 'Trips', blurb: 'Not yet — seed a trip from the Winnow tab of a trip.' },
+  { id: 'studio', label: 'Studio', blurb: 'A project, these media in the Library, ready to cut.' },
+  { id: 'roadtrip', label: 'Trips', blurb: 'A trip over these days; each day’s pictures come from Winnow.' },
 ];
 
-/** Which tools are WIRED to take a hand-off; the others are drawn disabled with their blurb. */
-export const WIRED_TOOLS: ReadonlySet<HandoffTool> = new Set(['develop']);
+/** Which tools are WIRED to take a hand-off; any other is drawn disabled with its blurb. */
+export const WIRED_TOOLS: ReadonlySet<HandoffTool> = new Set(['develop', 'studio', 'roadtrip']);
 
-export function toolFit(tool: HandoffTool, counts: { photo: number; video: number }): ToolFit {
+/** The kind of document a hand-off becomes in each tool — what a claim names. */
+export const TARGET_KIND: Readonly<Record<Exclude<HandoffTool, 'ask'>, string>> = {
+  develop: 'roll',
+  studio: 'project',
+  roadtrip: 'trip',
+};
+
+type FitInput = Pick<WinnowHandoff, 'counts'> & { assets?: WinnowHandoff['assets'] };
+
+export function toolFit(tool: HandoffTool, h: FitInput): ToolFit {
   if (!WIRED_TOOLS.has(tool)) return { ok: false, why: 'not yet' };
-  if (tool === 'develop') {
-    const total = counts.photo + counts.video;
-    if (total === 0) return { ok: false, why: 'nothing left to develop' };
-    return { ok: true, note: null };
+  const total = h.counts.photo + h.counts.video;
+  if (total === 0) return { ok: false, why: 'nothing left to open' };
+  // A trip is DAYS: a frame that knows no day cannot place one.
+  if (tool === 'roadtrip' && h.assets && handoffDays(h.assets).length === 0) {
+    return { ok: false, why: 'no capture day to make a trip of' };
   }
   return { ok: true, note: null };
 }
 
 /** The tool pre-selected: the hint when it is wired and fits, else the first that fits. */
-export function initialTool(h: Pick<WinnowHandoff, 'tool_hint' | 'counts'>): HandoffTool | null {
-  if (h.tool_hint && h.tool_hint !== 'ask' && toolFit(h.tool_hint, h.counts).ok) return h.tool_hint;
-  return HANDOFF_TOOLS.find((t) => toolFit(t.id, h.counts).ok)?.id ?? null;
+export function initialTool(h: Pick<WinnowHandoff, 'tool_hint' | 'counts'> & { assets?: WinnowHandoff['assets'] }): HandoffTool | null {
+  if (h.tool_hint && h.tool_hint !== 'ask' && toolFit(h.tool_hint, h).ok) return h.tool_hint;
+  return HANDOFF_TOOLS.find((t) => toolFit(t.id, h).ok)?.id ?? null;
+}
+
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * The days the frames were shot, sorted, each once: the LOCAL day Winnow
+ * keeps (`capture_date`) when it sends one, else the UTC day of the capture
+ * time — what an older instance can give.
+ */
+export function handoffDays(assets: readonly Pick<HandoffAsset, 'captured_at' | 'capture_date'>[]): string[] {
+  const days = new Set<string>();
+  for (const a of assets) {
+    if (a.capture_date && ISO_DAY.test(a.capture_date)) {
+      days.add(a.capture_date);
+      continue;
+    }
+    const t = parseWinnowTime(a.captured_at);
+    if (t !== null) days.add(new Date(t).toISOString().slice(0, 10));
+  }
+  return [...days].sort();
+}
+
+/** A trip's span stretched to cover `days` — the same span when it already does. */
+export function coverSpan(span: { startDate: string; endDate: string }, days: readonly string[]): { startDate: string; endDate: string } {
+  if (days.length === 0) return span;
+  const first = days[0];
+  const last = days[days.length - 1];
+  return {
+    startDate: first < span.startDate ? first : span.startDate,
+    endDate: last > span.endDate ? last : span.endDate,
+  };
 }
 
 const DAY_FORMAT = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });

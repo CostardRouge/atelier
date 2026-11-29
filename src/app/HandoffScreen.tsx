@@ -6,11 +6,12 @@ import { WinnowClient, WinnowError } from '../shared/sources/winnow/client';
 import { getWinnowConnection, listWinnowConnections, subscribeWinnowConnections } from '../shared/sources/winnow/store';
 import { refreshCapabilitiesOnce } from '../shared/sources/winnow/refresh-capabilities';
 import WinnowThumb from '../shared/sources/winnow/WinnowThumb';
-import { rowMediaRef } from '../shared/sources/winnow/materialize';
 import {
   HANDOFF_TOOLS,
+  handoffDays,
   handoffDocName,
   handoffPath,
+  handoffTarget,
   initialTool,
   parseHandoffQuery,
   preselectedTarget,
@@ -18,13 +19,9 @@ import {
   type HandoffTool,
   type WinnowHandoff,
 } from '../shared/sources/winnow/handoff';
-import { addPictures, createRollDoc, type RollDoc } from '../shared/develop/roll-types';
-import { listRolls, putRoll } from '../shared/develop/roll-store';
-import { fetchRemoteRoll, mirrorRoll, pushRoll, rollRemoteFor } from '../shared/develop/roll-remote';
-import { developPath, rollRef } from '../shared/develop/develop-route';
-import { ROLL_TARGET_KIND, claimForRoll, leaveRollHandoff } from '../shared/develop/roll-handoff';
 import { DEFAULT_SOURCE_ID } from '../shared/sources/source';
-import type { SavedMediaRef } from '../shared/projects/project-types';
+import { useAssetLibrary } from '../shared/library/AssetLibraryContext';
+import { DESTINATIONS, type TargetDoc } from './handoff-targets';
 
 /** How many tiles the contact strip draws before "+N more". */
 const STRIP = 24;
@@ -56,10 +53,11 @@ function plural(v: number, one: string, many: string): string {
  *
  * The link PROPOSES, it never fetches: an instance this browser has not been
  * allowed to read goes through `#/sources`' Allow first and comes back here.
- * Nothing is built on arrival — the person sees what came and confirms. Develop
- * is the one tool wired today: a new roll (kept on the instance when it takes
- * rolls) or the pictures added to one already started, then the hand-off is
- * CLAIMED so Winnow's "In Atelier" band links back.
+ * Nothing is built on arrival — the person sees what came and confirms. Three
+ * tools take it (`handoff-targets.ts`): Develop (a roll), the Studio (a
+ * project, the media fetched into the Library) and Trips (a trip over the
+ * days), each as a new document or added to one already started; then the
+ * hand-off is CLAIMED so Winnow's "In Atelier" band links back.
  */
 export default function HandoffScreen({ query }: { query: string }) {
   const link = useMemo(() => parseHandoffQuery(query), [query]);
@@ -213,103 +211,89 @@ function whatCame(h: WinnowHandoff): string {
   return h.scope === 'asset' ? 'One frame' : 'A selection';
 }
 
-type Into = { kind: 'new' } | { kind: 'roll'; id: string };
+type Into = { kind: 'new' } | { kind: 'doc'; id: string };
 
-/** The confirmation: what came, where it goes, one verb. */
+/** The confirmation: what came, which tool, a new document or one already started, one verb. */
 function Confirm({ handoff: h, client, source }: { handoff: WinnowHandoff; client: WinnowClient; source: string }) {
+  const lib = useAssetLibrary();
   const total = h.counts.photo + h.counts.video;
   const notReady = h.assets.filter((a) => !a.ready).length;
+  const days = handoffDays(h.assets);
   const [tool, setTool] = useState<HandoffTool | null>(() => initialTool(h));
-  const [rolls, setRolls] = useState<RollDoc[] | null>(null);
-  const preset = preselectedTarget(h, ROLL_TARGET_KIND);
+  const dest = tool && tool !== 'ask' ? DESTINATIONS[tool] : null;
+  const [docs, setDocs] = useState<TargetDoc[] | null>(null);
   const [into, setInto] = useState<Into>({ kind: 'new' });
   const [name, setName] = useState(() => handoffDocName(h));
-  const remote = rollRemoteFor(source);
-  const [keepOn, setKeepOn] = useState<string>(remote ? source : DEFAULT_SOURCE_ID);
-  const [busy, setBusy] = useState(false);
+  const [keepOn, setKeepOn] = useState<string>(DEFAULT_SOURCE_ID);
+  const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const preset = dest ? preselectedTarget(h, dest.kind) : null;
+  const remote = dest ? dest.keptOn(source) : null;
 
+  // The tool's own documents, re-read when the tool changes. The one Winnow
+  // chose to continue — kept on the instance but never opened in this browser
+  // (another device's) — is fetched and mirrored first, as a gallery opens a
+  // document only there.
   useEffect(() => {
+    if (!dest) return;
     let alive = true;
+    setDocs(null);
+    setInto({ kind: 'new' });
+    setKeepOn(dest.keptOn(source) ? source : DEFAULT_SOURCE_ID);
     void (async () => {
-      let all = await listRolls();
-      // The roll Winnow chose to continue, kept on that instance but never
-      // opened in this browser (another device's): fetched and mirrored, the
-      // way Develop's gallery opens a roll only there.
-      if (preset && remote && !all.some((r) => r.id === preset.id)) {
-        try {
-          const { doc, etag } = await fetchRemoteRoll(remote, preset.id);
-          await mirrorRoll(source, doc, etag);
-          all = await listRolls();
-        } catch {
-          // Gone there, or not a roll of this account: the note below says so.
-        }
+      let all = await dest.list();
+      const r = dest.keptOn(source);
+      if (preset && r && !all.some((d) => d.id === preset.id) && (await dest.mirror(r, preset.id))) {
+        all = await dest.list();
       }
       if (!alive) return;
       const sorted = [...all].sort((a, b) => b.updatedAt - a.updatedAt);
-      setRolls(sorted);
-      // The document Winnow chose to continue, when this browser holds it.
-      if (preset && sorted.some((r) => r.id === preset.id)) setInto({ kind: 'roll', id: preset.id });
+      setDocs(sorted);
+      if (preset && sorted.some((d) => d.id === preset.id)) setInto({ kind: 'doc', id: preset.id });
     })();
     return () => {
       alive = false;
     };
-    // The preset is the hand-off's, fixed for this screen.
-  }, []);
+    // `preset` follows `dest`, which is what this re-reads on.
+  }, [dest, source]);
 
-  const target = into.kind === 'roll' ? (rolls?.find((r) => r.id === into.id) ?? null) : null;
-  const presetMissing = preset && rolls && !rolls.some((r) => r.id === preset.id);
-  const fits = tool ? toolFit(tool, h.counts) : null;
-  const canGo = !busy && tool === 'develop' && fits?.ok === true && (into.kind === 'new' ? name.trim() !== '' : !!target);
+  const target = into.kind === 'doc' ? (docs?.find((d) => d.id === into.id) ?? null) : null;
+  const presetMissing = preset && docs && !docs.some((d) => d.id === preset.id);
+  const fits = tool ? toolFit(tool, h) : null;
+  const canGo = !busy && !!dest && fits?.ok === true && (into.kind === 'new' ? name.trim() !== '' : !!target);
 
-  /** Every frame as a ref the roll keeps — read whole from the instance, nothing fetched beyond the rows. */
-  async function refsOf(): Promise<SavedMediaRef[]> {
+  /** The rows behind the ids, read once per run, in the hand-off's order. */
+  async function rowsOf() {
     const ids = h.assets.map((a) => a.id);
-    const refs: SavedMediaRef[] = [];
-    for (let i = 0; i < ids.length; i += ID_CHUNK) {
-      const rows = await client.assetsByIds(ids.slice(i, i + ID_CHUNK));
-      for (const row of rows) refs.push(rowMediaRef(source, row));
-    }
-    return refs;
+    const rows = [];
+    for (let i = 0; i < ids.length; i += ID_CHUNK) rows.push(...(await client.assetsByIds(ids.slice(i, i + ID_CHUNK))));
+    return rows;
   }
 
   async function go() {
-    if (!canGo) return;
-    setBusy(true);
+    if (!canGo || !dest) return;
+    setBusy('Making…');
     setProblem(null);
     try {
-      const refs = await refsOf();
-      if (refs.length === 0) throw new Error(`None of these media is on ${source} any more.`);
-      if (target) {
-        // Added by the open roll's own funnel, so it is saved and pushed like any edit.
-        leaveRollHandoff({ rollId: target.id, refs, source, handoffId: h.id });
-        navigate(developPath(rollRef(target)));
-        return;
+      const input = { handoff: h, client, source, rows: rowsOf, addFiles: lib.addFiles, progress: setBusy };
+      const landed = into.kind === 'doc' && target ? await dest.addTo(input, target.id) : await dest.make(input, name, keepOn);
+      if (!landed.claimsItself) {
+        const pointer = handoffTarget(dest.kind, landed.id, landed.name || name, landed.route);
+        // The document stands either way; a claim that does not land only
+        // costs Winnow's link back.
+        if (pointer) await client.claimHandoff(h.id, pointer).catch(() => undefined);
       }
-      const doc = addPictures(createRollDoc(name, keepOn), refs);
-      const kept = keepOn !== DEFAULT_SOURCE_ID ? rollRemoteFor(keepOn) : null;
-      if (kept) {
-        const rec = await pushRoll(kept, doc, null);
-        if (rec.status !== 'synced') {
-          throw new Error(`Could not save the roll to ${kept.label}${rec.error ? `: ${rec.error}` : ''} — nothing was made.`);
-        }
-      }
-      if (!(await putRoll(doc))) throw new Error('This browser refused to store the roll.');
-      try {
-        await claimForRoll(source, h.id, doc);
-      } catch {
-        // The roll stands; saving it registers it with Winnow all the same.
-      }
-      navigate(developPath(rollRef(doc)));
+      landed.open();
     } catch (err) {
       setProblem(err instanceof Error ? err.message : String(err));
-      setBusy(false);
+      setBusy(null);
     }
   }
 
   const label = 'flex items-start gap-3 px-3.5 py-2.5 rounded-paper border cursor-pointer';
   const on = 'border-ink bg-surface';
   const off = 'border-line bg-transparent';
+  const field = 'px-2.5 py-1.5 rounded-[8px] border border-line-strong bg-paper text-sm';
 
   return (
     <>
@@ -319,6 +303,7 @@ function Confirm({ handoff: h, client, source }: { handoff: WinnowHandoff; clien
           : h.counts.video > 0
             ? plural(h.counts.video, 'video', 'videos')
             : plural(h.counts.photo, 'photo', 'photos')}
+        {days.length > 1 && ` · ${n(days.length)} days`}
         {h.gone > 0 && ` · ${plural(h.gone, 'is', 'are')} no longer in Winnow`}
         {notReady > 0 && ` · ${n(notReady)} without a preview yet`}
       </Head>
@@ -338,9 +323,7 @@ function Confirm({ handoff: h, client, source }: { handoff: WinnowHandoff; clien
               </div>
             ))}
           </div>
-          {h.assets.length > STRIP && (
-            <p className="m-0 mt-1.5 text-xs text-muted">+{n(h.assets.length - STRIP)} more</p>
-          )}
+          {h.assets.length > STRIP && <p className="m-0 mt-1.5 text-xs text-muted">+{n(h.assets.length - STRIP)} more</p>}
           {h.session?.path && <p className="m-0 mt-1.5 font-mono text-2xs text-muted break-all">{h.session.path}</p>}
         </div>
       )}
@@ -349,47 +332,53 @@ function Confirm({ handoff: h, client, source }: { handoff: WinnowHandoff; clien
         <legend className={`${legend} mb-2`}>Open in</legend>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           {HANDOFF_TOOLS.map((t) => {
-            const fit = toolFit(t.id, h.counts);
+            const fit = toolFit(t.id, h);
             const chosen = tool === t.id;
             return (
-              <label key={t.id} className={`${label} flex-col gap-0.5 ${chosen ? on : off} ${fit.ok ? '' : 'opacity-50 cursor-not-allowed'}`}>
+              <label
+                key={t.id}
+                className={`${label} flex-col gap-0.5 ${chosen ? on : off} ${fit.ok ? '' : 'opacity-50 cursor-not-allowed'}`}
+              >
                 <input
                   type="radio"
                   name="handoff-tool"
                   className="sr-only"
                   checked={chosen}
-                  disabled={!fit.ok}
+                  disabled={!fit.ok || !!busy}
                   onChange={() => setTool(t.id)}
                 />
                 <span className="text-sm font-semibold">{t.label}</span>
-                <span className="text-xs text-muted">{fit.ok || fit.why === 'not yet' ? t.blurb : fit.why}</span>
+                <span className="text-xs text-muted">{fit.ok ? t.blurb : fit.why}</span>
               </label>
             );
           })}
         </div>
       </fieldset>
 
-      {tool === 'develop' && (
+      {dest && (
         <fieldset className="m-0 p-0 border-0 flex flex-col gap-2">
           <legend className={`${legend} mb-2`}>Into</legend>
           <label className={`${label} ${into.kind === 'new' ? on : off}`}>
             <input type="radio" name="handoff-into" checked={into.kind === 'new'} onChange={() => setInto({ kind: 'new' })} />
             <span className="flex-1 min-w-0 flex flex-col gap-1.5">
-              <span className="text-sm font-semibold">A new roll</span>
+              <span className="text-sm font-semibold">
+                A new {dest.noun}
+                {dest.tool === 'roadtrip' && days.length > 0 && (
+                  <span className="font-normal text-muted">
+                    {' '}
+                    · {days.length === 1 ? days[0] : `${days[0]} → ${days[days.length - 1]}`}
+                  </span>
+                )}
+              </span>
               {into.kind === 'new' && (
                 <span className="flex flex-wrap items-center gap-2">
                   <input
-                    className="flex-1 min-w-[12rem] px-2.5 py-1.5 rounded-[8px] border border-line-strong bg-paper text-sm"
+                    className={`${field} flex-1 min-w-[12rem]`}
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    aria-label="The roll’s name"
+                    aria-label={`The ${dest.noun}’s name`}
                   />
-                  <select
-                    className="px-2 py-1.5 rounded-[8px] border border-line-strong bg-paper text-sm"
-                    value={keepOn}
-                    onChange={(e) => setKeepOn(e.target.value)}
-                    aria-label="Where the roll is kept"
-                  >
+                  <select className={field} value={keepOn} onChange={(e) => setKeepOn(e.target.value)} aria-label="Where it is kept">
                     {remote && <option value={source}>Kept on {source}</option>}
                     <option value={DEFAULT_SOURCE_ID}>Kept in this browser</option>
                   </select>
@@ -397,27 +386,31 @@ function Confirm({ handoff: h, client, source }: { handoff: WinnowHandoff; clien
               )}
             </span>
           </label>
-          {rolls && rolls.length > 0 && (
-            <label className={`${label} ${into.kind === 'roll' ? on : off}`}>
+          {docs && docs.length > 0 && (
+            <label className={`${label} ${into.kind === 'doc' ? on : off}`}>
               <input
                 type="radio"
                 name="handoff-into"
-                checked={into.kind === 'roll'}
-                onChange={() => setInto({ kind: 'roll', id: (preset && rolls.some((r) => r.id === preset.id) ? preset.id : rolls[0].id) })}
+                checked={into.kind === 'doc'}
+                onChange={() =>
+                  setInto({ kind: 'doc', id: preset && docs.some((d) => d.id === preset.id) ? preset.id : docs[0].id })
+                }
               />
               <span className="flex-1 min-w-0 flex flex-col gap-1.5">
-                <span className="text-sm font-semibold">Add to a roll already started</span>
-                {into.kind === 'roll' && (
+                <span className="text-sm font-semibold">
+                  {dest.tool === 'roadtrip' ? 'Add these days to a trip' : `Add to a ${dest.noun} already started`}
+                </span>
+                {into.kind === 'doc' && (
                   <select
-                    className="px-2 py-1.5 rounded-[8px] border border-line-strong bg-paper text-sm max-w-full"
+                    className={`${field} max-w-full`}
                     value={into.id}
-                    onChange={(e) => setInto({ kind: 'roll', id: e.target.value })}
-                    aria-label="Which roll"
+                    onChange={(e) => setInto({ kind: 'doc', id: e.target.value })}
+                    aria-label={`Which ${dest.noun}`}
                   >
-                    {rolls.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.name || 'Untitled roll'} · {plural(r.pictures.length, 'picture', 'pictures')}
-                        {preset?.id === r.id ? ' · chosen in Winnow' : ''}
+                    {docs.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.name} · {d.detail}
+                        {preset?.id === d.id ? ' · chosen in Winnow' : ''}
                       </option>
                     ))}
                   </select>
@@ -428,7 +421,12 @@ function Confirm({ handoff: h, client, source }: { handoff: WinnowHandoff; clien
           {presetMissing && (
             <p className="m-0 text-xs text-muted">
               Winnow asked to add to «{preset.title}», which neither this browser nor {source} holds any more — make a
-              new roll instead.
+              new {dest.noun} instead.
+            </p>
+          )}
+          {dest.tool === 'studio' && (
+            <p className="m-0 text-xs text-muted">
+              The {n(total)} proxies are fetched into the Library first, then the project opens on them.
             </p>
           )}
         </fieldset>
@@ -438,11 +436,7 @@ function Confirm({ handoff: h, client, source }: { handoff: WinnowHandoff; clien
 
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" className={buttonClass('primary')} disabled={!canGo} onClick={() => void go()}>
-          {busy
-            ? 'Making…'
-            : target
-              ? `Add ${n(total)} to «${target.name || 'Untitled roll'}»`
-              : 'Make the roll'}
+          {busy ?? (dest ? dest.verb(target, total) : 'Open')}
         </button>
         <a href="#/" className={buttonClass('ghost')}>
           Not now
