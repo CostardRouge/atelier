@@ -36,6 +36,7 @@ import type { StyleTheme } from './title-styles';
 import type { Scene } from './scenes';
 import type { Shade } from '../shades/shades';
 import type { TimeShift } from '../telemetry/time-format';
+import { useDrag } from '../ui/use-drag';
 
 interface StageParams {
   videoRef: RefObject<HTMLVideoElement | null>;
@@ -113,10 +114,13 @@ interface StageParams {
   onPlaceShade?: (x: number, y: number) => void;
 }
 
+/**
+ * The stage's press. Its moves and its lift are `useDrag`'s, heard on the
+ * window: ONE finger moves an element, the wipe or a shade's centre, a second
+ * finger is ignored, and Escape puts the element or the divider back.
+ */
 interface StageHandlers {
   onPointerDown: (e: React.PointerEvent) => void;
-  onPointerMove: (e: React.PointerEvent) => void;
-  onPointerUp: (e: React.PointerEvent) => void;
 }
 
 export function useOverlayStage(params: StageParams): StageHandlers {
@@ -538,7 +542,7 @@ export function useOverlayStage(params: StageParams): StageHandlers {
 
   // Map a pointer event to video-pixel coordinates on the canvas.
   const toVideoPixels = useCallback(
-    (e: React.PointerEvent): { px: number; py: number } | null => {
+    (e: { clientX: number; clientY: number }): { px: number; py: number } | null => {
       const canvas = canvasRef.current;
       if (!canvas) return null;
       const rect = canvas.getBoundingClientRect();
@@ -562,73 +566,9 @@ export function useOverlayStage(params: StageParams): StageHandlers {
     [canvasRef],
   );
 
-  const onPointerDown = useCallback(
-    (e: React.PointerEvent) => {
-      const canvas = canvasRef.current;
-      const frame = readFrame();
-      const pt = toVideoPixels(e);
-      if (!canvas || !frame || !pt) return;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-
-      // Placing a shade's centre takes the whole picture, ahead of the
-      // compare divider and the elements: the author asked for it, and a
-      // press that selected a title instead would read as placing not working.
-      if (shadeHandleRef.current && onPlaceShadeRef.current) {
-        e.preventDefault();
-        drag.current = { id: SHADE_DRAG, startPx: pt.px, startPy: pt.py, startX: 0, startY: 0 };
-        canvas.setPointerCapture(e.pointerId);
-        placeShadeAt(pt.px, pt.py);
-        return;
-      }
-
-      if (compareRef.current) {
-        // Compare mode: any drag moves the wipe divider.
-        splitRef.current = Math.min(1, Math.max(0, pt.px / canvas.width));
-        needsRedraw.current = true;
-        drag.current = {
-          id: '__wipe__',
-          startPx: pt.px,
-          startPy: pt.py,
-          startX: splitRef.current,
-          startY: 0,
-        };
-        canvas.setPointerCapture(e.pointerId);
-        return;
-      }
-
-      const cue = findCue(cuesRef.current, frame.t);
-      const boxes = measureOverlays(ctx, elementsRef.current, cue, canvas.width, canvas.height, {
-        theme: themeRef.current,
-        timeShift: shiftRef.current,
-        scenes: scenesRef.current,
-        originSeconds: originRef.current,
-        timeSeconds: frame.t,
-        ghostId: selectedRef.current,
-      });
-      const id = hitTest(boxes, pt.px, pt.py);
-      onSelect(id);
-      press.current = id ? { id, x: e.clientX, y: e.clientY } : null;
-
-      if (id) {
-        const el = elementsRef.current.find((x) => x.id === id);
-        if (el) {
-          drag.current = {
-            id,
-            startPx: pt.px,
-            startPy: pt.py,
-            startX: el.x,
-            startY: el.y,
-          };
-          canvas.setPointerCapture(e.pointerId);
-        }
-      }
-    },
-    [canvasRef, readFrame, toVideoPixels, onSelect, placeShadeAt],
-  );
-
-  const onPointerMove = useCallback(
-    (e: React.PointerEvent) => {
+  /** Where the pointer is now, for the drag in hand. */
+  const dragTo = useCallback(
+    (e: PointerEvent) => {
       const d = drag.current;
       const canvas = canvasRef.current;
       const pt = toVideoPixels(e);
@@ -663,29 +603,104 @@ export function useOverlayStage(params: StageParams): StageHandlers {
     [canvasRef, toVideoPixels, onMove, placeShadeAt],
   );
 
-  const onPointerUp = useCallback(
-    (e: React.PointerEvent) => {
+  // One finger at a time (`frontend.md`, «A drag goes through useDrag»): a
+  // second one used to take the drag over mid-way, and any finger's lift
+  // ended it. Its slop (4 px) is the tap the release tells from a drag.
+  // `begin` and `active` are stable: the press handler stays one function.
+  const { begin: follow, active: following } = useDrag({
+    onMove: ({ event }) => dragTo(event),
+    onEnd: ({ reason, travelled }) => {
       const p = press.current;
       press.current = null;
-      // 4px, the same threshold every other press-or-drag surface in the
-      // suite uses: a finger never releases on exactly the pixel it landed on.
-      if (p && Math.abs(e.clientX - p.x) <= 4 && Math.abs(e.clientY - p.y) <= 4) {
-        onActivate?.(p.id);
-      }
-      const canvas = canvasRef.current;
-      if (drag.current && canvas) {
-        try {
-          canvas.releasePointerCapture(e.pointerId);
-        } catch {
-          // capture may already be gone; ignore
-        }
-      }
       drag.current = null;
+      if (p && reason === 'up' && !travelled) onActivate?.(p.id);
     },
-    [canvasRef, onActivate],
+    onCancel: () => {
+      // Escape: the element or the divider where the press found it. A
+      // shade's centre has no start here to go back to; it stays.
+      const d = drag.current;
+      press.current = null;
+      drag.current = null;
+      if (!d) return;
+      if (d.id === '__wipe__') {
+        splitRef.current = d.startX;
+        needsRedraw.current = true;
+      } else if (d.id !== SHADE_DRAG) onMove(d.id, d.startX, d.startY);
+    },
+  });
+
+  const onPointerDown = useCallback(
+    (e: React.PointerEvent) => {
+      // A second finger on the stage is no new press.
+      if (following()) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      const canvas = canvasRef.current;
+      const frame = readFrame();
+      const pt = toVideoPixels(e);
+      if (!canvas || !frame || !pt) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      // Placing a shade's centre takes the whole picture, ahead of the
+      // compare divider and the elements: the author asked for it, and a
+      // press that selected a title instead would read as placing not working.
+      if (shadeHandleRef.current && onPlaceShadeRef.current) {
+        e.preventDefault();
+        drag.current = { id: SHADE_DRAG, startPx: pt.px, startPy: pt.py, startX: 0, startY: 0 };
+        follow(e);
+        placeShadeAt(pt.px, pt.py);
+        return;
+      }
+
+      if (compareRef.current) {
+        // Compare mode: any drag moves the wipe divider.
+        const was = splitRef.current;
+        splitRef.current = Math.min(1, Math.max(0, pt.px / canvas.width));
+        needsRedraw.current = true;
+        drag.current = {
+          id: '__wipe__',
+          startPx: pt.px,
+          startPy: pt.py,
+          startX: was,
+          startY: 0,
+        };
+        follow(e);
+        return;
+      }
+
+      const cue = findCue(cuesRef.current, frame.t);
+      const boxes = measureOverlays(ctx, elementsRef.current, cue, canvas.width, canvas.height, {
+        theme: themeRef.current,
+        timeShift: shiftRef.current,
+        scenes: scenesRef.current,
+        originSeconds: originRef.current,
+        timeSeconds: frame.t,
+        ghostId: selectedRef.current,
+      });
+      const id = hitTest(boxes, pt.px, pt.py);
+      onSelect(id);
+      press.current = id ? { id, x: e.clientX, y: e.clientY } : null;
+
+      if (id) {
+        const el = elementsRef.current.find((x) => x.id === id);
+        if (el) {
+          drag.current = {
+            id,
+            startPx: pt.px,
+            startPy: pt.py,
+            startX: el.x,
+            startY: el.y,
+          };
+        }
+        // A press on an element is followed even when it is not moved, so its
+        // release can be told a tap.
+        follow(e);
+      }
+    },
+    [canvasRef, readFrame, toVideoPixels, onSelect, placeShadeAt, follow, following],
   );
 
-  return { onPointerDown, onPointerMove, onPointerUp };
+  return { onPointerDown };
 }
 
 /** The drag id a shade's centre moves under — never an element's. */
