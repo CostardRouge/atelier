@@ -175,7 +175,7 @@ export default function CloneDocumentModal({
         {sources.length > 1 && (
           <div className="flex flex-col gap-1.5">
             <span className={legend} id="clone-keep-on">
-              Keep on
+              Save to
             </span>
             <div role="radiogroup" aria-labelledby="clone-keep-on" className="flex flex-col gap-2">
               {sources.map((s) => {

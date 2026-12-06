@@ -759,7 +759,7 @@ rungs and magnified swatches https://claude.ai/artifact/J5PFR48SqMu6Y2kBYURpeT;
 his «très laides … il faudrait un séparateur … comme le filtre … des
 icônes»).** Five mono rows each with a sentence under it read as one undivided
 block. Now: a *Zoom* row (Fit · 1:1 glyphs, the percentage in words under its
-name — `SettingsSection.note`), a *Past 100 %* row (smooth · pixels glyphs), a
+name — `SettingsSection.note`), a *Magnified* row (Smooth · Pixels glyphs — *Past 100 %* until 2026-12-06, E6), a
 rule, *Crop to this view* with its key (greyed with its reason when the view is
 already the crop — actions take `disabled` now), and a `caption` foot naming the
 gestures, hidden under a finger. Every sentence moved into its glyph's tooltip.

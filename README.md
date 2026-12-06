@@ -1977,7 +1977,7 @@ look; it says so when the picture also carries an edit it does not draw.
 **Paste** — one set of numbers kept for the session, never stored, and the
 same clipboard the Studio's sheet reads, so a correction crosses the two tools
 in two clicks. **Presets** are your own book, the same list in every Develop
-sheet (Trips and the Studio): *Save this picture’s light…* keeps the numbers
+sheet (Trips and the Studio): *Save preset…* keeps the numbers
 under a name of your choosing (there is no factory set). Each preset is one row
 that says what it does under its name; a click writes a copy of its numbers
 onto the open picture, and a dot marks the preset whose numbers are the
@@ -2165,8 +2165,8 @@ vignette, repair, layers. A section the copied picture never touched is never
 pasted, so a target keeps its own. The keys hold while a slider has the focus,
 and there is no ⇧ chord to collide with a browser's (Arc copies the page's URL
 on ⌘⇧C). **Shift-click** marks a range of the strip and **⌘/Ctrl-click** one
-picture, and the batch verbs then read the marks. The ▾ beside Paste lists
-those sections (what ⌘V carries) and ends with *Apply or reset sections…*,
+picture, and the batch verbs then read the marks. The ▾ beside Paste (*Paste options*) lists
+those sections (*Paste includes:*) and ends with *Apply or reset sections…*,
 which opens them as a sheet, like Lightroom's Copy Settings,
 for the deliberate gestures: *Apply to N selected / N other pictures* writes
 them across the roll, its **Copy** also carries a section left as shot (so the
@@ -2363,7 +2363,7 @@ look, cut to its crop at the clip's own density (a 1:1 out of 1080p is 1080
 ceiling read against the cropped frame, never an upscale), its sound copied
 as recorded. The rush is what leaves — the file you chose, else fetched
 where the first target's frame asks for more than the proxy's zone holds,
-exactly as a photograph's original is — unless *Proxies only, for this run*
+exactly as a photograph's original is — unless *Quick export (previews)*
 is on. Quality, borders, HDR, the watermark and the metadata groups are a
 photograph's and do not reach a clip; the run says so once. Not built,
 deliberately: a crop that moves or a per-frame mask on a clip, and a second
@@ -2576,7 +2576,7 @@ MB`); a DNG
 beside a JPEG in a folder is the sensor with no fetch at all. The choice is
 saved on the picture, so another device shows the same one, and the export
 follows it. **For the whole roll**, a switch at the top of the same menu turns
-*This picture* into *Whole roll* — *Proxy*, *Camera render* or *Sensor (RAW)*
+*This picture* into *Whole roll* — *Fast preview*, *Camera render* or *RAW*
 — and choosing a file
 on one picture offers *Use Camera render for the whole roll* right beside its
 name (also asked when the roll is created). Every picture with no choice of
@@ -2646,7 +2646,7 @@ profile's name, never the profile, so a roll kept on a Winnow carries none of
 it. Atelier ships no profile and downloads none. Opened on a device that does
 not hold it, the picture keeps the profile's colour matrix and says the rest
 is missing until the same `.dcp` is loaded there. A picture you put on its sensor opens on *Auto*; one the roll's
-*Sensor (RAW)* choice puts there opens on *Standard* (nothing is measured
+*RAW* choice puts there opens on *Standard* (nothing is measured
 for a picture nobody opened), and a picture keeps the curve it already
 carries. A preset or a paste carries *Auto* as a choice, and it is measured
 again on the picture it lands on.
@@ -2941,10 +2941,10 @@ JPEG when you picked it, else where it opened, and there the full-size
 original is fetched only where the proxy could not fill the frame asked for.
 The panel says the whole run before a byte moves (`4 pictures · 1 from the
 sensor · 1 from the file chosen · 69 MB to fetch`, one line per picture behind
-*picture by picture*), and a *Delivers* line says, for the picture in hand,
+*picture by picture*), and a *From file* line says, for the picture in hand,
 exactly what will be written (`Proxy 2000 px → 1080 · ×1.85 to spare`,
-`DJI_0101.JPG 6048 px → 1920 · ×3.15 to spare`). One switch, **Proxies only,
-for this run**, delivers everything from what is already here — a RAW base is
+`DJI_0101.JPG 6048 px → 1920 · ×3.15 to spare`). One switch, **Quick export
+(previews)**, delivers everything for this run from what is already here — a RAW base is
 set aside and the run says so — and is never remembered on the roll. A RAW
 original is reached only through the render inside it, measured first. Fetched
 originals are kept for the session only, up to a ceiling sized from your
@@ -4196,7 +4196,7 @@ over the instance's upload limit, and is never automatic.
 
 A connected Winnow that declares a **document bucket** can also *keep a Road
 Trip or a Studio project* — the other thing Atelier writes to a server, beside
-the finals. Pick "Keep on
+the finals. Pick "Save to
 winnow.example" when creating or importing a trip and it saves there as you
 edit: locally at once, to the instance after a few seconds of quiet, when the
 tab hides, when you leave the trip, or on "Save now". Open the trip gallery on

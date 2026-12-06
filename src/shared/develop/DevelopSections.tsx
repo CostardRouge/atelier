@@ -186,7 +186,7 @@ export function DevelopActionsGroup({
       </IconButton>
       {clip && (
         <OverflowMenu
-          label="Sections — what ⌘V carries, apply, reset"
+          label="Paste options"
           icon={Icons.down}
           size={size}
           align="start"
@@ -477,11 +477,7 @@ export function DevelopPresetsSection({
       title="Presets"
       info={
         <p>
-          Your own names for a light{presets.keptOn ? `, kept ${presets.keptOn}` : ''}. A row writes a
-          COPY of its numbers here — applied, never followed, so editing a preset later changes no
-          picture; the dot marks the preset whose numbers are this picture’s. There is no factory set.
-          A preset saved in the Develop tool may carry the picture’s LOOK too (<em>+ look</em>); it is
-          worn where a picture owns its look, and elsewhere the numbers apply alone.
+          Your own settings{presets.keptOn ? `, kept ${presets.keptOn}` : ''} — applied as a copy, so editing a preset later changes no picture.
         </p>
       }
     >
@@ -512,7 +508,7 @@ export function DevelopPresetsSection({
                 setNaming(false);
               }
             }}
-            placeholder="Name this light"
+            placeholder="Preset name"
             aria-label="Preset name"
             ref={focusOnMount}
             className="min-w-0 px-2.5 py-[0.3rem] rounded-control border border-line-strong bg-surface text-xs max-[820px]:text-base leading-tight text-ink placeholder:text-faint focus:outline-none focus:border-accent"
@@ -542,7 +538,7 @@ export function DevelopPresetsSection({
           title={asShot && !canSaveLook ? 'Move a slider first' : 'Keep these numbers under a name of your own'}
         >
           <span aria-hidden="true" className="inline-flex">{Icons.plus}</span>
-          Save this picture’s light…
+          Save preset…
         </button>
       )}
       {presets.place && <PresetsPlaceRow place={presets.place} />}

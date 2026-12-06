@@ -186,8 +186,8 @@ export default function ExportPanel({
                 Which pixels a picture leaves from is the picture’s own answer, chosen above the
                 photograph: its RAW when it is developed on the sensor, the file it was set to, else
                 where it opens — and a proxy’s full-size original is still fetched where the proxy
-                could not fill the frame asked for. <strong>Delivers</strong> says what that means for
-                the run before anything is fetched; <strong>Proxies only</strong> makes every picture
+                could not fill the frame asked for. <strong>From file</strong> says what that means for
+                the run before anything is fetched; <strong>Quick export</strong> makes every picture
                 leave from what is in hand, for this run alone — a RAW base is set aside and said.
                 Fetched files are kept for this session only, up to {formatBytes(heldCeilingBytes())} on
                 this device; past that the ones least recently used are let go and fetched again when
@@ -214,7 +214,7 @@ export default function ExportPanel({
         >
           <ExportTargets targets={settings.targets} onTargets={(targets) => onSettings({ targets })} />
           {!clip && settings.targets.some((t) => t.format === 'jpeg') && <EncoderLine />}
-          <FieldRow label="Delivers" align="start">
+          <FieldRow label="From file" align="start">
             {/* The run's sentence. Every picture's own line is in the Pictures
                 table below, where it is also where a picture is sent or held. */}
             <div className="flex flex-col gap-1 min-w-0 pt-1">
@@ -222,14 +222,14 @@ export default function ExportPanel({
             </div>
           </FieldRow>
           <SwitchRow
-            label="Proxies only, for this run"
-            name="Proxies only for this run"
+            label="Quick export (previews)"
+            name="Quick export from the previews, for this run"
             checked={proxiesOnly}
             onChange={onProxiesOnly}
             hint={
               proxiesOnly
-                ? 'Every picture leaves from what is in hand; a RAW base is set aside and the run says so. The roll is untouched.'
-                : 'Writes nothing on the roll — for a run on a slow connection, or from a phone.'
+                ? 'From what is in hand; a RAW base is set aside. The roll is untouched.'
+                : 'For a slow connection or a phone — this run only.'
             }
           />
           <FieldRow

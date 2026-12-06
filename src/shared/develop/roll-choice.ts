@@ -41,11 +41,15 @@ export type RollChoice = 'delivered' | 'sensor';
 /** A choice of bytes by ROLE: the roll's, or one picture's own. */
 export type ChoiceRole = 'proxy' | RollChoice;
 
-/** The words a person reads for each role — the menu, the line after a pick, the notice. */
+/**
+ * The words a person reads for each role — the menu, the line after a pick,
+ * the notice. Named for what the person gets (pass E, E6): a proxy is the
+ * FAST PREVIEW, and the sensor is called «RAW» everywhere, once.
+ */
 export const CHOICE_WORDS: Readonly<Record<ChoiceRole, string>> = Object.freeze({
-  proxy: 'Proxy',
+  proxy: 'Fast preview',
   delivered: 'Camera render',
-  sensor: 'Sensor (RAW)',
+  sensor: 'RAW',
 });
 
 /** A stored value read back: anything but the two roles is "where it opens". */

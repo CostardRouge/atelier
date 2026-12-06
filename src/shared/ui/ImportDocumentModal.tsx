@@ -78,7 +78,7 @@ export default function ImportDocumentModal({
 
         {sources.length > 1 && (
           <label className="flex flex-col gap-1.5">
-            <span className={legend}>Keep on</span>
+            <span className={legend}>Save to</span>
             <select
               value={target}
               onChange={(e) => setTarget(e.target.value)}

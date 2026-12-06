@@ -23,6 +23,10 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 - Develop on a phone: the picture's **facts** have a switch in the zoom menu (the `I` key's, for a finger) and now
   show above the controls instead of under the band; the histogram's clipping switch is ◤ / ◥ at either end, with the
   share clipped beside it, and is easy to hit with a finger.
+- Shorter labels in Develop: *Paste options*, *Save preset…*, *Edit from: Fast preview / Camera render / RAW*,
+  *From file* and *Quick export (previews)* on Export, *Making-of…*, *Magnified: Smooth / Pixels* in the zoom menu,
+  the crop's gestures behind an ⓘ and a shortcut sheet that reads at a glance. Every new, import or copy sheet in
+  the suite now asks *Save to* instead of *Keep on*.
 
 ## [1.14.0] - 2026-12-06 — Hansa
 

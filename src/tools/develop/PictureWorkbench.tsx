@@ -169,6 +169,7 @@ import PanelHost from '../../shared/ui/PanelHost';
 import Segmented from '../../shared/ui/Segmented';
 import Button from '../../shared/ui/Button';
 import IconButton from '../../shared/ui/IconButton';
+import InfoDot from '../../shared/ui/InfoDot';
 import { Icons } from '../../shared/ui/icons';
 import type { SettingsSection } from '../../shared/ui/SettingsMenu';
 import StageZoomControl from '../../shared/ui/StageZoomControl';
@@ -2249,7 +2250,7 @@ export default function PictureWorkbench({
       <div className="flex flex-col items-start gap-2 min-w-0 pt-1">
         <span className="font-mono text-sm leading-snug text-ink">{makingOfLine(chapters, exportSettings.timelapse)}</span>
         <Button size="sm" icon={Icons.video} onClick={() => onTimelapseOpen?.(true)} disabled={!file || !onTimelapseOpen}>
-          Timelapse…
+          Making-of…
         </Button>
       </div>
     </FieldRow>
@@ -2787,13 +2788,13 @@ export default function PictureWorkbench({
     {
       kind: 'choice',
       id: 'drawn',
-      label: 'Past 100 %',
-      note: pixelView === 'pixels' ? 'pixels' : 'smooth',
+      label: 'Magnified',
+      note: pixelView === 'pixels' ? 'Pixels' : 'Smooth',
       value: pixelView,
       onPick: (id) => setPixelView(id === 'pixels' ? 'pixels' : 'smooth'),
       options: [
-        { id: 'smooth', icon: Icons.drawSmooth, label: 'Smooth — the gradients between pixels are the browser’s, not the picture’s' },
-        { id: 'pixels', icon: Icons.drawPixels, label: 'Pixels as pixels — nothing is invented between them' },
+        { id: 'smooth', icon: Icons.drawSmooth, label: 'Smooth' },
+        { id: 'pixels', icon: Icons.drawPixels, label: 'Pixels' },
       ],
     },
     { kind: 'rule', id: 'r-verbs' },
@@ -3219,13 +3220,18 @@ export default function PictureWorkbench({
             reach into every corner of that picture, so a box over it would
             cover a grip. On the Develop tab the same facts are drawn IN the
             corner instead (`facts`), where the room is. */}
-        {cropping && !(compact && sheetOpen) && (
-          <p className="m-0 flex-none font-mono text-2xs text-faint leading-relaxed">
-            {source
-              ? 'drag inside to move · on the picture to draw · a handle to resize · double-click for the largest'
-              : 'the crop needs the picture'}
-          </p>
-        )}
+        {cropping && !(compact && sheetOpen) &&
+          (source ? (
+            // The gestures are true every time and read once: behind an ⓘ (E6).
+            <div className="flex-none flex flex-wrap items-center gap-1.5 font-mono text-2xs text-faint">
+              <span>crop gestures</span>
+              <InfoDot about="the crop’s gestures">
+                <p>Drag inside to move · on the picture to draw · a handle to resize · double-click for the largest.</p>
+              </InfoDot>
+            </div>
+          ) : (
+            <p className="m-0 flex-none font-mono text-2xs text-faint leading-relaxed">the crop needs the picture</p>
+          ))}
       </div>
 
       <PanelHost

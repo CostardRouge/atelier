@@ -192,7 +192,7 @@ export default function NewProjectModal({
             media stay where they are: the handle never travels, only the refs. */}
         {sources.length > 1 && (
           <label className={field}>
-            <span className={legend}>Keep on</span>
+            <span className={legend}>Save to</span>
             <select
               value={sourceId}
               onChange={(e) => setSourceId(e.target.value)}

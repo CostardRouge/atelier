@@ -1771,7 +1771,8 @@ export default function RollEditor({ roll, pictureId, onBack, onChange, onOpenPi
     const pasteMenu: OverflowItem[] = [
       {
         id: 'from',
-        label: copied ? `⌘V carries, from ${pictureLabel(copied.from)}:` : '⌘V carries:',
+        label: 'Paste includes:',
+        ...(copied ? { title: `Copied from ${pictureLabel(copied.from)}` } : {}),
         disabled: true,
         onSelect: () => {},
       },
