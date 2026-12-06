@@ -285,3 +285,47 @@ describe('handPan — a tool on the primary press, the hand still moves the pict
     expect(h.only('pan')).toEqual([]);
   });
 });
+
+describe('the wheel in pixels, a notch floored (pass B2)', () => {
+  it('reads a Firefox line notch as 16 px each — and as a notch, floored', () => {
+    const h = harness({ scale: 1 });
+    const m = new ZoomGestureMachine(h.target);
+    m.onWheel(wheel(0, -3, { deltaMode: 1, t: 0 }));
+    m.onWheel(wheel(0, -9, { deltaMode: 1, t: 400 }));
+    // 3 lines = 48 px would zoom ×1.13 on the curve; a notch zooms at least ×1.15.
+    expect(h.only('zoom')).toEqual([
+      ['zoom', 1.15, 100, 80, 'wheel'],
+      ['zoom', wheelZoomFactor(-144), 100, 80, 'wheel'],
+    ]);
+  });
+
+  it('zooms a macOS notch of a few pixels by ×1.15 once the session knows a notch', () => {
+    const h = harness({ scale: 1 });
+    const m = new ZoomGestureMachine(h.target, { handPan: true });
+    // The first lone notch is read as the trackpad it resembles, and pans…
+    m.onWheel(wheel(0, -4, { wheelDeltaY: 12, t: 0 }));
+    expect(h.only('pan')).toHaveLength(1);
+    // …the next one zooms, by the floor rather than the curve's 1 %.
+    m.onWheel(wheel(0, -4, { wheelDeltaY: 12, t: 500 }));
+    expect(h.only('zoom')).toEqual([['zoom', 1.15, 100, 80, 'wheel']]);
+  });
+
+  it('never floors a pinch, even right after a notch', () => {
+    const h = harness({ scale: 1 });
+    const m = new ZoomGestureMachine(h.target, { handPan: true });
+    m.onWheel(wheel(0, -100, { wheelDeltaY: 120, t: 0 }));
+    m.onWheel(wheel(0, -2, { ctrlKey: true, t: 50 }));
+    expect(h.only('zoom')[1]).toEqual(['zoom', wheelZoomFactor(-2), 100, 80, 'wheel']);
+  });
+
+  it('pans a shift-wheel sideways whichever axis the browser put it on', () => {
+    const h = harness();
+    const m = new ZoomGestureMachine(h.target);
+    m.onWheel(wheel(0, 30, { shiftKey: true }));
+    m.onWheel(wheel(30, 0, { shiftKey: true }));
+    expect(h.only('pan')).toEqual([
+      ['pan', -30, 0, 100, 80, 'wheel'],
+      ['pan', -30, 0, 100, 80, 'wheel'],
+    ]);
+  });
+});

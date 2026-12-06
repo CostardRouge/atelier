@@ -72,7 +72,8 @@ export function useZoomGestures({
           }
         },
       },
-      { wheel, slop, handPan },
+      // A page of wheel is the box's height (a `deltaMode` 2 event, rare).
+      { wheel, slop, handPan, pagePx: el.clientHeight || undefined },
     );
 
     const read = (e: PointerEvent): GesturePointer => ({

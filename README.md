@@ -2214,6 +2214,15 @@ whether it leaves are never carried. A cell of the band shows the
 picture as it was last seen in the editor — developed and cropped — and its
 pill says what is developed.
 
+**The stage under a mouse.** A mouse wheel's notch zooms the picture about the
+pointer, at least ×1.15 a notch even where macOS turns a slow notch into a few
+pixels, and a trackpad's two fingers move a zoomed picture (the pinch zooms).
+The stage tells the two apart by the way the events come — a glide streams,
+notches are sparse and quantised — and decides once per movement, so a flick
+never turns into a zoom halfway; the first lone notch of a macOS mouse may pan
+a few pixels while the stage learns it. Firefox's wheel, which counts in lines,
+zooms at the same speed.
+
 **On a phone the photograph has the screen.** The gallery of rolls already
 trades the masthead for one header line (back to every tool, Develop and its
 count, a ⋯ with New roll, Import and the rest of Atelier). With a picture open there is no

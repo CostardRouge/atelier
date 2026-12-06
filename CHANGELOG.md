@@ -11,6 +11,9 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 
 ### Fixed
 
+- Develop and every stage that zooms: a mouse wheel zooms at least ×1.15 a notch, even where macOS turns a slow notch into a few
+  pixels, and a trackpad glide is told from a wheel once per movement — a flick no longer turns into a zoom halfway.
+  Firefox's wheel (counted in lines) zooms at the same speed as the others.
 - Develop: zoomed in, a brush stroke, a subject tap or the grey dropper no longer drags the picture along with it —
   the armed tool owns the press; the middle button and a trackpad's two fingers still move the view.
 
