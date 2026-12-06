@@ -26,6 +26,7 @@ import {
   type ParkableKey,
   type ParkedDevelop,
 } from './develop';
+import { straightMono } from './mixer';
 
 /** A group of the inspector that can be switched off at once — one fold. */
 export type DevelopGroupId = 'light' | 'tone' | 'colour' | 'whiteBalance' | 'curve' | 'levels' | 'mixer' | 'mono' | 'grading';
@@ -309,7 +310,12 @@ export interface ParkedOutcome {
 /** The develop with these fields back at their default — switched-off values thrown away too. */
 export function resetKeys(d: DevelopSettings | null | undefined, keys: readonly ParkableKey[]): DevelopSettings {
   let out = cloneDevelop(d);
-  for (const k of keys) out = writeLive(out, k, DEFAULT_DEVELOP[k] ?? null);
+  for (const k of keys) {
+    // Resetting the B&W MIX keeps the picture black and white: the mix goes
+    // straight, the treatment stays (the inline « Reset mix » it replaces).
+    const back = k === 'mono' && out.mono ? straightMono() : (DEFAULT_DEVELOP[k] ?? null);
+    out = writeLive(out, k, back as never);
+  }
   return out;
 }
 

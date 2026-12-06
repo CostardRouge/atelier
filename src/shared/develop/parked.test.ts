@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_DEVELOP, cloneDevelop, developOrNull, isDefaultDevelop, normaliseDevelop, sameDevelop, withoutBase, type DevelopSettings } from './develop';
 import type { Curve, ToneCurves } from './curves';
+import { straightMono } from './mixer';
 import { describeDevelop } from './develop';
 import {
   hiddenChips,
@@ -316,5 +317,13 @@ describe('a layer with a setting switched off', () => {
     expect(layerDraws(read!)).toBe(false);
     expect(isBlankDevelop(read!.develop)).toBe(false);
     expect(layerDraws({ ...read!, develop: unparkAll(read!.develop) })).toBe(true);
+  });
+});
+
+describe('resetting the B&W mix keeps the treatment (pass E, E7)', () => {
+  it('writes a straight mix, never colour', () => {
+    const d = { ...DEFAULT_DEVELOP, mono: { ...straightMono(), mix: straightMono().mix.map((_, i) => (i === 0 ? 40 : 0)) } };
+    const next = applyParkedVerb(d, { kind: 'group', id: 'mono', name: 'B&W mix' }, 'reset', undefined).next;
+    expect(next.mono).toEqual(straightMono());
   });
 });

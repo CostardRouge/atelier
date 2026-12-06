@@ -131,7 +131,7 @@ export default function ExportTab({
                 A picture from your Winnow leaves from its full-size original only where the
                 proxy in the Library could not fill the frame — a landscape proxy cropped to
                 4:5 already falls short, at ×1.25. Fetched originals are kept for this session
-                only. <em>Delivers</em> says what the open picture will really give.
+                only. <em>From file</em> says what the open picture will really give.
               </p>
               <p>
                 The export buttons are pinned at the bottom of this tab: the piece, and in their
@@ -205,7 +205,7 @@ export default function ExportTab({
           ))}
 
           <FieldRow
-            label="Delivers"
+            label="From file"
             align="start"
             hint={delivery?.reason ?? (delivery ? undefined : 'measured for the picture on screen, once it is in the Library')}
           >

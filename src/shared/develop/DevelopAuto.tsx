@@ -419,7 +419,8 @@ export function DevelopLevelsSection({
           />
         ),
       )}
-      {!isNeutralLevel(value?.rgb) && (
+      {/* With a switch the reset is the fold's ⋯ (pass E, E7). */}
+      {!switched && !isNeutralLevel(value?.rgb) && (
         <button
           type="button"
           className={`${developLinkClass} self-start`}

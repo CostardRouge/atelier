@@ -179,7 +179,7 @@ export default function NewTripModal({
             is pushed the moment it is created — one gesture, one request. */}
         {sources.length > 1 && (
           <label className={field}>
-            <span className={legend}>Keep on</span>
+            <span className={legend}>Save to</span>
             <select
               value={sourceId}
               onChange={(e) => setSourceId(e.target.value)}

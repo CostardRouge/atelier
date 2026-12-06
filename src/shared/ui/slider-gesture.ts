@@ -3,8 +3,11 @@
  * face B — the maintainer's pick, 2026-10-13): the row IS the slider, and
  * a hand reads it in one of four ways.
  *
- * - A MOUSE places the value where it presses and drags it absolutely —
- *   the click a desktop has always had.
+ * - A MOUSE drags RELATIVELY, like a finger, and a plain click changes
+ *   nothing (his call of 2026-12-06, reversing «a mouse places absolutely»
+ *   of 2026-10-13: a click to focus, to aim a double-click or to type moved
+ *   the value first, and he «always had to readjust»). Shift held while it
+ *   drags is FINE: a tenth of the travel. A click on the NUMBER types it.
  * - A finger that lifts before `INTENT_PX` of travel is a TAP: the value
  *   goes where it landed, the ends included (his «si je clique au début ou
  *   à la fin, ça aurait dû me mettre au minimum ou au maximum»).
@@ -19,6 +22,22 @@
 
 /** Travel, in CSS px, past which a finger has said what it is doing. */
 export const INTENT_PX = 6;
+
+/**
+ * Travel, in CSS px, past which a mouse press is a drag rather than a click —
+ * smaller than a finger's, a mouse does not tremble, but never zero: a click
+ * that slides a pixel must not move a value.
+ */
+export const MOUSE_INTENT_PX = 3;
+
+/** What Shift does to a mouse drag's travel: a tenth, for the last step. */
+export const FINE_FACTOR = 0.1;
+
+/**
+ * How long a click on the number waits before it opens the typed field —
+ * the time a second click has to make it a double-click (the reset).
+ */
+export const TYPE_CLICK_MS = 260;
 
 /** How long a finger held still opens the typed value. */
 export const HOLD_TO_TYPE_MS = 500;
@@ -52,10 +71,18 @@ export function valueAtPoint(x: number, width: number, range: SliderRange): numb
   return snapValue(range.min + f * (range.max - range.min), range);
 }
 
-/** The value a relative drag reaches: where it started, plus what the finger moved. */
-export function valueAfterDrag(start: number, dx: number, width: number, range: SliderRange): number {
+/**
+ * The value a relative drag reaches: where it started, plus what the hand
+ * moved — a tenth of it when `fine` (Shift under a mouse).
+ */
+export function valueAfterDrag(start: number, dx: number, width: number, range: SliderRange, fine = false): number {
   if (!(width > 0)) return snapValue(start, range);
-  return snapValue(start + (dx / width) * (range.max - range.min), range);
+  return snapValue(start + (dx / width) * (fine ? FINE_FACTOR : 1) * (range.max - range.min), range);
+}
+
+/** Whether a mouse press has travelled far enough to be a drag. */
+export function mouseDragged(dx: number, threshold = MOUSE_INTENT_PX): boolean {
+  return Math.abs(dx) >= threshold;
 }
 
 export type Intent = 'pending' | 'drag' | 'scroll';

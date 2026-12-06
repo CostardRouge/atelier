@@ -3050,7 +3050,7 @@ export default function StudioEditor({
                       </FieldRow>
                       {(photoProxy || (isPhoto && stageOnOther)) && (
                         <FieldRow
-                          label="Delivers"
+                          label="From file"
                           align="start"
                           hint={`${stillDelivery?.reason ? `${stillDelivery.reason}. ` : stillDelivery ? '' : 'Measured once the picture is decoded. '}${
                             photoProxy

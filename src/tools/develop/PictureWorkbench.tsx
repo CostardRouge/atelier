@@ -23,7 +23,7 @@ import DevelopMixer from '../../shared/develop/DevelopMixer';
 import { straightMono } from '../../shared/develop/mixer';
 import DevelopGrading from '../../shared/develop/DevelopGrading';
 import DevelopSliders from '../../shared/develop/DevelopSliders';
-import DevelopViewport from '../../shared/develop/DevelopViewport';
+import DevelopViewport, { StageFacts } from '../../shared/develop/DevelopViewport';
 import {
   DEFAULT_DEVELOP,
   appliedProfile,
@@ -169,6 +169,7 @@ import PanelHost from '../../shared/ui/PanelHost';
 import Segmented from '../../shared/ui/Segmented';
 import Button from '../../shared/ui/Button';
 import IconButton from '../../shared/ui/IconButton';
+import InfoDot from '../../shared/ui/InfoDot';
 import { Icons } from '../../shared/ui/icons';
 import type { SettingsSection } from '../../shared/ui/SettingsMenu';
 import StageZoomControl from '../../shared/ui/StageZoomControl';
@@ -553,7 +554,8 @@ export default function PictureWorkbench({
 }) {
   const presets = usePresetBookHost();
   const draft = useDevelopDraft(entry.develop, stack);
-  const [told, tell] = useTold();
+  const [told, tell, toldError] = useTold();
+  const fail = toldError.fail;
   // The Auto row's switches remember their clicks on the develop itself.
   const auto = useAutoMemory({ develop: draft.draft, onPatch: draft.patch, onTold: tell });
   // A CLIP (2026-09-30): played on the stage and developed WHOLE — the global
@@ -990,7 +992,7 @@ export default function PictureWorkbench({
       })
       .catch((err: unknown) => {
         if (!alive) return;
-        tell(`${source.name} could not be fetched: ${err instanceof Error ? err.message : String(err)}`);
+        fail(`${source.name} could not be fetched: ${err instanceof Error ? err.message : String(err)}`);
         if (followingRef.current) setRollOff(true);
         else patchDraft({ base: null, rawGain: null, rawProfile: null });
       });
@@ -1207,8 +1209,8 @@ export default function PictureWorkbench({
   // original), else fetched once and held for the session. Keyed on the id
   // alone, so a list rebuilt around it never restarts a fetch in flight.
   const [deliveredFile, setDeliveredFile] = useState<{ id: string; file: File } | null>(null);
-  const deliver = useRef({ wanted, siblings, origin, tell, onRendition, fromRoll });
-  deliver.current = { wanted, siblings, origin, tell, onRendition, fromRoll };
+  const deliver = useRef({ wanted, siblings, origin, fail, onRendition, fromRoll });
+  deliver.current = { wanted, siblings, origin, fail, onRendition, fromRoll };
   // The fetch under way for a row of THIS picture, so choosing another row —
   // the proxy back, after a gigabyte rush was asked for by mistake — lets go
   // of it. Through `fetchHeld` (2026-09-30) a reader that lets go detaches
@@ -1250,7 +1252,7 @@ export default function PictureWorkbench({
         // Let go on purpose (another row chosen): nothing to say, and the
         // choice already moved. Anything else is said and the row cleared.
         if (controller.signal.aborted) return;
-        deliver.current.tell(`${row.name} could not be fetched: ${err instanceof Error ? err.message : String(err)}`);
+        deliver.current.fail(`${row.name} could not be fetched: ${err instanceof Error ? err.message : String(err)}`);
         // The roll's file is let go for this visit; a picture's own choice is cleared.
         if (deliver.current.fromRoll) setRollOff(true);
         else deliver.current.onRendition(null);
@@ -1489,7 +1491,7 @@ export default function PictureWorkbench({
       } else {
         const dcp = await dcpProfile(choice.hash);
         if (!dcp) {
-          tell('That camera profile is not on this device');
+          fail('That camera profile is not on this device');
           return;
         }
         const name = choice.name ?? dcp.name ?? 'Camera profile';
@@ -1497,7 +1499,7 @@ export default function PictureWorkbench({
         white = whiteThroughDcp(rawWhite, dcp);
       }
       if (!next) {
-        tell('This picture’s colour data cannot resolve that profile');
+        fail('This picture’s colour data cannot resolve that profile');
         return;
       }
       const wb = draft.draft.rawWb;
@@ -1740,12 +1742,12 @@ export default function PictureWorkbench({
       if (!spot || !field) return;
       const made = dustPatch(field, spot, newPatchId, repairToolRef.current.feather);
       if (!made) {
-        tell('that spot sits where no neighbour can be borrowed from — place a patch by hand');
+        fail('that spot sits where no neighbour can be borrowed from — place a patch by hand');
         return;
       }
       setRepairDraft((list) => (list.length >= MAX_PATCHES ? list : [...list, made]));
     },
-    [spots, field, tell],
+    [spots, field, fail],
   );
   const healAllSpots = useCallback(() => {
     if (!spots || !field) return;
@@ -2116,6 +2118,11 @@ export default function PictureWorkbench({
           e.preventDefault();
           c.swap();
           return;
+        case 'auto':
+          // ⇧A — the Auto button's own press (a switch: it runs, or turns off).
+          e.preventDefault();
+          void autoAllRef.current.onClick();
+          return;
         case 'level':
           // Auto level from any tab: the same run as the Crop tab's switch,
           // so the switch's memory (and its turning off) is the same.
@@ -2291,7 +2298,7 @@ export default function PictureWorkbench({
       <div className="flex flex-col items-start gap-2 min-w-0 pt-1">
         <span className="font-mono text-sm leading-snug text-ink">{makingOfLine(chapters, exportSettings.timelapse)}</span>
         <Button size="sm" icon={Icons.video} onClick={() => onTimelapseOpen?.(true)} disabled={!file || !onTimelapseOpen}>
-          Timelapse…
+          Making-of…
         </Button>
       </div>
     </FieldRow>
@@ -2483,6 +2490,8 @@ export default function PictureWorkbench({
     }),
     [shotExif, onSensor, shownFile],
   );
+  // The pill lists Detail's switched-off values beside the develop's.
+  const parkedDetail = useMemo(() => ({ value: detailDraft, write: setDetailDraft }), [detailDraft]);
   const detailSwitch = useValueSwitch<DetailSettings | null>({
     pictureKey: entry.id,
     verb: 'detail',
@@ -2832,13 +2841,13 @@ export default function PictureWorkbench({
     {
       kind: 'choice',
       id: 'drawn',
-      label: 'Past 100 %',
-      note: pixelView === 'pixels' ? 'pixels' : 'smooth',
+      label: 'Magnified',
+      note: pixelView === 'pixels' ? 'Pixels' : 'Smooth',
       value: pixelView,
       onPick: (id) => setPixelView(id === 'pixels' ? 'pixels' : 'smooth'),
       options: [
-        { id: 'smooth', icon: Icons.drawSmooth, label: 'Smooth — the gradients between pixels are the browser’s, not the picture’s' },
-        { id: 'pixels', icon: Icons.drawPixels, label: 'Pixels as pixels — nothing is invented between them' },
+        { id: 'smooth', icon: Icons.drawSmooth, label: 'Smooth' },
+        { id: 'pixels', icon: Icons.drawPixels, label: 'Pixels' },
       ],
     },
     { kind: 'rule', id: 'r-verbs' },
@@ -2851,6 +2860,17 @@ export default function PictureWorkbench({
       title: 'What the screen shows becomes the crop',
       disabled: cropToView ? undefined : 'Zoom in first — the view already shows the whole crop',
       onSelect: () => cropToView?.(),
+    },
+    // The facts over the picture had a key (I) and no button: a phone had no
+    // way to them (pass E, E5). The view's panel holds them at every width.
+    {
+      kind: 'switch',
+      id: 'facts',
+      label: 'Facts',
+      text: factsOn ? 'Shown' : 'Hidden',
+      on: factsOn,
+      title: 'The exposure as shot, then this develop, over the picture (I)',
+      onToggle: () => setFactsOn(!factsOn),
     },
     // On a phone the bar cannot hold the zoom pill and the whole well (a
     // 390 px screen lost Focus and Keys off its right edge): the view's own
@@ -2943,11 +2963,26 @@ export default function PictureWorkbench({
               : null
           }
         />
-        {told && (
-          <span className="flex-none font-mono text-xs text-accent-ink" role="status">
-            · {told}
-          </span>
-        )}
+        {told &&
+          (toldError.error ? (
+            // An error stays until dismissed (E2): it is said, then kept.
+            <span className="flex-none inline-flex items-center gap-1 font-mono text-xs text-accent-ink" role="alert">
+              · {told}
+              <button
+                type="button"
+                onClick={toldError.dismiss}
+                aria-label="Dismiss"
+                title="Dismiss"
+                className="relative inline-grid place-items-center w-5 h-5 rounded-[6px] text-muted hover:text-ink hover:bg-paper-2 cursor-pointer touch-halo [&>svg]:w-3 [&>svg]:h-3"
+              >
+                {Icons.close}
+              </button>
+            </span>
+          ) : (
+            <span className="flex-none font-mono text-xs text-accent-ink" role="status">
+              · {told}
+            </span>
+          ))}
       </div>
   );
   // Where the verbs stand: in the column's flow, floating over the picture
@@ -3070,7 +3105,7 @@ export default function PictureWorkbench({
             aria-label={`Mask view: ${MASK_VIEW_LABELS[maskView]}`}
             title={
               maskOpen
-                ? `Mask: ${MASK_VIEW_LABELS[maskView]} — click or M for ${MASK_VIEW_LABELS[nextMaskView(maskView)]}${
+                ? `Mask: ${MASK_VIEW_LABELS[maskView]} — click or O for ${MASK_VIEW_LABELS[nextMaskView(maskView)]}${
                     maskView === 'off' ? '; its outline shows by itself while you pick or paint' : ''
                   }`
                 : 'Mask view — open a layer on the Layers tab'
@@ -3127,7 +3162,7 @@ export default function PictureWorkbench({
   const bleed = compact && immersive;
 
   return (
-    <ParkedProvider develop={draft.draft} write={draft.replace}>
+    <ParkedProvider develop={draft.draft} write={draft.replace} detail={parkedDetail}>
       <div className={compact ? 'flex-1 min-h-0 flex flex-col gap-2' : `${COLUMN_CLASS[columns.stage]} row-start-1 min-w-0 min-h-0 flex flex-col gap-2`}>
         {/* One row above a phone: the name gives way first, the verbs never
             wrap. On a phone the name gave way ENTIRELY ("D…" at 390px), so
@@ -3149,6 +3184,11 @@ export default function PictureWorkbench({
           // What is switched off rides ABOVE the verbs here: the picture's own
           // bottom corner lies under the band and the shell's bar.
           <div className="absolute inset-x-2 z-20 bottom-[calc(var(--shell-bar-h,0px)+var(--band-h,0px)+16px)] flex flex-col items-start gap-2 pointer-events-none">
+            {(shotLine || (facts && facts.length > 0)) && (
+              <div className="max-w-[80%] flex flex-col items-start gap-0.5" role="status">
+                <StageFacts shot={shotLine} facts={facts} />
+              </div>
+            )}
             <ParkedPill />
             <div className="flex w-full pointer-events-none [&>*]:pointer-events-auto">{verbsNode}</div>
           </div>
@@ -3165,8 +3205,8 @@ export default function PictureWorkbench({
           // side — drawn from their cells, paged by a swipe with A/B off.
           deck={neighbours ? { offset: deck.offset, settling: deck.settling, previous: neighbours.previous, next: neighbours.next } : null}
           still={still}
-          facts={facts}
-          shot={shotLine}
+          facts={verbsPlace === 'float' ? null : facts}
+          shot={verbsPlace === 'float' ? null : shotLine}
           // B of « C + B »: drawn OVER the picture, at the top, so the bar
           // above it never gains a control and nothing slides under a pointer.
           offer={
@@ -3233,13 +3273,18 @@ export default function PictureWorkbench({
             reach into every corner of that picture, so a box over it would
             cover a grip. On the Develop tab the same facts are drawn IN the
             corner instead (`facts`), where the room is. */}
-        {cropping && !(compact && sheetOpen) && (
-          <p className="m-0 flex-none font-mono text-2xs text-faint leading-relaxed">
-            {source
-              ? 'drag inside to move · on the picture to draw · a handle to resize · double-click for the largest'
-              : 'the crop needs the picture'}
-          </p>
-        )}
+        {cropping && !(compact && sheetOpen) &&
+          (source ? (
+            // The gestures are true every time and read once: behind an ⓘ (E6).
+            <div className="flex-none flex flex-wrap items-center gap-1.5 font-mono text-2xs text-faint">
+              <span>crop gestures</span>
+              <InfoDot about="the crop’s gestures">
+                <p>Drag inside to move · on the picture to draw · a handle to resize · double-click for the largest.</p>
+              </InfoDot>
+            </div>
+          ) : (
+            <p className="m-0 flex-none font-mono text-2xs text-faint leading-relaxed">the crop needs the picture</p>
+          ))}
       </div>
 
       <PanelHost
@@ -3300,7 +3345,7 @@ export default function PictureWorkbench({
                   onLoad={(file) =>
                     void addDcp(file).then((added) => {
                       if (added.ok) void chooseProfile({ hash: added.hash, name: added.name });
-                      else tell(added.reason);
+                      else fail(added.reason);
                     })
                   }
                   onForget={(hash) => void forgetDcp(hash).then(() => tell('Forgotten on this device — the pictures that chose it keep its matrix'))}

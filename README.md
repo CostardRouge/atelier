@@ -1829,7 +1829,9 @@ default), or **cut it**, hatched at the end of its cell. The opener is never run
 faster than the time it takes to see a picture or drive a leg (0.35 s on its
 shortest beat — a short drive to a ferry's port is one); a fixed length under
 that runs it at that pace and cuts the rest, and says so.
-The numbers are the suite's sliders: drag, tap, or hold (Enter) to type one.
+The numbers are the suite's sliders: drag them, tap one with a finger, or type a
+value — click its number, hold it under a finger, or press Enter. A mouse only
+ever drags (Shift for fine steps): a plain click never moves a value.
 
 On the band under the picture the open slide's cell draws its parts — a bright
 rail under the opener, a faint one under the hold, the opener's own end dashed
@@ -1975,7 +1977,7 @@ look; it says so when the picture also carries an edit it does not draw.
 **Paste** — one set of numbers kept for the session, never stored, and the
 same clipboard the Studio's sheet reads, so a correction crosses the two tools
 in two clicks. **Presets** are your own book, the same list in every Develop
-sheet (Trips and the Studio): *Save this picture’s light…* keeps the numbers
+sheet (Trips and the Studio): *Save preset…* keeps the numbers
 under a name of your choosing (there is no factory set). Each preset is one row
 that says what it does under its name; a click writes a copy of its numbers
 onto the open picture, and a dot marks the preset whose numbers are the
@@ -2079,7 +2081,7 @@ roll, like the line; on a picture where nothing of it is set the left side
 is as shot until one is. The Trips and Studio sheets have the same label.
 The histogram draws the
 three channels apart, so a sky whose red alone has gone is seen; **J** — or
-a click on its *blacks* / *whites* — paints on the picture what has gone to
+a click on its ◤ / ◥ at either end, with the share clipped beside it — paints on the picture what has gone to
 white (red) and to black (blue), and the pixel under the pointer is read
 under the strip as the file will hold it (`R 212 · G 180 · B 96`, or
 *clipped to white*). The Trips and Studio sheets have the same strip and the
@@ -2101,7 +2103,7 @@ Apply-to blocks; Borders starts closed). What a setting does is explained
 behind the small **ⓘ** beside its name rather than under it, so the column
 holds the controls; what a line says about the picture right now — why it
 leaves at this size, the copyright that will be written — stays in the open.
-The **Auto** section is one bar: **Auto** runs the steps ticked in Settings ›
+The **Auto** section is one bar: **Auto** (or **⇧A**) runs the steps ticked in Settings ›
 Automatic, the bar names the verbs that still hold their answer, and its **▾**
 opens every verb on a line of its own, each with its switch. The verbs
 write numbers from the picture *as shot*, so pressing one twice gives the
@@ -2168,8 +2170,8 @@ vignette, repair, layers. A section the copied picture never touched is never
 pasted, so a target keeps its own. The keys hold while a slider has the focus,
 and there is no ⇧ chord to collide with a browser's (Arc copies the page's URL
 on ⌘⇧C). **Shift-click** marks a range of the strip and **⌘/Ctrl-click** one
-picture, and the batch verbs then read the marks. The ▾ beside Paste lists
-those sections (what ⌘V carries) and ends with *Apply or reset sections…*,
+picture, and the batch verbs then read the marks. The ▾ beside Paste (*Paste options*) lists
+those sections (*Paste includes:*) and ends with *Apply or reset sections…*,
 which opens them as a sheet, like Lightroom's Copy Settings,
 for the deliberate gestures: *Apply to N selected / N other pictures* writes
 them across the roll, its **Copy** also carries a section left as shot (so the
@@ -2178,7 +2180,9 @@ the picture on screen back to as shot — its look and its layers included —
 one ⌘Z away. **A setting can be switched off without losing it**: the dot
 beside a set slider's name is a switch — a click takes that setting off the
 picture and greys its bar, which keeps its number, struck through, until a
-second click puts it back; moving the bar brings it back at the new value. The
+second click puts it back; moving the bar brings it back at the new value —
+in Develop a dot is always that switch, never a mere mark, and Presence and
+the Detail tab's sliders switch the same way. The
 eye in a section's header (Light, Tone, Colour, White balance, Levels, Curve,
 the mixer, Colour grading) does the same for everything set in it. Switching
 off is an edit like any other: saved on the roll, taken back by ⌘Z, carried by
@@ -2186,13 +2190,15 @@ off is an edit like any other: saved on the roll, taken back by ⌘Z, carried by
 the correction's summary ends with what is off (`vibrance, curve off`), and a
 preset keeps only what is on. A **right-click** on a set slider or on a
 section's header — its **⋯**, the menu key or Shift+F10, or under a finger
-the dot or the eye **held** — opens its menu: **Reset**, **Hide** / **Show**,
+the dot or the eye **held** — opens its menu: **Reset** (a section's only
+reset: Levels, the mixer, the B&W mix — which stays black and white — and
+Detail's sections have no link of their own under the sliders), **Hide** / **Show**,
 **Show only** (everything else set goes off; while nothing has been switched
 since, the same line reads **Show the others again** and puts back exactly
 what was there, one Show only at a time), and **Invert hidden** once
 something is off. While anything is off, a **pill** over the picture's
 bottom-left corner (above the floating verbs on a phone) names it — one chip
-per setting, or the section when all of it is off, a tap putting it back —
+per setting (Presence and Detail's included), or the section when all of it is off, a tap putting it back —
 with **↩** (back to before the last Show only or Invert, while it stands),
 **⇄ Invert** and **Show all**. Trips' and the Studio's Develop sheet have the
 same switches, menu and pill. A **layer**'s sliders and curve switch the same
@@ -2391,7 +2397,7 @@ look, cut to its crop at the clip's own density (a 1:1 out of 1080p is 1080
 ceiling read against the cropped frame, never an upscale), its sound copied
 as recorded. The rush is what leaves — the file you chose, else fetched
 where the first target's frame asks for more than the proxy's zone holds,
-exactly as a photograph's original is — unless *Proxies only, for this run*
+exactly as a photograph's original is — unless *Quick export (previews)*
 is on. Quality, borders, HDR, the watermark and the metadata groups are a
 photograph's and do not reach a clip; the run says so once. Not built,
 deliberately: a crop that moves or a per-frame mask on a clip, and a second
@@ -2448,8 +2454,8 @@ the two middle bands), its reach, a **core** held at full effect before the
 fade, the **falloff** curve, and its own **invert** (clear at the anchor, full
 at the far end). Where Trips paints a colour, the layer's develop is what
 lands, and its opacity is the strength. A band or a radial can be moved:
-**Place on the picture** (or **P**), then press or drag where it should sit. A new Subject layer starts with
-**Pick** on (**P**): tap the thing you mean and the model finds it at once —
+**Place on the picture** (or **K**), then press or drag where it should sit. A new Subject layer starts with
+**Pick** on (**K**): tap the thing you mean and the model finds it at once —
 a ring turns while it thinks, then what the tap added blinks twice — tap
 again to add to it, tap a marker to take it off. When the model takes in too
 much — the bench the person leans on — switch the picture's **+ Add | −
@@ -2468,7 +2474,7 @@ model was shown) — it refines an edge, and cannot bring back a part the model
 left out. A removed region is cut at the same tolerance and taken out after
 the rest, and no knob asks the model again.
 The mask view is
-one glyph in the picture's bar, beside **A/B** (and **M**): *Hidden*, its
+one glyph in the picture's bar, beside **A/B** (and **O**): *Hidden*, its
 *Outline* or a red *Fill*. Hidden, its outline still shows by itself while you
 pick or paint; Outline or Fill keep it shown, on the Layers tab only. Any layer
 can take a subject **out** of itself (*Except › The subject*): darken the
@@ -2604,7 +2610,7 @@ MB`); a DNG
 beside a JPEG in a folder is the sensor with no fetch at all. The choice is
 saved on the picture, so another device shows the same one, and the export
 follows it. **For the whole roll**, a switch at the top of the same menu turns
-*This picture* into *Whole roll* — *Proxy*, *Camera render* or *Sensor (RAW)*
+*This picture* into *Whole roll* — *Fast preview*, *Camera render* or *RAW*
 — and choosing a file
 on one picture offers *Use Camera render for the whole roll* right beside its
 name (also asked when the roll is created). Every picture with no choice of
@@ -2674,7 +2680,7 @@ profile's name, never the profile, so a roll kept on a Winnow carries none of
 it. Atelier ships no profile and downloads none. Opened on a device that does
 not hold it, the picture keeps the profile's colour matrix and says the rest
 is missing until the same `.dcp` is loaded there. A picture you put on its sensor opens on *Auto*; one the roll's
-*Sensor (RAW)* choice puts there opens on *Standard* (nothing is measured
+*RAW* choice puts there opens on *Standard* (nothing is measured
 for a picture nobody opened), and a picture keeps the curve it already
 carries. A preset or a paste carries *Auto* as a choice, and it is measured
 again on the picture it lands on.
@@ -2811,8 +2817,8 @@ picture would leave from and at what size), filtered by *Edited*, *Leaving* or
 filter first makes it a batch (every *Picks*, every *Edited*); a picture's
 menu on its cell in the band does the same without leaving the photograph,
 and the band's selection bar does it for several at once. **P** sends or holds the picture on the stage, **U**
-puts it back on the rule (on the Layers tab, **P** and **M** belong to the
-mask instead — Pick and the mask's view). A picture you do not want to work on at all can be
+puts it back on the rule, on every tab (the mask's keys are **K** for Pick and
+**O** for its view). A picture you do not want to work on at all can be
 **ignored** (**M**, or its cell's menu): it never
 leaves, **←/→** step over it, "apply to the other pictures" leaves it alone,
 the band dims it or, from its filter, hides it, and a click still opens it. None of this is a
@@ -2969,10 +2975,10 @@ JPEG when you picked it, else where it opened, and there the full-size
 original is fetched only where the proxy could not fill the frame asked for.
 The panel says the whole run before a byte moves (`4 pictures · 1 from the
 sensor · 1 from the file chosen · 69 MB to fetch`, one line per picture behind
-*picture by picture*), and a *Delivers* line says, for the picture in hand,
+*picture by picture*), and a *From file* line says, for the picture in hand,
 exactly what will be written (`Proxy 2000 px → 1080 · ×1.85 to spare`,
-`DJI_0101.JPG 6048 px → 1920 · ×3.15 to spare`). One switch, **Proxies only,
-for this run**, delivers everything from what is already here — a RAW base is
+`DJI_0101.JPG 6048 px → 1920 · ×3.15 to spare`). One switch, **Quick export
+(previews)**, delivers everything for this run from what is already here — a RAW base is
 set aside and the run says so — and is never remembered on the roll. A RAW
 original is reached only through the render inside it, measured first. Fetched
 originals are kept for the session only, up to a ceiling sized from your
@@ -4225,7 +4231,7 @@ over the instance's upload limit, and is never automatic.
 
 A connected Winnow that declares a **document bucket** can also *keep a Road
 Trip or a Studio project* — the other thing Atelier writes to a server, beside
-the finals. Pick "Keep on
+the finals. Pick "Save to
 winnow.example" when creating or importing a trip and it saves there as you
 edit: locally at once, to the instance after a few seconds of quiet, when the
 tab hides, when you leave the trip, or on "Save now". Open the trip gallery on

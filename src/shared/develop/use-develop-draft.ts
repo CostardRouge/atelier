@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { LutStack } from '../lut/use-lut-stack';
 import { landBaseCurve } from './base-curve';
 import { DEFAULT_DEVELOP, isBlankDevelop, withoutBase, type DevelopKey, type DevelopSettings } from './develop';
@@ -82,16 +82,33 @@ export function useDevelopDraft(value: DevelopSettings | null, stack: LutStack):
   return { draft, setDraft, replace, set, patch, asShot, result };
 }
 
+/** What `useTold` hands beside the line: whether it is an error, and the two verbs for one. */
+export interface ToldError {
+  /** The line on show is an error: it stays until dismissed. */
+  error: boolean;
+  /** Says an error — kept until `dismiss`, or until the next line replaces it. */
+  fail: (message: string) => void;
+  /** Takes the line away now. */
+  dismiss: () => void;
+}
+
 /**
  * What a verb, a preset or a copy just did, told for a moment and then gone —
- * one line the footer (or the tool's status) reads.
+ * one line the footer (or the tool's status) reads. An ERROR (`fail`) is not
+ * gone after the moment: a fetch that failed or a profile that cannot be
+ * used stays said until it is dismissed (pass E, E2 — a 2.4 s line was read
+ * by nobody who looked away).
  */
-export function useTold(ms = 2400): [string | null, (message: string) => void] {
-  const [told, setTold] = useState<string | null>(null);
+export function useTold(ms = 2400): [string | null, (message: string) => void, ToldError] {
+  const [line, setLine] = useState<{ text: string; error: boolean } | null>(null);
   useEffect(() => {
-    if (!told) return;
-    const t = window.setTimeout(() => setTold(null), ms);
+    if (!line || line.error) return;
+    const t = window.setTimeout(() => setLine(null), ms);
     return () => window.clearTimeout(t);
-  }, [told, ms]);
-  return [told, setTold];
+  }, [line, ms]);
+  const tell = useCallback((text: string) => setLine({ text, error: false }), []);
+  const fail = useCallback((text: string) => setLine({ text, error: true }), []);
+  const dismiss = useCallback(() => setLine(null), []);
+  const extra = useMemo(() => ({ error: Boolean(line?.error), fail, dismiss }), [line?.error, fail, dismiss]);
+  return [line?.text ?? null, tell, extra];
 }

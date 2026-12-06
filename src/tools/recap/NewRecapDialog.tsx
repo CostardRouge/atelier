@@ -100,7 +100,7 @@ export default function NewRecapDialog({
 
           {sources.length > 1 && (
             <label className="flex flex-col gap-1.5">
-              <span className={legend}>Keep on</span>
+              <span className={legend}>Save to</span>
               <select value={target} onChange={(e) => setTarget(e.target.value)} className="font-sans text-base px-3.5 py-2 border border-line-strong rounded-paper bg-paper text-ink focus:outline-none focus:border-accent">
                 {sources.map((s) => (
                   <option key={s.id} value={s.id}>

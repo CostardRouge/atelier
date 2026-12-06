@@ -40,6 +40,25 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
   on the Develop tab; a mouse's notch and the pinch still zoom, and the **Wheel** preference applies.
 - Recap: framing a picture or the background, the wheel and the pinch zoom about the point under the pointer or the
   fingers instead of the middle, on the same curve as Develop, and Safari no longer zooms the page under the pinch.
+- Develop resets a section from its ⋯ only (Levels, the mixers, Detail's sections), the B&W mix's Reset keeps
+  the picture black and white, and a slider's dot is always its hide switch — Presence and Detail sliders
+  switch off too, and the pill over the picture lists them with the rest.
+- **A click no longer moves a slider.** Under a mouse every slider now drags from where its value is, as a finger
+  already did — Shift held while dragging for fine steps — and a click to focus or to aim a double-click changes
+  nothing. Click a slider's number to type a value; a double-click still resets it.
+- Develop: an error — a picture that could not be fetched, a camera profile that cannot be used — now stays on the
+  editor's line until you dismiss it with its ✕, instead of fading after two seconds.
+- Develop keys: **P**, **M** and **U** now mean the same on every tab (send ↔ hold, ignore, back to the rule); on the
+  Layers tab the mask's view moved to **O** and Pick / Paint to **K**. New: **⇧A** runs Auto.
+- Secondary and quiet text across the suite is darker (lighter at night), so every caption, count and hint reads at
+  4.5:1 or better on the paper — the paper itself is unchanged.
+- Develop on a phone: the picture's **facts** have a switch in the zoom menu (the `I` key's, for a finger) and now
+  show above the controls instead of under the band; the histogram's clipping switch is ◤ / ◥ at either end, with the
+  share clipped beside it, and is easy to hit with a finger.
+- Shorter labels in Develop: *Paste options*, *Save preset…*, *Edit from: Fast preview / Camera render / RAW*,
+  *From file* and *Quick export (previews)* on Export, *Making-of…*, *Magnified: Smooth / Pixels* in the zoom menu,
+  the crop's gestures behind an ⓘ and a shortcut sheet that reads at a glance. Every new, import or copy sheet in
+  the suite now asks *Save to* instead of *Keep on*.
 
 ### Fixed
 

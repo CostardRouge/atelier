@@ -16,7 +16,7 @@ export interface NewRollChoices {
 const OPENS_ON: readonly { id: ChoiceRole; label: string; title: string }[] = [
   { id: 'proxy', label: CHOICE_WORDS.proxy, title: 'Each picture opens where it opens — quick' },
   { id: 'delivered', label: CHOICE_WORDS.delivered, title: 'The camera’s own file — its JPEG, or the render inside its RAW — wherever it beats the proxy' },
-  { id: 'sensor', label: 'RAW', title: 'Developed from its RAW where it has one, metered on itself' },
+  { id: 'sensor', label: CHOICE_WORDS.sensor, title: 'Developed from its RAW where it has one, metered on itself' },
 ];
 
 const legend = 'font-mono text-2xs tracking-[0.14em] uppercase text-muted';
@@ -89,7 +89,7 @@ export default function NewRollModal({
 
         {sources.length > 1 && (
           <label className="flex flex-col gap-1.5">
-            <span className={legend}>Keep on</span>
+            <span className={legend}>Save to</span>
             <select value={sourceId} onChange={(e) => setSourceId(e.target.value)} className={field}>
               {sources.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -103,9 +103,9 @@ export default function NewRollModal({
         {/* Which file every picture opens on — changed later from the name
             menu over the picture, and a picture chosen by hand keeps its own. */}
         <div className="flex flex-col gap-1.5">
-          <span className={legend}>Pictures open on</span>
+          <span className={legend}>Edit from</span>
           <Segmented
-            label="Pictures open on"
+            label="Edit from"
             options={OPENS_ON.map((o) => ({ id: o.id, label: o.label, title: o.title }))}
             value={opensOn}
             onChange={setOpensOn}
