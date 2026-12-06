@@ -161,6 +161,8 @@ function instrument() {
       if (ctx && !had) {
         this.__ctxKind = kind;
         if (/webgl/.test(kind)) w.__perf.contexts++;
+        // Page canvases weakly held: what a GC leaves of those no longer in the page still holds pixels.
+        else if (C === w.HTMLCanvasElement) (w.__perf.canvases ??= []).push(new WeakRef(this));
       }
       return ctx;
     };
@@ -610,6 +612,11 @@ const DEV_BUDGET = {
   stepPaint: 1500 * k,
   /** WebGL contexts made by ten steps (the stage's, the histogram's, a before's). */
   contextsPer10: 40,
+  /**
+   * Renders of the editor per second while a cold roll's band fills: thumbnails land in batches and a
+   * baked as-shot pair renders nothing since D6 (17 before, ~4 after, at ×4).
+   */
+  openRendersPerS: 8,
   /** The longest task while a cold roll of 300 opens, and when a roll of 300 is saved. */
   openTask: 400 * k,
   saveTask: 150 * k,
@@ -704,6 +711,11 @@ const SCENARIOS = {
     await settle(page, 800);
     await cdp.send('HeapProfiler.collectGarbage');
     const heapMB = +((await metrics(cdp)).JSHeapUsedSize / 1048576).toFixed(1);
+    // The 2D canvases a GC left that are out of the page — their backing stores are not in the JS heap.
+    const detached = await page.evaluate(() => {
+      const left = (window.__perf.canvases ?? []).map((r) => r.deref()).filter((c) => c && !c.isConnected && c.width * c.height > 0);
+      return { n: left.length, mp: +(left.reduce((a, c) => a + c.width * c.height, 0) / 1e6).toFixed(1) };
+    });
     // A lost context, as iOS takes one back: lost, then given back.
     const before = await stageLevel(page);
     const lost = await page.evaluate(async () => {
@@ -754,6 +766,7 @@ const SCENARIOS = {
         paintMax: paint[paint.length - 1],
         contextsPer10: contexts,
         heapMB,
+        detached2d: detached,
         lost: { forced: lost, levelBefore: before, levelAfterLoss: afterLoss, levelAfterRestore: after, levelAfterStep: afterStep, drawsAfterRestore, recoverMs, recovered: before > 0 && Math.abs(after - before) <= 2 && drawsAfterRestore > 0 },
       },
     };
@@ -792,6 +805,7 @@ const SCENARIOS = {
       scroll,
       checks: [
         ['longest task while opening (ms)', open.longMaxMs, DEV_BUDGET.openTask],
+        ['editor renders/s while opening', open.rootRendersPerS, DEV_BUDGET.openRendersPerS],
         ['scroll frame p95 (ms)', scroll.p95, DEV_BUDGET.p95],
       ],
     };

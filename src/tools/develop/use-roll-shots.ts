@@ -9,8 +9,6 @@ import { useLocalPref } from '../../shared/ui/local-pref';
 export interface RollShots {
   /** Whether this device keeps the pairs (`shotsPref`). */
   enabled: boolean;
-  /** Pictures of this roll whose pair is kept. */
-  kept: number;
   /** Drop the pairs of pictures that left the roll. */
   forget: (pictureIds: readonly string[]) => void;
 }
@@ -37,9 +35,9 @@ export function useRollShots({
   files: ReadonlyMap<string, File>;
 }): RollShots {
   const [enabled] = useLocalPref(shotsPref, true);
-  const [kept, setKept] = useState<ReadonlySet<string>>(new Set());
-  const keptRef = useRef(kept);
-  keptRef.current = kept;
+  // Which pictures' pairs are kept — a REF: nothing on screen reads it, and
+  // as state each pair baked was a render of the whole roll editor (pass D, D6).
+  const keptRef = useRef<Set<string>>(new Set());
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
@@ -47,7 +45,7 @@ export function useRollShots({
     setLoaded(false);
     void getRollShots(rollId).then((stored) => {
       if (!alive) return;
-      setKept(new Set(stored.keys()));
+      keptRef.current = new Set(stored.keys());
       setLoaded(true);
     });
     return () => {
@@ -72,7 +70,7 @@ export function useRollShots({
         const baked = await bakeShot(file);
         if (!baked || !alive) continue;
         const ok = await putRollShot({ ...baked, id: p.id, rollId, updatedAt: Date.now() });
-        if (ok && alive) setKept((s) => new Set(s).add(p.id));
+        if (ok && alive) keptRef.current.add(p.id);
       }
     })();
     return () => {
@@ -84,19 +82,14 @@ export function useRollShots({
   // and what this roll knew of them goes with it — so a later yes bakes afresh.
   useEffect(() => {
     if (enabled) return;
-    setKept(new Set());
+    keptRef.current = new Set();
     tried.current = new Set();
   }, [enabled]);
 
   const forget = useCallback((ids: readonly string[]) => {
     void deleteRollShots(ids);
-    setKept((s) => {
-      if (!ids.some((id) => s.has(id))) return s;
-      const next = new Set(s);
-      for (const id of ids) next.delete(id);
-      return next;
-    });
+    for (const id of ids) keptRef.current.delete(id);
   }, []);
 
-  return { enabled, kept: kept.size, forget };
+  return { enabled, forget };
 }
