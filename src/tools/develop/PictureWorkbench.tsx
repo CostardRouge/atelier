@@ -1494,7 +1494,8 @@ export default function PictureWorkbench({
   // Space plays and pauses the CLIP — the sheet's rule (`DevelopSheet.tsx`),
   // here on the tool's own window: a control the keyboard is on keeps its
   // press (`targetOwnsSpace`), a press somebody else already answered is left
-  // alone, and on a photograph the key means nothing.
+  // alone, and on a photograph Space held is the hand (`space-hand.ts`,
+  // bound by the stage's zoom, `usePictureZoom`'s `spaceHand`).
   useEffect(() => {
     if (!clip) return;
     const onKey = (e: KeyboardEvent) => {
@@ -1918,6 +1919,7 @@ export default function PictureWorkbench({
       if (document.querySelector('[role="alertdialog"], [aria-modal="true"]:not([data-editor-keys])')) return;
       const action = editorKeyAction({
         key: e.key,
+        code: e.code,
         repeat: e.repeat,
         metaKey: e.metaKey,
         ctrlKey: e.ctrlKey,
@@ -1931,6 +1933,26 @@ export default function PictureWorkbench({
       });
       if (!action) return;
       const { draft: d, picture: pic, tell: say, crop: c, tab: open } = keyState.current;
+      if (typeof action === 'object' && 'zoom' in action) {
+        // ⌘/Ctrl = − 0 1 (`zoomChord`): the stage's zoom — the crop's view on
+        // the Crop tab, which has no 1:1 of its own — never the page's.
+        e.preventDefault();
+        if (open === 'crop') {
+          if (action.zoom === 'one') return;
+          const f = action.zoom === 'in' ? STAGE_ZOOM_STEP : action.zoom === 'out' ? 1 / STAGE_ZOOM_STEP : 0;
+          c.setView((v) => {
+            const zoom = f ? Math.max(1, Math.min(CROP_VIEW_MAX, v.zoom * f)) : 1;
+            return zoom === 1 ? CROP_VIEW_FIT : { zoom, x: (v.x * zoom) / v.zoom, y: (v.y * zoom) / v.zoom };
+          });
+          return;
+        }
+        const z = pic.view.zoom;
+        if (action.zoom === 'in') z.zoomIn();
+        else if (action.zoom === 'out') z.zoomOut();
+        else if (action.zoom === 'fit') z.reset();
+        else z.zoomTo?.(pic.view.onePixel);
+        return;
+      }
       if (typeof action === 'object') {
         // A tab this picture has not got (a clip's Crop) is nobody's key.
         if (!keyState.current.tabs.some((t) => t.id === action.tab)) return;
@@ -2123,11 +2145,16 @@ export default function PictureWorkbench({
     const onUp = (e: KeyboardEvent) => {
       if (e.key === '\\') keyState.current.picture.setHolding(false);
     };
+    // The window lost the keyboard while `\` was held (⌘-Tab away): its keyup
+    // goes to another window, and the picture must not stay «as shot».
+    const onBlur = () => keyState.current.picture.setHolding(false);
     window.addEventListener('keydown', onDown);
     window.addEventListener('keyup', onUp);
+    window.addEventListener('blur', onBlur);
     return () => {
       window.removeEventListener('keydown', onDown);
       window.removeEventListener('keyup', onUp);
+      window.removeEventListener('blur', onBlur);
     };
   }, []);
 

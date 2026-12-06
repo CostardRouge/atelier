@@ -45,6 +45,7 @@ export function useZoomGestures({
   wheel,
   slop,
   handPan,
+  wheelPreference,
 }: UseZoomGesturesOptions): void {
   const live = useRef(target);
   live.current = target;
@@ -64,6 +65,7 @@ export function useZoomGestures({
         onPinch: (on) => live.current.onPinch?.(on),
         onGesture: () => live.current.onGesture?.(),
         onDragging: (on) => live.current.onDragging?.(on),
+        handHeld: () => live.current.handHeld?.() ?? false,
         capture: (id) => {
           try {
             el.setPointerCapture(id);
@@ -72,7 +74,8 @@ export function useZoomGestures({
           }
         },
       },
-      { wheel, slop, handPan },
+      // A page of wheel is the box's height (a `deltaMode` 2 event, rare).
+      { wheel, slop, handPan, wheelPreference, pagePx: el.clientHeight || undefined },
     );
 
     const read = (e: PointerEvent): GesturePointer => ({
@@ -110,6 +113,13 @@ export function useZoomGestures({
     };
     const onUp = (e: PointerEvent) => machine.onUp(read(e), false);
     const onCancel = (e: PointerEvent) => machine.onUp(read(e), true);
+    // The element lost the capture it held without a lift reaching it (it left
+    // the DOM's hit path, another element took the pointer): the drag ends as
+    // a cancel, or the next press finds a drag still in flight. A child's own
+    // capture lost to this element bubbles here too and is not ours to read.
+    const onLost = (e: PointerEvent) => {
+      if (e.target === el) machine.onUp(read(e), true);
+    };
 
     const unblock = blockNativeZoom(el);
     el.addEventListener('wheel', onWheel, { passive: false });
@@ -117,7 +127,9 @@ export function useZoomGestures({
     el.addEventListener('pointermove', onMove, capture);
     el.addEventListener('pointerup', onUp, capture);
     el.addEventListener('pointercancel', onCancel, capture);
+    el.addEventListener('lostpointercapture', onLost);
     return () => {
+      el.removeEventListener('lostpointercapture', onLost);
       unblock();
       el.removeEventListener('wheel', onWheel);
       el.removeEventListener('pointerdown', onDown, capture);
@@ -125,5 +137,5 @@ export function useZoomGestures({
       el.removeEventListener('pointerup', onUp, capture);
       el.removeEventListener('pointercancel', onCancel, capture);
     };
-  }, [ref, capture, active, enabled, wheel, slop, handPan]);
+  }, [ref, capture, active, enabled, wheel, slop, handPan, wheelPreference]);
 }

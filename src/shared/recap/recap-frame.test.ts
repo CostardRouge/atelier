@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { coverWindow, framedDraw, isDefaultFrame, panFrame, readFrame, rotateFrame, sourceRect, zoomFrame } from './recap-frame';
+import { coverWindow, framedDraw, isDefaultFrame, panFrame, readFrame, rotateFrame, sourceRect, turnedBox, zoomFrame, zoomFrameAbout, type Frame } from './recap-frame';
+
+/** The source point a box point (from the box's centre) shows under `frame` — turned as the stage draws it. */
+function under(frame: Frame, at: { x: number; y: number }, srcW: number, srcH: number, boxW: number, boxH: number) {
+  const t = turnedBox(boxW, boxH, frame);
+  const w = coverWindow(srcW, srcH, t.w, t.h, frame);
+  const k = t.w / w.sw;
+  const c = Math.cos(-t.angle);
+  const s = Math.sin(-t.angle);
+  return { x: w.sx + w.sw / 2 + (at.x * c - at.y * s) / k, y: w.sy + w.sh / 2 + (at.x * s + at.y * c) / k };
+}
 
 describe('recap framing', () => {
   it('covers the box, centred, by default', () => {
@@ -27,6 +37,27 @@ describe('recap framing', () => {
     const far = panFrame({ x: 0.5, y: 0.5, zoom: 1 }, 99999, 0, 1600, 900, 1080, 1920);
     expect(far.x).toBeCloseTo(506.25 / 2 / 1600);
     expect(zoomFrame(f, 9).zoom).toBe(4);
+  });
+
+  it('zooms about a point of the box, which stays under it (pass B8)', () => {
+    const at = { x: 200, y: -300 };
+    const f0: Frame = { x: 0.5, y: 0.5, zoom: 1.5 };
+    const f1 = zoomFrameAbout(f0, 2.5, at, 1600, 900, 1080, 1920);
+    expect(f1.zoom).toBe(2.5);
+    const a = under(f0, at, 1600, 900, 1080, 1920);
+    const b = under(f1, at, 1600, 900, 1080, 1920);
+    expect(b.x).toBeCloseTo(a.x, 6);
+    expect(b.y).toBeCloseTo(a.y, 6);
+    // Turned, the same: the pointer's point of the picture holds.
+    const r0: Frame = { x: 0.45, y: 0.55, zoom: 1.6, rotate: 12 };
+    const r1 = zoomFrameAbout(r0, 2.2, at, 1600, 900, 1080, 1920);
+    expect(under(r1, at, 1600, 900, 1080, 1920).x).toBeCloseTo(under(r0, at, 1600, 900, 1080, 1920).x, 6);
+    expect(r1.rotate).toBe(12);
+    // At the centre it is the plain zoom; out to the fit it is the cover fit again, centred on what is shown.
+    expect(zoomFrameAbout(f0, 2, { x: 0, y: 0 }, 1600, 900, 1080, 1920)).toEqual({ x: 0.5, y: 0.5, zoom: 2 });
+    const out = zoomFrameAbout({ x: 0.2, y: 0.5, zoom: 3 }, 0.5, { x: 400, y: 0 }, 1600, 900, 1080, 1920);
+    expect(out.zoom).toBe(1);
+    expect(out.x).toBeCloseTo(coverWindow(1600, 900, 1080, 1920, out).sx / 1600 + 506.25 / 2 / 1600, 6);
   });
 
   it('reads untrusted frames and stores none for the default', () => {

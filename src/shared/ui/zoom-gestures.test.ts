@@ -285,3 +285,116 @@ describe('handPan — a tool on the primary press, the hand still moves the pict
     expect(h.only('pan')).toEqual([]);
   });
 });
+
+describe('the wheel in pixels, a notch floored (pass B2)', () => {
+  it('reads a Firefox line notch as 16 px each — and as a notch, floored', () => {
+    const h = harness({ scale: 1 });
+    const m = new ZoomGestureMachine(h.target);
+    m.onWheel(wheel(0, -3, { deltaMode: 1, t: 0 }));
+    m.onWheel(wheel(0, -9, { deltaMode: 1, t: 400 }));
+    // 3 lines = 48 px would zoom ×1.13 on the curve; a notch zooms at least ×1.15.
+    expect(h.only('zoom')).toEqual([
+      ['zoom', 1.15, 100, 80, 'wheel'],
+      ['zoom', wheelZoomFactor(-144), 100, 80, 'wheel'],
+    ]);
+  });
+
+  it('zooms a macOS notch of a few pixels by ×1.15 once the session knows a notch', () => {
+    const h = harness({ scale: 1 });
+    const m = new ZoomGestureMachine(h.target, { handPan: true });
+    // The first lone notch is read as the trackpad it resembles, and pans…
+    m.onWheel(wheel(0, -4, { wheelDeltaY: 12, t: 0 }));
+    expect(h.only('pan')).toHaveLength(1);
+    // …the next one zooms, by the floor rather than the curve's 1 %.
+    m.onWheel(wheel(0, -4, { wheelDeltaY: 12, t: 500 }));
+    expect(h.only('zoom')).toEqual([['zoom', 1.15, 100, 80, 'wheel']]);
+  });
+
+  it('never floors a pinch, even right after a notch', () => {
+    const h = harness({ scale: 1 });
+    const m = new ZoomGestureMachine(h.target, { handPan: true });
+    m.onWheel(wheel(0, -100, { wheelDeltaY: 120, t: 0 }));
+    m.onWheel(wheel(0, -2, { ctrlKey: true, t: 50 }));
+    expect(h.only('zoom')[1]).toEqual(['zoom', wheelZoomFactor(-2), 100, 80, 'wheel']);
+  });
+
+  it('pans a shift-wheel sideways whichever axis the browser put it on', () => {
+    const h = harness();
+    const m = new ZoomGestureMachine(h.target);
+    m.onWheel(wheel(0, 30, { shiftKey: true }));
+    m.onWheel(wheel(30, 0, { shiftKey: true }));
+    expect(h.only('pan')).toEqual([
+      ['pan', -30, 0, 100, 80, 'wheel'],
+      ['pan', -30, 0, 100, 80, 'wheel'],
+    ]);
+  });
+});
+
+describe('the wheel preference under handPan (pass B3)', () => {
+  const glide = (m: ZoomGestureMachine) => {
+    for (const [i, dy] of [1, 3, 6, 9].entries()) m.onWheel(wheel(0, dy, { wheelDeltaY: -3 * dy, t: i * 8 }));
+  };
+  const notch = (m: ZoomGestureMachine, t: number) => m.onWheel(wheel(0, -100, { wheelDeltaY: 120, t }));
+
+  it('auto: a notch zooms, a glide pans', () => {
+    const h = harness();
+    const m = new ZoomGestureMachine(h.target, { handPan: true });
+    glide(m);
+    notch(m, 1000);
+    expect(h.only('pan')).toHaveLength(4);
+    expect(h.only('zoom')).toHaveLength(1);
+  });
+
+  it('zoom: a glide zooms too', () => {
+    const h = harness();
+    const m = new ZoomGestureMachine(h.target, { handPan: true, wheelPreference: 'zoom' });
+    glide(m);
+    notch(m, 1000);
+    expect(h.only('pan')).toHaveLength(0);
+    expect(h.only('zoom')).toHaveLength(5);
+  });
+
+  it('scroll: a notch pans, and the pinch, ⌘ and Shift keep their meaning', () => {
+    const h = harness();
+    const m = new ZoomGestureMachine(h.target, { handPan: true, wheelPreference: 'scroll' });
+    notch(m, 0);
+    expect(h.only('pan')).toEqual([['pan', -0, 100, 100, 80, 'wheel']]);
+    m.onWheel(wheel(0, -2, { ctrlKey: true, t: 500 }));
+    m.onWheel(wheel(0, -100, { metaKey: true, wheelDeltaY: 120, t: 1000 }));
+    expect(h.only('zoom')).toHaveLength(2);
+    m.onWheel(wheel(0, 40, { shiftKey: true, t: 2000 }));
+    const pans = h.only('pan');
+    expect(pans[pans.length - 1]).toEqual(['pan', -40, 0, 100, 80, 'wheel']);
+  });
+});
+
+describe('the hand held (Space, pass B4)', () => {
+  it('pans a primary press without asking the surface while the hand is held', () => {
+    let held = true;
+    let asked = 0;
+    const h = harness({
+      handHeld: () => held,
+      drag: () => {
+        asked += 1;
+        return null;
+      },
+    });
+    const m = new ZoomGestureMachine(h.target, { handPan: true });
+    expect(m.onDown(mouse(10, 10, 0))).toBe(true);
+    m.onMove(mouse(30, 10, 16));
+    m.onUp(mouse(30, 10, 32));
+    expect(asked).toBe(0);
+    expect(h.only('pan')).toHaveLength(1);
+    held = false;
+    expect(m.onDown(mouse(10, 10, 100))).toBe(false);
+    expect(asked).toBe(1);
+  });
+
+  it('leaves a finger to the surface, and does nothing without handPan', () => {
+    const h = harness({ handHeld: () => true, drag: () => null });
+    const m = new ZoomGestureMachine(h.target, { handPan: true });
+    expect(m.onDown(touch(1, 10, 10))).toBe(false);
+    const m2 = new ZoomGestureMachine(h.target);
+    expect(m2.onDown(mouse(10, 10))).toBe(false);
+  });
+});

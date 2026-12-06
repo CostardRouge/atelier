@@ -14,6 +14,7 @@ import {
 } from '../../shared/develop/crop-rect';
 import type { DevelopPicture } from '../../shared/develop/use-develop-picture';
 import { useZoomGestures } from '../../shared/ui/use-zoom-gestures';
+import { useWheelPreference } from '../../shared/ui/wheel-preference';
 import { cropStageTransform, zoomCropViewAbout, type CropView } from './crop-view';
 import type { CropZoneApi } from './use-crop-zone';
 import StageFrame from '../../shared/ui/StageFrame';
@@ -246,6 +247,8 @@ export default function CropStage({
   live.current = { crop, box };
   // Two fingers are on the stage: the zone's own pointers stand down.
   const pinching = useRef(false);
+  /** The middle button is moving the view (`handPan`): the hover cursor stays the hand's. */
+  const handPanning = useRef(false);
   // The zone's gesture in flight, cleared by a takeover — declared here so
   // the shared machine can reach it.
   const gestureRef = useRef<Gesture | null>(null);
@@ -260,11 +263,19 @@ export default function CropStage({
   // The wheel, a trackpad pinch and two fingers zoom the VIEW about the
   // pointer or the fingers' live centre — the suite's one reading of the hand
   // (`use-zoom-gestures.ts`), heard on the STAGE with `touch-none` and the
-  // browser's own pinch refused there. A single pointer is never the
-  // machine's here: it is the zone's, below.
+  // browser's own pinch refused there. A single primary pointer is never the
+  // machine's here: it is the zone's, below. Under `handPan`, as on the
+  // Develop tab (pass B7), a trackpad's two-finger glide and the middle
+  // button MOVE a zoomed view, a mouse's notch zooms, and the device's
+  // «Wheel» preference decides the same way; every pan is held inside the
+  // stage as it is written (`setView` → `clampCropView`), so a drag that hits
+  // the edge answers at once on the way back.
+  const [wheelPreference] = useWheelPreference();
   useZoomGestures({
     ref: stageRef,
     active: hasSource,
+    handPan: true,
+    wheelPreference,
     target: {
       scaleAt: () => live.current.crop.view.zoom,
       zoomTo: (zoom, anchor) => {
@@ -285,6 +296,10 @@ export default function CropStage({
       },
       onPinch: (on) => {
         pinching.current = on;
+      },
+      onDragging: (on) => {
+        handPanning.current = on;
+        if (stageRef.current) stageRef.current.style.cursor = on ? 'grabbing' : '';
       },
     },
   });
@@ -360,8 +375,9 @@ export default function CropStage({
       const gesture = gestureRef.current;
       const current = currentRef.current;
       if (!gesture) {
-        // Hover: the cursor says what a press would do.
-        if (e.pointerType === 'touch') return;
+        // Hover: the cursor says what a press would do — the hand's while the
+        // middle button moves the view.
+        if (e.pointerType === 'touch' || handPanning.current) return;
         if (g.c.levelling) {
           stage.style.cursor = 'crosshair';
           return;

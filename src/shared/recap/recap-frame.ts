@@ -103,6 +103,38 @@ export function zoomFrame(frame: Frame, zoom: number): Frame {
 }
 
 /**
+ * The frame zoomed to `zoom` with the point of the picture under `at` kept
+ * still — the wheel's pointer, a pinch's live centre (pass B8). `at` is in
+ * BOX units from the box's centre; the move is turned into the picture's own
+ * axes as a pan is, and the result re-centred on what the box shows, so a
+ * zoom out against an edge stores no focus the clamp hides.
+ */
+export function zoomFrameAbout(
+  frame: Frame,
+  zoom: number,
+  at: { x: number; y: number },
+  srcW: number,
+  srcH: number,
+  boxW: number,
+  boxH: number,
+): Frame {
+  const next = clamp(zoom, 1, MAX_ZOOM);
+  const t = turnedBox(boxW, boxH, frame);
+  const w = coverWindow(srcW, srcH, t.w, t.h, frame);
+  const fit = Math.max(t.w / srcW, t.h / srcH);
+  const c = Math.cos(-t.angle);
+  const s = Math.sin(-t.angle);
+  const ux = at.x * c - at.y * s;
+  const uy = at.x * s + at.y * c;
+  // The source point under `at`, then the centre that keeps it there at the new scale.
+  const px = w.sx + w.sw / 2 + ux / (fit * clamp(frame.zoom, 1, MAX_ZOOM));
+  const py = w.sy + w.sh / 2 + uy / (fit * clamp(frame.zoom, 1, MAX_ZOOM));
+  const moved = frameAt(px - ux / (fit * next), py - uy / (fit * next), next, srcW, srcH, frame.rotate);
+  const shown = coverWindow(srcW, srcH, t.w, t.h, moved);
+  return frameAt(shown.sx + shown.sw / 2, shown.sy + shown.sh / 2, next, srcW, srcH, frame.rotate);
+}
+
+/**
  * Draw arithmetic for `src` covering `box` under `frame`: the source window,
  * and the turned rectangle it fills — centred on the box, `angle` radians.
  */

@@ -16,6 +16,9 @@ import {
 } from './pan-zoom';
 import { zoomLabel, type ZoomControls } from './stage-zoom';
 import { useZoomGestures } from './use-zoom-gestures';
+import { useWheelPreference } from './wheel-preference';
+import { useDevicePixelRatio } from './use-device-pixel-ratio';
+import { SpaceHand, describeSpaceKey } from './space-hand';
 import type { DragHandler, DragStart } from './zoom-gestures';
 
 interface PictureZoomOptions {
@@ -54,6 +57,13 @@ interface PictureZoomOptions {
   sweep?: (dx: number) => void;
   /** Two fingers are on the surface (true), or the last of them lifted (false). */
   onPinch?: (active: boolean) => void;
+  /**
+   * Space HELD is the hand (`space-hand.ts`): a primary drag moves the
+   * picture over any tool. Only on a STILL — on a clip Space is the
+   * transport and the middle button is the hand. Off by default: a surface
+   * inside a tool whose Space plays something (the look scene) leaves it.
+   */
+  spaceHand?: boolean;
 }
 
 export interface PictureZoom {
@@ -66,6 +76,8 @@ export interface PictureZoom {
   zoomed: boolean;
   /** A drag is panning the picture right now. */
   panning: boolean;
+  /** Space is held: the primary press is the hand's (a tool's handler stands down, the cursor is a hand). */
+  handHeld: boolean;
   /**
    * The scale at which one pixel of the picture covers one device pixel. Above
    * it, what grows is a preview pixel and not detail — which is why it is
@@ -79,6 +91,11 @@ export interface PictureZoom {
   fractionAt: (clientX: number, clientY: number) => Point;
   /** Move a zoomed view by a pixel delta — the arrows' way in (`zoom-keys.ts`). */
   pan: (dx: number, dy: number) => void;
+  /**
+   * Go to `scale` keeping the picture under a CLIENT point still, eased like
+   * a button's: a double-click's fit ↔ 100 % (`stage-double-click.ts`).
+   */
+  zoomAt: (scale: number, clientX: number, clientY: number) => void;
   /**
    * Back to the fit AT ONCE, never animated — for when what the picture IS
    * changed under the view (a crop made from it), so there is no journey to
@@ -117,15 +134,21 @@ export function usePictureZoom({
   drag,
   sweep,
   onPinch,
+  spaceHand = false,
 }: PictureZoomOptions): PictureZoom {
   const viewportRef = useRef<HTMLDivElement>(null);
   const [viewport, setViewport] = useState<Box>({ width: 0, height: 0 });
   const [view, setView] = useState<View>(FITTED);
   const [settling, setSettling] = useState(false);
   const [panning, setPanning] = useState(false);
+  const [handHeld, setHandHeld] = useState(false);
+  const hand = useRef<SpaceHand | null>(null);
+  hand.current ??= new SpaceHand();
 
   const content = useMemo(() => containedSize(natural, viewport), [natural, viewport]);
-  const dpr = typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1;
+  // Re-read when the window moves to another display (`useDevicePixelRatio`):
+  // 1:1 on a Retina laptop is not 1:1 on the monitor beside it.
+  const dpr = useDevicePixelRatio();
   // Where 1:1 falls, and how far past it the view may go. The ceiling used to
   // BE 1:1, which stopped a develop well short of what a photographer inspects
   // at — 4000 % is Lightroom's, and `onePixel` is what tells the viewport when
@@ -159,6 +182,41 @@ export function usePictureZoom({
     return () => ro.disconnect();
   }, []);
 
+  // Space held is the hand on a still (`space-hand.ts`), bound on the window
+  // so it works wherever the focus rests; a blur or the surface turning to a
+  // clip lets it go, since the release would never be heard.
+  useEffect(() => {
+    const h = hand.current!;
+    if (!spaceHand) {
+      if (h.release()) setHandHeld(false);
+      return;
+    }
+    const onDown = (e: KeyboardEvent) => {
+      const was = h.held;
+      if (!h.down(describeSpaceKey(e), true)) return;
+      e.preventDefault();
+      if (!was) setHandHeld(true);
+    };
+    const onUp = (e: KeyboardEvent) => {
+      if (!h.up(e)) return;
+      // No button a click left focused activates on the release.
+      e.preventDefault();
+      setHandHeld(false);
+    };
+    const onBlur = () => {
+      if (h.release()) setHandHeld(false);
+    };
+    window.addEventListener('keydown', onDown);
+    window.addEventListener('keyup', onUp);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('keydown', onDown);
+      window.removeEventListener('keyup', onUp);
+      window.removeEventListener('blur', onBlur);
+      if (h.release()) setHandHeld(false);
+    };
+  }, [spaceHand]);
+
   // A box that shrinks, or a ceiling that drops, under a zoomed picture.
   useEffect(() => {
     setView((v) => clampView(v, viewport, content, max));
@@ -186,8 +244,11 @@ export function usePictureZoom({
   // pointer it lets the machine pan — a zoomed picture's, never the divider's.
   // Fitted, there is nothing to pan, so a pointer nobody claimed and a
   // sideways sweep are the caller's to read (a deck's), as in the lightbox.
+  // What a bare wheel does here is this device's (Develop's settings › Wheel).
+  const [wheelPreference] = useWheelPreference();
   useZoomGestures({
     ref: viewportRef,
+    wheelPreference,
     // The middle button pans over any tool, and a trackpad's two fingers pan
     // while the pinch zooms (`zoom-gestures.ts`) — his ask, 2026-11-28: with a
     // mask's brush armed, the primary press is the brush's and nothing moved.
@@ -216,6 +277,7 @@ export function usePictureZoom({
       onPinch: (active) => live.current.onPinch?.(active),
       onGesture: () => setSettling(false),
       onDragging: setPanning,
+      handHeld: () => hand.current?.held ?? false,
     },
   });
 
@@ -242,6 +304,7 @@ export function usePictureZoom({
     onePixel,
     magnifying: view.scale > onePixel * 1.001,
     panning,
+    handHeld,
     zoom: {
       scale: view.scale,
       label: zoomLabel(view.scale),
@@ -256,6 +319,10 @@ export function usePictureZoom({
     },
     fractionAt,
     pan: panBy,
+    zoomAt: (scale: number, clientX: number, clientY: number) => {
+      setSettling(true);
+      zoomTo(scale, anchorOf(clientX, clientY));
+    },
     fit: () => {
       setSettling(false);
       setView(FITTED);

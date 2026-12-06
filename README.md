@@ -2219,6 +2219,30 @@ whether it leaves are never carried. A cell of the band shows the
 picture as it was last seen in the editor — developed and cropped — and its
 pill says what is developed.
 
+**The stage under a mouse.** A mouse wheel's notch zooms the picture about the
+pointer, at least ×1.15 a notch even where macOS turns a slow notch into a few
+pixels, and a trackpad's two fingers move a zoomed picture (the pinch zooms).
+The stage tells the two apart by the way the events come — a glide streams,
+notches are sparse and quantised — and decides once per movement, so a flick
+never turns into a zoom halfway; the first lone notch of a macOS mouse may pan
+a few pixels while the stage learns it. Firefox's wheel, which counts in lines,
+zooms at the same speed. A mouse whose wheel spins freely, or a Magic Mouse,
+streams like a trackpad and cannot be told apart: Develop's settings › Device ›
+**Wheel** says what the wheel does on this device — **Auto** (the guess),
+**Zoom** (every wheel zooms) or **Scroll** (the wheel moves a zoomed picture).
+Whatever it says, **Shift** + wheel moves sideways and **⌘/Ctrl** + wheel zooms.
+On a photograph, **Space held** is the hand: a drag moves a zoomed picture
+whatever tool is armed — a brush, a subject, the dropper — and letting go
+gives the press back to the tool. On a clip Space plays and pauses, and the
+middle button is the hand. A **double-click** goes from the fit to 100 % (one
+pixel of the picture per pixel of the screen) about the pointer and back —
+with no tool armed and off the before/after divider, whose own double-click
+still puts it back in the middle. **⌘ =**, **⌘ −**, **⌘ 0** and **⌘ 1** (Ctrl
+off a Mac) zoom the picture in, out, to the fit and to 100 % — the page itself
+never zooms — and on the Crop tab they zoom the crop's view. The Crop tab reads
+the hand the same way: two fingers or the middle button move a zoomed view,
+a notch and the pinch zoom it, and the **Wheel** preference holds there too.
+
 **On a phone the photograph has the screen.** The gallery of rolls already
 trades the masthead for one header line (back to every tool, Develop and its
 count, a ⋯ with New roll, Import and the rest of Atelier). With a picture open there is no
@@ -3685,7 +3709,8 @@ picture kept in the middle and a zoom, never a crop, so a change of format or of
 cell keeps what you framed. In the *Background* tab the whole clip or picture is
 shown with the page's shape on it — drag it, pull a corner to zoom; a cell's
 picture has its zoom in *Pictures*. Or **double-click** the background or a cell
-on the stage: drag moves it, the wheel or a pinch zooms, and the rest of a
+on the stage: drag moves it, the wheel or a pinch zooms it about the point
+under your hand (a mouse's notch at least ×1.15, as in Develop), and the rest of a
 cell's picture shows faintly around it. **Enter** or *Done* keeps the framing;
 **Escape** gives the picture back as it was. While it frames, the arrows move
 the picture (a bigger step with Shift), `+` and `−` zoom, `[` and `]` turn it

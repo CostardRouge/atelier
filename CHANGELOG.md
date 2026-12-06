@@ -15,6 +15,14 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
   every marked picture — each one measured on its own, never copied from another — with a progress bar and a stop.
 - Develop: the Auto menu says what Auto tone held back — *kept dark*, *kept bright*, *highlights kept* — beside its
   switch.
+- Develop's settings › Device › **Wheel**: Auto, Zoom or Scroll — what a bare wheel does on the stage on this
+  device, for the mice (a free-spinning wheel, a Magic Mouse) that stream like a trackpad. Shift + wheel always moves
+  sideways, ⌘/Ctrl + wheel always zooms.
+- Develop: on a photograph, **Space held** is the hand — drag a zoomed picture whatever tool is armed, let go and the
+  tool has the press again. On a clip Space still plays and pauses.
+- Develop: a **double-click** on the picture goes from the fit to 100 % about the pointer, and back.
+- Develop: **⌘ = · ⌘ − · ⌘ 0 · ⌘ 1** (Ctrl off a Mac) zoom the picture in, out, to the fit and to 100 % instead of
+  zooming the whole page; on the Crop tab they zoom the crop's view.
 
 ### Changed
 
@@ -28,6 +36,22 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
   and it stops well short of the sliders' ends.
 - Develop: Auto colour takes half the cast off what is nearly grey — thirty units at most — and says so when a
   picture has nothing grey to read a cast on, where it used to neutralise the average of a sunset or a forest.
+- Develop's Crop tab: a trackpad's two-finger glide and the middle button move a zoomed view instead of zooming it, as
+  on the Develop tab; a mouse's notch and the pinch still zoom, and the **Wheel** preference applies.
+- Recap: framing a picture or the background, the wheel and the pinch zoom about the point under the pointer or the
+  fingers instead of the middle, on the same curve as Develop, and Safari no longer zooms the page under the pinch.
+
+### Fixed
+
+- Develop: holding `\` to see the picture as shot no longer sticks when you switch to another window mid-hold; 100 %
+  stays one pixel of the picture per pixel of the screen when the window moves to a display of another density; a pan
+  cut short by the browser (the pointer taken elsewhere) ends instead of carrying on at the next press.
+
+- Develop and every stage that zooms: a mouse wheel zooms at least ×1.15 a notch, even where macOS turns a slow notch into a few
+  pixels, and a trackpad glide is told from a wheel once per movement — a flick no longer turns into a zoom halfway.
+  Firefox's wheel (counted in lines) zooms at the same speed as the others.
+- Develop: zoomed in, a brush stroke, a subject tap or the grey dropper no longer drags the picture along with it —
+  the armed tool owns the press; the middle button and a trackpad's two fingers still move the view.
 
 ## [1.14.0] - 2026-12-06 — Hansa
 

@@ -263,7 +263,8 @@ export default function DevelopViewport({
   // to the `−` on release — the hand is told what it is doing NOW.
   const [moving, setMoving] = useState<string | null>(null);
   const grab = (ring: RepairRing, part: RingPart) => (e: ReactPointerEvent<SVGElement>) => {
-    if (!onRing) return;
+    // The hand's press (the middle button, Space held) moves the picture, never a ring.
+    if (!onRing || (e.pointerType === 'mouse' && e.button === 1) || picture.view.handHeld) return;
     e.preventDefault();
     // Its OWN press, never the stage's: a press that reached the paint seam
     // would place a new patch under the one being taken hold of.
@@ -324,7 +325,11 @@ export default function DevelopViewport({
       ref={view.viewportRef}
       bleed={bleed}
       className={`min-h-0 touch-none select-none [-webkit-touch-callout:none] ${
-        picking
+        view.handHeld
+          ? view.panning
+            ? 'cursor-grabbing'
+            : 'cursor-grab'
+          : picking
           ? 'cursor-crosshair'
           : moving
             ? 'cursor-grabbing'
@@ -340,7 +345,7 @@ export default function DevelopViewport({
               ? 'cursor-col-resize'
               : 'cursor-default'
       } ${className}`}
-      style={subtracting ? { cursor: SUBTRACT_CURSOR } : undefined}
+      style={subtracting && !view.handHeld ? { cursor: SUBTRACT_CURSOR } : undefined}
       // While the dropper is armed it takes the gesture WHOLE: the wipe and the
       // pan are the same pointer, and letting them run too would drag the
       // picture out from under the pick.
@@ -348,8 +353,9 @@ export default function DevelopViewport({
       onPointerDown={
         picking
           ? (e) => {
-              // The middle button pans (`handPan`); the dropper waits for the primary.
-              if (e.pointerType === 'mouse' && e.button === 1) return;
+              // The middle button pans (`handPan`), as the primary does while
+              // Space holds the hand; the dropper waits for a primary press.
+              if ((e.pointerType === 'mouse' && e.button === 1) || view.handHeld) return;
               e.preventDefault();
               e.stopPropagation();
               const read = picture.pickAt(e.clientX, e.clientY);

@@ -24,6 +24,8 @@ export const ARROW_PAN_STRIDE_PX = 200;
 
 export interface ZoomKeyPress {
   key: string;
+  /** The physical key (`KeyboardEvent.code`), for the chords on a layout whose digits are shifted. */
+  code?: string;
   defaultPrevented: boolean;
   altKey: boolean;
   ctrlKey: boolean;
@@ -42,6 +44,7 @@ export type ZoomKeyAction = { kind: 'toggle' } | { kind: 'pan'; dx: number; dy: 
 export function describeZoomKey(e: KeyboardEvent): ZoomKeyPress {
   return {
     key: e.key,
+    code: e.code,
     defaultPrevented: e.defaultPrevented,
     altKey: e.altKey,
     ctrlKey: e.ctrlKey,
@@ -75,3 +78,29 @@ export function zoomKeyAction(press: ZoomKeyPress, zoomed: boolean): ZoomKeyActi
       return null;
   }
 }
+
+/**
+ * ⌘/Ctrl `=` `−` `0` `1` over a picture being looked at — Photoshop's and
+ * Lightroom's chords (pass B6 of `docs/develop-pass-2026-12.md`): closer,
+ * further, the fit, 100 %. They are the BROWSER's page zoom too, so a surface
+ * that answers one prevents its default — the app never magnifies under the
+ * picture. Read by the key and by the physical key, so an AZERTY's shifted
+ * digits and the numeric pad count; `+` is `=` shifted. ⌥ is never ours.
+ * A field holding text keeps every chord (the page zoom stays the browser's
+ * there). ⌘1 is the browser's tab switch in some browsers and may never
+ * reach the page at all: the pill's 1:1 and the double-click stay the other
+ * ways in.
+ */
+export type ZoomChord = 'in' | 'out' | 'fit' | 'one';
+
+export function zoomChord(press: Pick<ZoomKeyPress, 'key' | 'code' | 'altKey' | 'ctrlKey' | 'metaKey'>): ZoomChord | null {
+  if (!(press.metaKey || press.ctrlKey) || press.altKey) return null;
+  const k = press.key;
+  const c = press.code ?? '';
+  if (k === '=' || k === '+' || c === 'Equal' || c === 'NumpadAdd') return 'in';
+  if (k === '-' || k === '_' || c === 'Minus' || c === 'NumpadSubtract') return 'out';
+  if (k === '0' || c === 'Digit0' || c === 'Numpad0') return 'fit';
+  if (k === '1' || c === 'Digit1' || c === 'Numpad1') return 'one';
+  return null;
+}
+

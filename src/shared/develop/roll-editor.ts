@@ -4,6 +4,8 @@
  * (`tools/develop/RollEditor.tsx`) feeds it plain descriptions.
  */
 
+import { zoomChord, type ZoomChord } from '../ui/zoom-keys';
+
 export type WorkbenchTab = 'adjust' | 'detail' | 'layers' | 'crop' | 'export';
 
 /** The inspector's tabs, in order — the SAME list drives the desktop strip and the phone's bottom bar. */
@@ -147,6 +149,8 @@ export function selectionAfterClick(
 
 export interface EditorKeyPress {
   key: string;
+  /** The physical key, for the zoom chords on a layout whose digits are shifted (`zoomChord`). */
+  code?: string;
   repeat: boolean;
   metaKey: boolean;
   ctrlKey: boolean;
@@ -181,6 +185,7 @@ export type EditorKeyAction =
   | 'copy'
   | 'paste'
   | { tab: WorkbenchTab }
+  | { zoom: ZoomChord }
   | 'swap'
   | 'crop-view'
   | 'level'
@@ -252,6 +257,10 @@ export function editorKeyAction(press: EditorKeyPress): EditorKeyAction {
     // A chord yields only to a field holding TEXT: a slider left focused by
     // the drag that just adjusted the picture has nothing to copy.
     if (press.targetTakesText ?? press.targetTypes) return null;
+    // ⌘/Ctrl = − 0 1: the stage's zoom, never the page's (`zoomChord`) —
+    // read before the shift refusal, `+` being `=` shifted.
+    const zoom = zoomChord(press);
+    if (zoom) return { zoom };
     // ONE chord copies and pastes the whole picture (`picture-sections.ts`):
     // the shifted pair it replaces is a browser's own in Arc (⌘⇧C copies the
     // page's URL), so it never reached the page. ⌘⇧ anything is left alone.
