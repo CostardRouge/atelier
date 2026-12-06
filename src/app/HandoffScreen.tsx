@@ -14,6 +14,7 @@ import {
   handoffPath,
   handoffTarget,
   initialTool,
+  leftOutLine,
   parseHandoffQuery,
   preselectedTarget,
   toolFit,
@@ -401,6 +402,9 @@ function Confirm({ handoff: h, client, source }: { handoff: WinnowHandoff; clien
             ))}
           </div>
           {h.assets.length > STRIP && <p className="m-0 mt-1.5 text-xs text-muted">+{n(h.assets.length - STRIP)} more</p>}
+          {leftOutLine(h.left_out) && (
+            <p className="m-0 mt-2 px-3 py-2 rounded-paper bg-paper-2 text-xs text-muted">{leftOutLine(h.left_out)}</p>
+          )}
           {h.session?.path && <p className="m-0 mt-1.5 font-mono text-2xs text-muted break-all">{h.session.path}</p>}
         </div>
       )}

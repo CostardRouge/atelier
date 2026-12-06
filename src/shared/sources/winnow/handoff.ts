@@ -98,6 +98,35 @@ export interface WinnowHandoff {
   assets: HandoffAsset[];
   /** Frames trashed in Winnow since the hand-off. */
   gone: number;
+  /**
+   * What stayed in Winnow and why (Winnow's 0064): media the continued
+   * document already had, and media the session filter kept back. Absent on an
+   * older instance, null when nothing stayed.
+   */
+  left_out?: HandoffLeftOut | null;
+}
+
+export interface HandoffLeftOut {
+  already: number;
+  /** The document that already had them. */
+  of: string | null;
+  filtered: number;
+  /** The filter in Winnow's words ("Picks", "Picks + Starred · ★3+"); empty for none. */
+  filter: string;
+}
+
+/**
+ * The line the landing prints under what came — "Left in Winnow: 46 already
+ * on «Noosa edits» · 534 outside Picks" — so a short hand-off never reads as a
+ * lost one. Null when nothing stayed.
+ */
+export function leftOutLine(left: HandoffLeftOut | null | undefined): string | null {
+  if (!left) return null;
+  const parts: string[] = [];
+  const n = (v: number) => v.toLocaleString('en-GB');
+  if (left.already > 0) parts.push(`${n(left.already)} already ${left.of ? `in «${left.of}»` : 'there'}`);
+  if (left.filtered > 0) parts.push(`${n(left.filtered)} outside ${left.filter ? left.filter : 'the filter'}`);
+  return parts.length ? `Left in Winnow: ${parts.join(' · ')}` : null;
 }
 
 const KIND_RE = /^[a-z][a-z0-9-]{0,31}$/;

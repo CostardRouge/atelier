@@ -8,6 +8,7 @@ import {
   handoffTarget,
   initialTool,
   isSafeRoute,
+  leftOutLine,
   parseHandoffQuery,
   parseWinnowTime,
   preselectedTarget,
@@ -117,6 +118,21 @@ describe('the confirmation', () => {
     expect(preselectedTarget({ continues: { id: 'x', target: roll }, target: null }, 'roll')).toEqual(roll);
     expect(preselectedTarget({ continues: null, target: roll }, 'roll')).toEqual(roll);
     expect(preselectedTarget({ continues: { id: 'x', target: project }, target: null }, 'roll')).toBeNull();
+  });
+});
+
+describe('what stayed in Winnow', () => {
+  it('says what the document had and what the filter kept back, or nothing', () => {
+    expect(leftOutLine({ already: 46, of: 'Noosa edits', filtered: 534, filter: 'Picks' })).toBe(
+      'Left in Winnow: 46 already in «Noosa edits» · 534 outside Picks',
+    );
+    expect(leftOutLine({ already: 0, of: null, filtered: 1200, filter: 'Picks + Starred · ★3+' })).toBe(
+      'Left in Winnow: 1,200 outside Picks + Starred · ★3+',
+    );
+    expect(leftOutLine({ already: 3, of: null, filtered: 0, filter: '' })).toBe('Left in Winnow: 3 already there');
+    expect(leftOutLine({ already: 0, of: null, filtered: 0, filter: '' })).toBeNull();
+    expect(leftOutLine(null)).toBeNull();
+    expect(leftOutLine(undefined)).toBeNull();
   });
 });
 
