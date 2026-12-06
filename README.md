@@ -2193,7 +2193,7 @@ since, the same line reads **Show the others again** and puts back exactly
 what was there, one Show only at a time), and **Invert hidden** once
 something is off. While anything is off, a **pill** over the picture's
 bottom-left corner (above the floating verbs on a phone) names it — one chip
-per setting, or the section when all of it is off, a tap putting it back —
+per setting (Presence and Detail's included), or the section when all of it is off, a tap putting it back —
 with **↩** (back to before the last Show only or Invert, while it stands),
 **⇄ Invert** and **Show all**. Trips' and the Studio's Develop sheet have the
 same switches, menu and pill. A **layer**'s sliders and curve switch the same

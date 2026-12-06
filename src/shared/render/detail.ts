@@ -264,6 +264,51 @@ export function resetDetail(d: DetailSettings | null | undefined, keys: readonly
   return out;
 }
 
+// --- the parked pill's half for Detail (pass E, after E7) ------------------
+
+/** A field's name on the pill — the slider's, with its section where it is ambiguous. */
+export const DETAIL_TITLES: Record<DetailKey, string> = {
+  luminance: 'Luminance noise',
+  colour: 'Colour noise',
+  defringe: 'Defringe',
+  sharpen: 'Sharpen',
+  sharpenRadius: 'Sharpen radius',
+  sharpenDetail: 'Sharpen detail',
+  sharpenMasking: 'Sharpen masking',
+  texture: 'Texture',
+  clarity: 'Clarity',
+  dehaze: 'Dehaze',
+};
+
+/** The fields switched off, in the record's order. */
+export function detailParkedKeys(d: DetailSettings | null | undefined): DetailKey[] {
+  return DETAIL_KEYS.filter((k) => isDetailParked(d, k));
+}
+
+/** These fields back on, at the values that waited. */
+export function unparkDetail(d: DetailSettings | null | undefined, keys: readonly DetailKey[]): DetailSettings {
+  let out: DetailSettings = d ? { ...d } : { ...DEFAULT_DETAIL };
+  for (const k of keys) if (isDetailParked(out, k)) out = toggleDetail(out, k);
+  return out;
+}
+
+/** Exactly these fields switched off, the rest drawn — what ↩ gives back. */
+export function restoreDetailParked(d: DetailSettings | null | undefined, keys: readonly DetailKey[]): DetailSettings {
+  const want = new Set(keys);
+  let out = unparkDetail(d, detailParkedKeys(d).filter((k) => !want.has(k)));
+  for (const k of keys) if (!isDetailParked(out, k)) out = toggleDetail(out, k);
+  return out;
+}
+
+/** What is off comes on, what is set goes off — the pill's ⇄ Invert. */
+export function invertDetail(d: DetailSettings | null | undefined): DetailSettings {
+  const off = detailParkedKeys(d);
+  const on = DETAIL_KEYS.filter((k) => !off.includes(k) && d != null && d[k] !== DEFAULT_DETAIL[k]);
+  let out = unparkDetail(d, off);
+  for (const k of on) out = toggleDetail(out, k);
+  return out;
+}
+
 /** `denoise 40 · colour 60 · defringe 30 · sharpen 50 @ 1.2 px`, or an empty string. */
 export function describeDetail(d: DetailSettings | null | undefined): string {
   if (!d || isDefaultDetail(d)) return '';

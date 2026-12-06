@@ -2442,6 +2442,8 @@ export default function PictureWorkbench({
     }),
     [shotExif, onSensor, shownFile],
   );
+  // The pill lists Detail's switched-off values beside the develop's.
+  const parkedDetail = useMemo(() => ({ value: detailDraft, write: setDetailDraft }), [detailDraft]);
   const detailSwitch = useValueSwitch<DetailSettings | null>({
     pictureKey: entry.id,
     verb: 'detail',
@@ -3109,7 +3111,7 @@ export default function PictureWorkbench({
   const bleed = compact && immersive;
 
   return (
-    <ParkedProvider develop={draft.draft} write={draft.replace}>
+    <ParkedProvider develop={draft.draft} write={draft.replace} detail={parkedDetail}>
       <div className={compact ? 'flex-1 min-h-0 flex flex-col gap-2' : `${COLUMN_CLASS[columns.stage]} row-start-1 min-w-0 min-h-0 flex flex-col gap-2`}>
         {/* One row above a phone: the name gives way first, the verbs never
             wrap. On a phone the name gave way ENTIRELY ("D…" at 390px), so

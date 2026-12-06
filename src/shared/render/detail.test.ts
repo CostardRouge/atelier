@@ -9,6 +9,12 @@ import {
   defringeAt,
   describeDetail,
   detailOrNull,
+  DETAIL_KEYS,
+  DETAIL_TITLES,
+  detailParkedKeys,
+  invertDetail,
+  restoreDetailParked,
+  unparkDetail,
   holdsDetail,
   isDetailParked,
   resetDetail,
@@ -276,5 +282,34 @@ describe('switching a detail field off parks its value (pass E, E7)', () => {
     const stale = { ...DEFAULT_DETAIL, sharpen: 50, parked: { sharpen: 60 } };
     expect(isDetailParked(stale, 'sharpen')).toBe(false);
     expect(shownDetail(stale, 'sharpen')).toBe(50);
+  });
+});
+
+describe("Detail's half of the parked pill", () => {
+  const set = { ...DEFAULT_DETAIL, sharpen: 60, texture: 20, dehaze: -10 };
+
+  it('lists what is off in the record order, and brings chosen fields back', () => {
+    const off = toggleDetail(toggleDetail(set, 'texture'), 'sharpen');
+    expect(detailParkedKeys(off)).toEqual(['sharpen', 'texture']);
+    const back = unparkDetail(off, ['texture']);
+    expect(detailParkedKeys(back)).toEqual(['sharpen']);
+    expect(back.texture).toBe(20);
+  });
+
+  it('inverts: what was off comes on, what was set goes off', () => {
+    const off = toggleDetail(set, 'sharpen');
+    const inv = invertDetail(off);
+    expect(inv.sharpen).toBe(60);
+    expect(detailParkedKeys(inv)).toEqual(['texture', 'dehaze']);
+    expect(invertDetail(inv)).toEqual(off);
+  });
+
+  it('restores exactly the set given', () => {
+    const inv = invertDetail(toggleDetail(set, 'sharpen'));
+    expect(restoreDetailParked(inv, ['sharpen'])).toEqual(toggleDetail(set, 'sharpen'));
+  });
+
+  it('names every field', () => {
+    for (const k of DETAIL_KEYS) expect(DETAIL_TITLES[k]).toBeTruthy();
   });
 });

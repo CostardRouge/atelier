@@ -15,6 +15,30 @@ import {
   type ParkedStep,
 } from './parked';
 import type { DevelopSettings, ParkableKey } from './develop';
+import {
+  DETAIL_TITLES,
+  detailParkedKeys,
+  invertDetail,
+  restoreDetailParked,
+  storedDetail,
+  unparkDetail,
+  type DetailKey,
+  type DetailSettings,
+} from '../render/detail';
+
+/**
+ * The picture's DETAIL record (Presence and the Detail tab), switched off by
+ * the same dots: given, the pill lists its waiting values beside the
+ * develop's, and Invert, ↩ and Show all act on both. The menus' Show only
+ * stays the develop's.
+ */
+export interface ParkedDetail {
+  value: DetailSettings | null;
+  write: (next: DetailSettings | null) => void;
+}
+
+/** A step back, with the detail fields that were off before it (an Invert's). */
+type Step = ParkedStep & { detailPrior?: DetailKey[] };
 
 /**
  * The menu of a slider or a fold — Reset · Hide · Show only · Invert
@@ -31,7 +55,10 @@ import type { DevelopSettings, ParkableKey } from './develop';
 interface ParkedControlsValue {
   develop: DevelopSettings;
   write: (next: DevelopSettings) => void;
-  steps: readonly ParkedStep[];
+  steps: readonly Step[];
+  /** Detail's fields switched off (`ParkedDetail`), and the verb bringing some back. */
+  detailOff: readonly DetailKey[];
+  showDetail: (keys: readonly DetailKey[]) => void;
   /** Carry out one step back — what the pill's ↩ presses (P4). */
   back: () => void;
   open: (target: ParkTarget, rect: AnchorRect) => void;
@@ -46,14 +73,24 @@ const ParkedControls = createContext<ParkedControlsValue | null>(null);
 export function ParkedProvider({
   develop,
   write,
+  detail,
   children,
 }: {
   develop: DevelopSettings;
   /** Writes the WHOLE develop — the draft's `replace`. */
   write: (next: DevelopSettings) => void;
+  /** The picture's detail record, where the host has one. */
+  detail?: ParkedDetail;
   children: ReactNode;
 }) {
-  const [steps, setSteps] = useState<ParkedStep[]>([]);
+  const [steps, setSteps] = useState<Step[]>([]);
+  const detailValue = detail?.value ?? null;
+  const writeDetailRecord = detail?.write;
+  const detailOff = useMemo(() => detailParkedKeys(detailValue), [detailValue]);
+  const putDetail = useCallback(
+    (next: DetailSettings) => writeDetailRecord?.(storedDetail(next)),
+    [writeDetailRecord],
+  );
   const [menu, setMenu] = useState<{ target: ParkTarget; rect: AnchorRect } | null>(null);
   const top = steps[steps.length - 1];
 
@@ -69,25 +106,36 @@ export function ParkedProvider({
   const back = useCallback(() => {
     if (!top) return;
     write(restoreParked(develop, top.prior));
+    if (top.detailPrior) putDetail(restoreDetailParked(detailValue, top.detailPrior));
     setSteps((s) => s.slice(0, -1));
-  }, [develop, write, top]);
+  }, [develop, write, top, detailValue, putDetail]);
   const open = useCallback((target: ParkTarget, rect: AnchorRect) => setMenu({ target, rect }), []);
   const close = useCallback(() => setMenu(null), []);
   const show = useCallback((keys: readonly ParkableKey[]) => write(unpark(develop, keys)), [develop, write]);
+  const showDetail = useCallback(
+    (keys: readonly DetailKey[]) => putDetail(unparkDetail(detailValue, keys)),
+    [detailValue, putDetail],
+  );
   const invert = useCallback(() => {
     const next = invertParked(develop);
     write(next);
-    setSteps((s) => [...s, { label: 'Invert', target: null, prior: parkedKeys(develop), made: parkedKeys(next) }]);
-  }, [develop, write]);
+    const step: Step = { label: 'Invert', target: null, prior: parkedKeys(develop), made: parkedKeys(next) };
+    if (writeDetailRecord) {
+      step.detailPrior = detailParkedKeys(detailValue);
+      putDetail(invertDetail(detailValue));
+    }
+    setSteps((s) => [...s, step]);
+  }, [develop, write, detailValue, writeDetailRecord, putDetail]);
   // Everything on again: no way back is left to take.
   const showAll = useCallback(() => {
     write(unparkAll(develop));
+    if (detailOff.length > 0) putDetail(unparkDetail(detailValue, detailOff));
     setSteps([]);
-  }, [develop, write]);
+  }, [develop, write, detailValue, detailOff, putDetail]);
 
   const value = useMemo(
-    () => ({ develop, write, steps, back, open, show, invert, showAll }),
-    [develop, write, steps, back, open, show, invert, showAll],
+    () => ({ develop, write, steps, detailOff, showDetail, back, open, show, invert, showAll }),
+    [develop, write, steps, detailOff, showDetail, back, open, show, invert, showAll],
   );
   const items: OverflowItem[] = menu
     ? parkedMenu(develop, menu.target, top).map((it) => ({
@@ -137,7 +185,11 @@ export function useParkedOpener(): ParkedControlsValue['open'] | undefined {
 export function ParkedPill() {
   const ctx = useContext(ParkedControls);
   if (!ctx) return null;
-  const chips = hiddenChips(ctx.develop);
+  // The develop's chips, then the detail record's (Presence, the Detail tab).
+  const chips = [
+    ...hiddenChips(ctx.develop).map((c) => ({ id: c.id, label: c.label, group: c.group, show: () => ctx.show(c.keys) })),
+    ...ctx.detailOff.map((k) => ({ id: `d:${k}`, label: DETAIL_TITLES[k], group: false, show: () => ctx.showDetail([k]) })),
+  ];
   if (chips.length === 0) return null;
   const top = ctx.steps[ctx.steps.length - 1];
   const stands = stepStands(ctx.develop, top);
@@ -157,7 +209,7 @@ export function ParkedPill() {
         <button
           key={c.id}
           type="button"
-          onClick={() => ctx.show(c.keys)}
+          onClick={c.show}
           aria-label={`Show ${c.label} again`}
           title={`Show ${c.label} again`}
           className={`${verb} border border-line-strong bg-paper text-ink-soft hover:border-accent hover:text-accent-ink ${c.group ? 'font-semibold' : ''}`}
