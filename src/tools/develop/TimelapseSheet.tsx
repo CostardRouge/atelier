@@ -37,6 +37,7 @@ import useDialogKeys from '../../shared/ui/use-dialog-keys';
 import type { RollCubes } from './roll-cubes';
 import type { TimelapseSource } from './timelapse-paint';
 import { useTimelapsePreview } from './use-timelapse-preview';
+import ClockValue from '../../shared/media/ClockValue';
 
 const BEATS: readonly { id: string; label: string }[] = [
   { id: '0', label: 'Free' },
@@ -109,7 +110,9 @@ export default function TimelapseSheet({
 }) {
   useDialogKeys({ onCancel: onClose });
   const hidden = useMemo(() => new Set(picture.makingOf?.hidden ?? []), [picture.makingOf?.hidden]);
-  const captions = picture.makingOf?.captions ?? {};
+  // The same object while the picture's captions are: a fresh `{}` per render
+  // rebuilt the script, and so redrew the preview, on every render (pass D, D9).
+  const captions = useMemo(() => picture.makingOf?.captions ?? {}, [picture.makingOf?.captions]);
   const script: TimelapseScript = useMemo(
     () => timelapseScript(chapters, options, { hidden, captions, plate, credit }),
     [chapters, options, hidden, captions, plate, credit],
@@ -202,19 +205,26 @@ export default function TimelapseSheet({
               <Button size="sm" icon={preview.playing ? Icons.pause : Icons.play} onClick={preview.toggle} disabled={!preview.ready}>
                 {preview.playing ? 'Pause' : 'Play'}
               </Button>
-              <input
-                type="range"
-                data-playhead
-                min={0}
-                max={Math.max(0.1, script.seconds)}
-                step={0.05}
-                value={preview.t}
-                onChange={(e) => preview.seek(Number(e.target.value))}
-                disabled={!preview.ready}
-                aria-label="Position in the video"
-                className="flex-1 min-w-0 accent-accent"
-              />
-              <span className="flex-none font-mono text-2xs tabular-nums text-muted w-12 text-right">{clock(preview.t)}</span>
+              {/* The only part that follows the playhead (`performance.md` rule 1). */}
+              <ClockValue clock={preview.clock} select={(c) => c.t}>
+                {(t) => (
+                  <>
+                    <input
+                      type="range"
+                      data-playhead
+                      min={0}
+                      max={Math.max(0.1, script.seconds)}
+                      step={0.05}
+                      value={t}
+                      onChange={(e) => preview.seek(Number(e.target.value))}
+                      disabled={!preview.ready}
+                      aria-label="Position in the video"
+                      className="flex-1 min-w-0 accent-accent"
+                    />
+                    <span className="flex-none font-mono text-2xs tabular-nums text-muted w-12 text-right">{clock(t)}</span>
+                  </>
+                )}
+              </ClockValue>
             </div>
             {/* One line, always: a status that wrapped differently as its words
                 changed moved the export button under it. */}

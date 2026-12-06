@@ -824,6 +824,47 @@ const SCENARIOS = {
     }, DEV);
     return { rest, save, checks: [['longest task while saving (ms)', save.longMaxMs, DEV_BUDGET.saveTask]] };
   },
+  /**
+   * Develop, a picture's MAKING-OF preview playing for 4 s (its edit steps replayed through the export's
+   * own painter): renders of the sheet and of the workbench that holds it.
+   */
+  async 'develop-makingof'(page, cdp) {
+    const roll = await seedRoll(page, cdp, { n: 3, w: 1600, h: 1067, thumbs: true });
+    await openRoll(page, roll);
+    // A few edit steps for the making-of to replay, each sealed apart.
+    for (const name of ['Exposure', 'Contrast', 'Saturation']) {
+      await page.getByRole('slider', { name, exact: true }).first().focus();
+      for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
+      await blur(page);
+      await settle(page, 1500, 8000);
+    }
+    // The Export tab's making-of row.
+    await page.locator('button').filter({ hasText: /^Export$/ }).first().click();
+    await page.getByRole('button', { name: 'Timelapse…' }).click();
+    await page.getByLabel('Making-of preview').waitFor();
+    // The states rendered, the preview playing on its own; the root's budget is the transport's (≤ 2/s).
+    await page.getByRole('button', { name: 'Pause' }).waitFor({ timeout: 60000 });
+    await settle(page, 300, 2000);
+    // Does it still PLAY: the scrubber's position and the canvas, read twice.
+    const look = () =>
+      page.evaluate(() => {
+        const c = document.querySelector('canvas[aria-label="Making-of preview"]');
+        const g = document.createElement('canvas');
+        g.width = 24;
+        g.height = 24;
+        const x = g.getContext('2d');
+        x.drawImage(c, 0, 0, 24, 24);
+        const d = x.getImageData(0, 0, 24, 24).data;
+        let h = 2166136261;
+        for (let i = 0; i < d.length; i++) h = Math.imul(h ^ d[i], 16777619);
+        return { at: +document.querySelector('input[data-playhead]').value, canvas: (h >>> 0).toString(16) };
+      });
+    const first = await look();
+    const play = await measure(page, cdp, 'TimelapseSheet', 4000, null, ['TimelapseSheet', 'PictureWorkbench']);
+    const then = await look();
+    const moved = +(first.at !== then.at && first.canvas !== then.canvas);
+    return { play, preview: { first, then }, checks: [['the preview moves (scrubber and canvas)', moved, 1, 'min']] };
+  },
   /** Composer playing a 1280×720 clip with its telemetry: the composite, the map's marker, the readout. */
   'composer-play': clipScenario('composer', 'ComposerTool'),
   /** Flight Map playing the same clip: the marker and the live readout follow it. */
