@@ -265,6 +265,12 @@ recommandations»), and the passes started the same day — A in the main
 session, B, C, D (first half) and E as parallel sessions on their own
 branches, the labs L2–L4 drawn apart.
 
+**Merged 2026-12-07** on his word: B, C, E and D (first half, up to the lazy
+Sources / Agents / Legal screens) are on `main`, one merge commit each, the
+four gates green after each. Left: D3, D4, D7, the labs L2–L4 (validated,
+built from the merged `main`), the Amount behind L1, and everything that
+needs his hand — the wheel traces, his phone, a RAW of his.
+
 1. **Auto Tone moves sliders instead of Levels** — recommended: yes; it is the
    cure, and the moves become visible where he corrects.
 2. **Clip budget and Amount**: 0.5 % and ~65 % recommended.
