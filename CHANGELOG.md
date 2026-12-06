@@ -9,6 +9,12 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 
 ## [Unreleased]
 
+### Changed
+
+- **A click no longer moves a slider.** Under a mouse every slider now drags from where its value is, as a finger
+  already did — Shift held while dragging for fine steps — and a click to focus or to aim a double-click changes
+  nothing. Click a slider's number to type a value; a double-click still resets it.
+
 ## [1.14.0] - 2026-12-06 — Hansa
 
 ### Added

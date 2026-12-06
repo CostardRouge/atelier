@@ -9,11 +9,13 @@
  * at the right, and FILLS from where it goes back to (0 on a bipolar range)
  * to the value, with an accent edge where the value is.
  *
- * The hand is read by `slider-gesture.ts`: a mouse places and drags
- * absolutely; a finger's TAP places the value where it landed, its sideways
- * DRAG is relative, its vertical move is the sheet's scroll. Holding still
- * (or Enter on the keyboard) opens the value as a field to type into; a
- * double-click, or the ↺ that shows once the value departs, puts it back.
+ * The hand is read by `slider-gesture.ts`: a mouse DRAGS relatively and a
+ * plain click changes nothing (his call of 2026-12-06), Shift making the drag
+ * fine; a finger's TAP places the value where it landed, its sideways DRAG is
+ * relative, its vertical move is the sheet's scroll. A click on the number,
+ * a finger held still or Enter on the keyboard opens the value as a field to
+ * type into; a double-click, or the ↺ that shows once the value departs, puts
+ * it back.
  *
  * A native `<input type="range">` stays INSIDE, transparent and
  * pointer-less, so the keyboard, a screen reader, the undo keys' "textless
@@ -45,9 +47,11 @@ import type { AnchorRect } from './menu-anchor';
 import { LONG_PRESS_MS } from './press-intent';
 import {
   HOLD_TO_TYPE_MS,
+  TYPE_CLICK_MS,
   fillSpan,
   fractionOf,
   intentOf,
+  mouseDragged,
   originOf,
   parseTyped,
   snapValue,
@@ -95,7 +99,9 @@ export interface SliderBarProps {
 }
 
 type Gesture =
-  | { kind: 'mouse'; id: number }
+  // A mouse press: a click until it travels, then a relative drag from
+  // `start` at `x` — re-anchored whenever Shift changes, so fine never jumps.
+  | { kind: 'mouse'; id: number; x: number; start: number; moved: boolean; fine: boolean; onNumber: boolean }
   | { kind: 'pending'; id: number; x: number; y: number; timer: number }
   | { kind: 'drag'; id: number; x: number; start: number };
 
@@ -153,6 +159,10 @@ export default function SliderBar({
   const [ring, setRing] = useState(false);
   const pressed = useRef(false);
   const scale = typedScale(words, range);
+  // The number, which a mouse clicks to type; and the click's wait for a
+  // second one (a double-click resets instead).
+  const numberRef = useRef<HTMLSpanElement>(null);
+  const typeClick = useRef(0);
 
   // The value's edge opens only across a piece of text it would cross: every
   // child of the row but the spacer, measured against the bar's padding box,
@@ -202,6 +212,7 @@ export default function SliderBar({
     () => () => {
       const g = gesture.current;
       if (g?.kind === 'pending') window.clearTimeout(g.timer);
+      window.clearTimeout(typeClick.current);
     },
     [],
   );
@@ -242,11 +253,13 @@ export default function SliderBar({
     pressed.current = true;
     setRing(false);
     inputRef.current?.focus({ preventScroll: true });
+    window.clearTimeout(typeClick.current);
     if (e.pointerType === 'mouse') {
+      // Nothing moves yet: a click is a click (to focus, to aim a
+      // double-click, to type), and only travel makes a drag.
       e.currentTarget.setPointerCapture(e.pointerId);
-      gesture.current = { kind: 'mouse', id: e.pointerId };
-      setDragging(true);
-      write(pointAt(e.clientX));
+      const onNumber = Boolean(numberRef.current && e.target instanceof Node && numberRef.current.contains(e.target));
+      gesture.current = { kind: 'mouse', id: e.pointerId, x: e.clientX, start: live.current.value, moved: false, fine: e.shiftKey, onNumber };
       return;
     }
     const timer = window.setTimeout(() => {
@@ -259,7 +272,19 @@ export default function SliderBar({
     const g = gesture.current;
     if (!g || g.id !== e.pointerId) return;
     if (g.kind === 'mouse') {
-      write(pointAt(e.clientX));
+      if (!g.moved) {
+        if (!mouseDragged(e.clientX - g.x)) return;
+        g.moved = true;
+        setDragging(true);
+      }
+      const width = barRef.current?.getBoundingClientRect().width ?? 0;
+      if (e.shiftKey !== g.fine) {
+        // Shift pressed or let go mid-drag: carry on from here at the new rate.
+        g.start = valueAfterDrag(g.start, e.clientX - g.x, width, live.current.range, g.fine);
+        g.x = e.clientX;
+        g.fine = e.shiftKey;
+      }
+      write(valueAfterDrag(g.start, e.clientX - g.x, width, live.current.range, g.fine));
       return;
     }
     if (g.kind === 'pending') {
@@ -283,6 +308,13 @@ export default function SliderBar({
     const g = gesture.current;
     if (!g || g.id !== e.pointerId) return;
     if (g.kind === 'pending') write(pointAt(e.clientX));
+    if (g.kind === 'mouse' && !g.moved && g.onNumber) {
+      // A click on the number types it — once the time for a double-click
+      // (the reset) has passed without one.
+      typeClick.current = window.setTimeout(() => {
+        if (!disabled) startTyping();
+      }, TYPE_CLICK_MS);
+    }
     endGesture();
   };
 
@@ -317,7 +349,10 @@ export default function SliderBar({
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={endGesture}
-      onDoubleClick={() => reset !== undefined && !disabled && write(reset)}
+      onDoubleClick={() => {
+        window.clearTimeout(typeClick.current);
+        if (reset !== undefined && !disabled) write(reset);
+      }}
       onContextMenu={(e) => {
         e.preventDefault();
         // A finger's long press is the typed value's, never the menu's; a key
@@ -473,7 +508,9 @@ export default function SliderBar({
           />
         ) : (
           <span
-            className={`flex-none whitespace-nowrap font-mono text-xs tabular-nums ${
+            ref={numberRef}
+            title="Click to type a value"
+            className={`flex-none whitespace-nowrap font-mono text-xs tabular-nums pointer-fine:pointer-events-auto pointer-fine:cursor-text ${
               off ? 'text-muted line-through decoration-faint' : departed || reset === undefined ? 'text-ink' : 'text-muted'
             }`}
           >

@@ -3,6 +3,7 @@ import {
   fillSpan,
   fractionOf,
   intentOf,
+  mouseDragged,
   originOf,
   parseTyped,
   snapValue,
@@ -31,7 +32,7 @@ describe('snapValue', () => {
   });
 });
 
-describe('valueAtPoint — a tap or a mouse press', () => {
+describe('valueAtPoint — a finger\'s tap', () => {
   it('gives the minimum at the left edge and the maximum at the right', () => {
     expect(valueAtPoint(0, 300, seconds)).toBe(0.5);
     expect(valueAtPoint(300, 300, seconds)).toBe(60);
@@ -45,7 +46,7 @@ describe('valueAtPoint — a tap or a mouse press', () => {
   });
 });
 
-describe('valueAfterDrag — a finger is relative', () => {
+describe('valueAfterDrag — a finger and a mouse are relative', () => {
   it('moves by what the finger moved, wherever it landed', () => {
     // 60 px of a 300 px bar is a fifth of the range.
     expect(valueAfterDrag(0.5, 60, 300, unit)).toBe(0.7);
@@ -59,6 +60,21 @@ describe('valueAfterDrag — a finger is relative', () => {
 
   it('keeps the value on a bar with no width', () => {
     expect(valueAfterDrag(0.4, 50, 0, unit)).toBe(0.4);
+  });
+
+  it('moves a tenth as far when fine (Shift under a mouse)', () => {
+    expect(valueAfterDrag(0.5, 60, 300, unit, true)).toBe(0.52);
+    expect(valueAfterDrag(0.5, -300, 300, unit, true)).toBe(0.4);
+  });
+});
+
+describe('mouseDragged — a click is not a drag', () => {
+  it('waits for a few pixels of travel, either way', () => {
+    expect(mouseDragged(0)).toBe(false);
+    expect(mouseDragged(2)).toBe(false);
+    expect(mouseDragged(-2.5)).toBe(false);
+    expect(mouseDragged(3)).toBe(true);
+    expect(mouseDragged(-8)).toBe(true);
   });
 });
 

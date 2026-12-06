@@ -1829,7 +1829,9 @@ default), or **cut it**, hatched at the end of its cell. The opener is never run
 faster than the time it takes to see a picture or drive a leg (0.35 s on its
 shortest beat — a short drive to a ferry's port is one); a fixed length under
 that runs it at that pace and cuts the rest, and says so.
-The numbers are the suite's sliders: drag, tap, or hold (Enter) to type one.
+The numbers are the suite's sliders: drag them, tap one with a finger, or type a
+value — click its number, hold it under a finger, or press Enter. A mouse only
+ever drags (Shift for fine steps): a plain click never moves a value.
 
 On the band under the picture the open slide's cell draws its parts — a bright
 rail under the opener, a faint one under the hold, the opener's own end dashed
