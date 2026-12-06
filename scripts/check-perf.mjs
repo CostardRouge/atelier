@@ -16,6 +16,10 @@
  *   near zero — only the stage and the transport follow the playhead);
  * - while EDITING: the latency of a click, from the press to the next frame;
  * - the JS heap after a garbage collection.
+ * Develop's scenarios (`develop-*`, pass D of `docs/develop-pass-2026-12.md`) seed a roll of
+ * synthetic stills kept as its working previews and measure a GESTURE instead of a transport: the
+ * renders of the editor and of the workbench per pointer move, the frames the GPU drew, the WebGL
+ * contexts made (`getContext` is wrapped), a lost context given back, and IndexedDB's opens and puts.
  * A scenario over its budget fails the run (exit 1).
  *
  * Usage: `npm run dev` in one shell, then
@@ -49,7 +53,7 @@ const only = process.argv.slice(2);
 /** Installed before the app loads: rAF frames, long tasks, React commits and root renders. */
 function instrument() {
   const w = window;
-  w.__perf = { commits: 0, roots: 0, long: [], frames: [], stop: true };
+  w.__perf = { commits: 0, roots: 0, long: [], frames: [], stop: true, tracked: [], draws: 0, drewFrame: false, paints: 0, contexts: 0, puts: [], opens: 0 };
   // React's DevTools hook: every commit, and whether the editor's root rendered in it.
   w.__REACT_DEVTOOLS_GLOBAL_HOOK__ = {
     renderers: new Map(),
@@ -61,6 +65,7 @@ function instrument() {
     onCommitFiberRoot(_id, root) {
       const p = w.__perf;
       p.commits++;
+      for (const t of p.tracked) track(t, root);
       // The editor's root component (`rootName`) rendered in this commit when its
       // CURRENT fiber carries a new hooks list: a render rebuilds the list, a
       // bail-out keeps it. The fiber is found once by a walk, then kept.
@@ -94,21 +99,107 @@ function instrument() {
     onScheduleFiberRoot() {},
     checkDCE() {},
   };
+  // Other components counted the same way (`track` names them): how often each RENDERED.
+  function track(t, root) {
+    const isCurrent = (f) => {
+      let top = f;
+      while (top.return) top = top.return;
+      return top.stateNode?.current === top;
+    };
+    let fiber = t.fiber && (isCurrent(t.fiber) ? t.fiber : t.fiber.alternate && isCurrent(t.fiber.alternate) ? t.fiber.alternate : null);
+    if (!fiber) {
+      const stack = [root.current];
+      while (stack.length && !fiber) {
+        const f = stack.pop();
+        const name = typeof f.type === 'function' ? f.type.displayName || f.type.name : typeof f.type === 'object' && f.type ? f.type.type?.name || f.type.render?.name : null;
+        if (name === t.name) fiber = f;
+        if (f.sibling) stack.push(f.sibling);
+        if (f.child) stack.push(f.child);
+      }
+      t.fiber = fiber;
+      t.seen = fiber?.memoizedState;
+      t.props = fiber?.memoizedProps;
+      return;
+    }
+    // A render rebuilds the hooks list; a component with no hooks shows it by its props.
+    if (fiber.memoizedState !== t.seen || (fiber.memoizedState == null && fiber.memoizedProps !== t.props)) {
+      t.seen = fiber.memoizedState;
+      t.props = fiber.memoizedProps;
+      t.renders++;
+    }
+  }
   new PerformanceObserver((list) => {
     for (const e of list.getEntries()) w.__perf.long.push(e.duration);
   }).observe({ type: 'longtask' });
+  // The GPU's side: every draw call, the frames that drew, and each WebGL context MADE
+  // (a canvas asked twice answers its first context: counted once, and its kind kept on it).
+  for (const C of [w.WebGL2RenderingContext, w.WebGLRenderingContext]) {
+    if (!C) continue;
+    for (const fn of ['drawArrays', 'drawElements']) {
+      const orig = C.prototype[fn];
+      C.prototype[fn] = function (...args) {
+        const p = w.__perf;
+        p.draws++;
+        p.drewFrame = true;
+        p.lastDraw = performance.now();
+        // Which contexts drew lately, weakly held: the stage's is the biggest of them.
+        if (!this.__drawRef) {
+          this.__drawRef = new WeakRef(this);
+          (p.drawn ??= []).push(this.__drawRef);
+        }
+        this.__drewAt = p.lastDraw;
+        return orig.apply(this, args);
+      };
+    }
+  }
+  for (const C of [w.HTMLCanvasElement, w.OffscreenCanvas]) {
+    if (!C) continue;
+    const orig = C.prototype.getContext;
+    C.prototype.getContext = function (kind, ...rest) {
+      const had = this.__ctxKind;
+      const ctx = orig.call(this, kind, ...rest);
+      if (ctx && !had) {
+        this.__ctxKind = kind;
+        if (/webgl/.test(kind)) w.__perf.contexts++;
+      }
+      return ctx;
+    };
+  }
+  // IndexedDB: each open, and how long a put holds the thread (it clones the value there).
+  const open = w.IDBFactory.prototype.open;
+  w.IDBFactory.prototype.open = function (...args) {
+    w.__perf.opens++;
+    return open.apply(this, args);
+  };
+  const put = w.IDBObjectStore.prototype.put;
+  w.IDBObjectStore.prototype.put = function (...args) {
+    const t0 = performance.now();
+    try {
+      return put.apply(this, args);
+    } finally {
+      w.__perf.puts.push({ store: this.name, ms: performance.now() - t0, at: t0 });
+      w.__perf.lastPut = t0;
+    }
+  };
 }
 
-async function startWindow(page, rootName) {
-  await page.evaluate((name) => {
-    const p = window.__perf;
-    Object.assign(p, { commits: 0, roots: 0, long: [], frames: [], stop: false, rootName: name });
-    const loop = (t) => {
-      p.frames.push(t);
-      if (!p.stop) requestAnimationFrame(loop);
-    };
-    requestAnimationFrame(loop);
-  }, rootName);
+async function startWindow(page, rootName, tracked = []) {
+  await page.evaluate(
+    ({ name, tracked }) => {
+      const p = window.__perf;
+      Object.assign(p, { commits: 0, roots: 0, long: [], frames: [], stop: false, rootName: name, draws: 0, paints: 0, contexts: 0, puts: [], opens: 0 });
+      // A tracked component keeps its fiber across windows; only its count restarts.
+      p.tracked = tracked.map((n) => Object.assign(p.tracked.find((t) => t.name === n) ?? { name: n }, { renders: 0 }));
+      const loop = (t) => {
+        p.frames.push(t);
+        if (p.drewFrame) p.paints++;
+        p.drewFrame = false;
+        if (!p.stop) requestAnimationFrame(loop);
+      };
+      requestAnimationFrame(loop);
+    },
+    { name: rootName, tracked },
+  );
 }
 
 async function endWindow(page) {
@@ -122,6 +213,13 @@ async function endWindow(page) {
     return {
       commits: p.commits,
       roots: p.roots,
+      renders: Object.fromEntries(p.tracked.map((t) => [t.name, t.renders])),
+      draws: p.draws,
+      paints: p.paints,
+      contexts: p.contexts,
+      opens: p.opens,
+      puts: Object.fromEntries([...new Set(p.puts.map((x) => x.store))].map((st) => [st, `${p.puts.filter((x) => x.store === st).length}× ≤${Math.max(...p.puts.filter((x) => x.store === st).map((x) => x.ms)).toFixed(1)} ms`])),
+      longMaxMs: Math.round(Math.max(0, ...p.long)),
       longN: p.long.length,
       longMs: Math.round(p.long.reduce((a, b) => a + b, 0)),
       p50: +(d[Math.floor(d.length / 2)] ?? 0).toFixed(1),
@@ -136,16 +234,18 @@ async function metrics(cdp) {
 }
 
 /** Measure `act` for `ms`: frames, long tasks, script time, commits and root renders. */
-async function measure(page, cdp, rootName, ms, act) {
+async function measure(page, cdp, rootName, ms, act, tracked = []) {
   await cdp.send('HeapProfiler.collectGarbage');
   const m0 = await metrics(cdp);
-  await startWindow(page, rootName);
+  await startWindow(page, rootName, tracked);
+  const t0 = Date.now();
   await act?.();
   await page.waitForTimeout(ms);
   const s = await endWindow(page);
+  // The window is what it really lasted: an act that drives a gesture takes its own time.
+  const sec = (Date.now() - t0) / 1000;
   await cdp.send('HeapProfiler.collectGarbage');
   const m1 = await metrics(cdp);
-  const sec = ms / 1000;
   return {
     ...s,
     commitsPerS: Math.round(s.commits / sec),
@@ -257,6 +357,151 @@ async function seedRecap(page, n, opener, background = null) {
   );
 }
 
+/**
+ * A Develop roll of `n` synthetic stills (`w`×`h` JPEGs, a gradient and a few hundred blocks so a
+ * decode and a blur have something to chew), their bytes kept as the roll's WORKING PREVIEWS — the
+ * files a roll develops from while the originals are away, so nothing has to be dropped by hand;
+ * `thumbs` stores each cell's thumbnail too (a roll seen before), else the band bakes them as it
+ * opens. Seeded at full CPU speed, whatever the run's throttle.
+ */
+async function seedRoll(page, cdp, { n, w, h, thumbs }) {
+  if (THROTTLE > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  const out = await page.evaluate(
+    async ({ n, w, h, thumbs }) => {
+      const B = new URL('src/', document.baseURI).pathname;
+      const rt = await import(`${B}shared/develop/roll-types.ts`);
+      const rs = await import(`${B}shared/develop/roll-store.ts`);
+      const dr = await import(`${B}shared/develop/develop-route.ts`);
+      const dv = await import(`${B}shared/develop/develop.ts`);
+      const doc = rt.createRollDoc(`Perf ${n}`);
+      const draw = (c, i) => {
+        const g = c.getContext('2d');
+        const grad = g.createLinearGradient(0, 0, c.width, c.height);
+        grad.addColorStop(0, `hsl(${(i * 37) % 360} 50% 55%)`);
+        grad.addColorStop(1, `hsl(${(i * 37 + 120) % 360} 40% 25%)`);
+        g.fillStyle = grad;
+        g.fillRect(0, 0, c.width, c.height);
+        let seed = i + 1;
+        const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+        for (let k = 0; k < 300; k++) {
+          g.fillStyle = `hsl(${Math.floor(rnd() * 360)} 40% ${Math.floor(20 + rnd() * 60)}%)`;
+          g.fillRect(rnd() * c.width, rnd() * c.height, 4 + rnd() * c.width * 0.05, 4 + rnd() * c.height * 0.05);
+        }
+      };
+      for (let i = 0; i < n; i++) {
+        const c = new OffscreenCanvas(w, h);
+        draw(c, i);
+        const blob = await c.convertToBlob({ type: 'image/jpeg', quality: 0.85 });
+        const p = rt.createRollPicture({ name: `IMG_${String(i).padStart(4, '0')}.jpg`, size: blob.size, lastModified: 1760000000000 + i * 1000 });
+        // A worked roll: every picture developed, so the stage grades on the GPU (an untouched one is drawn in 2D).
+        p.develop = { ...dv.DEFAULT_DEVELOP, exposure: 0.2 + (i % 5) * 0.05, contrast: 10, saturation: 5 };
+        doc.pictures.push(p);
+        await rs.putRollPreview(p.id, doc.id, blob);
+        if (thumbs) {
+          const t = new OffscreenCanvas(240, Math.round((240 * h) / w));
+          draw(t, i);
+          await rs.putRollThumb(p.id, await t.convertToBlob({ type: 'image/jpeg', quality: 0.8 }), Date.now(), w / h);
+        }
+      }
+      await rs.putRoll(doc);
+      return { ref: dr.rollRef(doc), ids: doc.pictures.map((p) => p.id) };
+    },
+    { n, w, h, thumbs },
+  );
+  if (THROTTLE > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: THROTTLE });
+  return out;
+}
+
+/** Wait until the GPU has drawn nothing for `quiet` ms (the stage has settled), at most `max`. */
+async function settle(page, quiet = 600, max = 20000) {
+  return page.evaluate(
+    ({ quiet, max }) =>
+      new Promise((res) => {
+        const t0 = performance.now();
+        const tick = () => {
+          const now = performance.now();
+          const last = window.__perf.lastDraw ?? 0;
+          if ((now - last > quiet && now - t0 > quiet) || now - t0 > max) res(Math.round(last - t0));
+          else setTimeout(tick, 50);
+        };
+        tick();
+      }),
+    { quiet, max },
+  );
+}
+
+/**
+ * Open a seeded roll on its first picture and wait for the stage to settle — and for the roll's
+ * background work to end (each picture as shot is baked once, the first time a roll opens: a
+ * measure taken while it runs measures it too).
+ */
+async function openRoll(page, { ref, ids }, at = 0) {
+  await page.goto(new URL(`#/develop/${ref}/${ids[at]}`, BASE).href);
+  await page.waitForTimeout(1500);
+  await settle(page, 800);
+  await page.evaluate(
+    () =>
+      new Promise((res) => {
+        const t0 = performance.now();
+        const tick = () => (performance.now() - (window.__perf.lastPut ?? 0) > 1500 || performance.now() - t0 > 60000 ? res() : setTimeout(tick, 100));
+        tick();
+      }),
+  );
+}
+
+/** The stage's box: the largest canvas on screen. */
+async function stageBox(page) {
+  return page.evaluate(() => {
+    let best = null;
+    for (const c of document.querySelectorAll('canvas')) {
+      const r = c.getBoundingClientRect();
+      if (r.width * r.height > (best ? best.width * best.height : 0)) best = { x: r.x, y: r.y, width: r.width, height: r.height };
+    }
+    return best;
+  });
+}
+
+/** Drag the mouse from `x0,y` swinging ±`amp` px around it for `ms`, a move every frame or so; the moves sent. */
+async function swing(page, x0, y, amp, ms, period = 1600) {
+  await page.mouse.move(x0, y);
+  await page.mouse.down();
+  const t0 = Date.now();
+  let moves = 0;
+  while (Date.now() - t0 < ms) {
+    const t = Date.now() - t0;
+    await page.mouse.move(x0 + amp * Math.sin((2 * Math.PI * t) / period), y);
+    moves++;
+    await page.waitForTimeout(16);
+  }
+  await page.mouse.up();
+  return moves;
+}
+
+/** The picture the stage shows (the largest canvas on screen), as the average of its pixels: 0 is black, or lost. */
+async function stageLevel(page) {
+  return page.evaluate(() => {
+    let best = null;
+    for (const c of document.querySelectorAll('canvas')) {
+      const r = c.getBoundingClientRect();
+      if (c.width && (!best || r.width * r.height > best.r.width * best.r.height)) best = { c, r };
+    }
+    if (!best) return 0;
+    const probe = document.createElement('canvas');
+    probe.width = probe.height = 8;
+    const g = probe.getContext('2d');
+    g.drawImage(best.c, 0, 0, 8, 8);
+    const d = g.getImageData(0, 0, 8, 8).data;
+    let sum = 0;
+    for (let i = 0; i < d.length; i += 4) sum += d[i] + d[i + 1] + d[i + 2];
+    return Math.round(sum / (d.length / 4) / 3);
+  });
+}
+
+/** Leave the keyboard to the editor: nothing focused that would take an arrow. */
+async function blur(page) {
+  await page.evaluate(() => document.activeElement?.blur?.());
+}
+
 // ---- the scenarios ------------------------------------------------------------------
 
 /**
@@ -324,7 +569,213 @@ function clipScenario(route, root) {
   };
 }
 
+const DEV = ['RollEditor', 'PictureWorkbench'];
+/**
+ * Develop's ceilings at THROTTLE=4, from the baseline of 2026-12-06 (`docs/develop-pass-2026-12.md`,
+ * pass D): what holds today, so a change that makes it worse fails; each pass of D tightens its own.
+ * A scenario hands back `checks` — [what, measured, ceiling] — and the run compares them.
+ */
+const DEV_BUDGET = {
+  /** Renders of the editor and of the workbench per pointer move of a slider drag. */
+  editorPerMove: 2,
+  workbenchPerMove: 4.5,
+  p95: 70 * Math.max(k, 0.25),
+  longMs: 400 * k,
+  /** A ← / → step, from the key to the stage's last draw. */
+  stepPaint: 1500 * k,
+  /** WebGL contexts made by ten steps (the stage's, the histogram's, a before's). */
+  contextsPer10: 40,
+  /** The longest task while a cold roll of 300 opens, and when a roll of 300 is saved. */
+  openTask: 400 * k,
+  saveTask: 150 * k,
+};
+const dragChecks = (w) => [
+  ['frame p95 (ms)', w.p95, DEV_BUDGET.p95],
+  ['long tasks (ms)', w.longMs, DEV_BUDGET.longMs],
+];
+/** A gesture's renders per pointer move, from a window's counts. */
+const perMove = (w, moves) => Object.fromEntries(Object.entries(w.renders).map(([k, v]) => [k, +(v / Math.max(1, moves)).toFixed(2)]));
+
 const SCENARIOS = {
+  /**
+   * Develop, a roll of 30 stills of 2400×1600: a 4 s mouse drag of Exposure. Counted: the editor's
+   * and the workbench's renders per pointer move, the frames, the long tasks, the frames the GPU drew.
+   */
+  async 'develop-drag'(page, cdp) {
+    const roll = await seedRoll(page, cdp, { n: 30, w: 2400, h: 1600, thumbs: true });
+    await openRoll(page, roll);
+    const bar = await page.getByRole('slider', { name: 'Exposure' }).boundingBox();
+    let moves = 0;
+    const drag = await measure(page, cdp, 'RollEditor', 300, async () => {
+      moves = await swing(page, bar.x + bar.width / 2, bar.y + bar.height / 2, bar.width * 0.3, 4000);
+    }, DEV);
+    const per = perMove(drag, moves);
+    return {
+      drag: { ...drag, moves, perMove: per },
+      checks: [
+        ...dragChecks(drag),
+        ['editor renders per move', per.RollEditor, DEV_BUDGET.editorPerMove],
+        ['workbench renders per move', per.PictureWorkbench, DEV_BUDGET.workbenchPerMove],
+      ],
+    };
+  },
+  /** Develop, the same roll: the A/B divider dragged across the picture for 4 s. */
+  async 'develop-wipe'(page, cdp) {
+    const roll = await seedRoll(page, cdp, { n: 30, w: 2400, h: 1600, thumbs: true });
+    await openRoll(page, roll);
+    const box = await stageBox(page);
+    let moves = 0;
+    const drag = await measure(page, cdp, 'RollEditor', 300, async () => {
+      moves = await swing(page, box.x + box.width / 2, box.y + box.height / 2, box.width * 0.35, 4000);
+    }, DEV);
+    return { drag: { ...drag, moves, perMove: perMove(drag, moves) }, checks: dragChecks(drag) };
+  },
+  /** Develop, the same roll: a trackpad pinch (a ctrl-wheel) in and out for 2 s, then a pan of the zoomed picture for 2 s. */
+  async 'develop-pinch'(page, cdp) {
+    const roll = await seedRoll(page, cdp, { n: 30, w: 2400, h: 1600, thumbs: true });
+    await openRoll(page, roll);
+    const box = await stageBox(page);
+    const cx = box.x + box.width / 2;
+    const cy = box.y + box.height / 2;
+    let moves = 0;
+    const drag = await measure(page, cdp, 'RollEditor', 300, async () => {
+      const t0 = Date.now();
+      while (Date.now() - t0 < 2000) {
+        const out = Math.floor((Date.now() - t0) / 500) % 2 === 1;
+        await cdp.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: cx, y: cy, deltaX: 0, deltaY: out ? 6 : -8, modifiers: 2 });
+        moves++;
+        await page.waitForTimeout(16);
+      }
+      moves += await swing(page, cx, cy, box.width * 0.2, 2000);
+    }, DEV);
+    return { drag: { ...drag, moves, perMove: perMove(drag, moves) }, checks: dragChecks(drag) };
+  },
+  /**
+   * Develop, the same roll: ten → steps, each timed from the key to the stage's last draw, the WebGL
+   * contexts each one made; then fifty more and the heap after a GC; then the stage's context LOST
+   * (`loseContext`), given back, and whether the picture comes back.
+   */
+  async 'develop-switch'(page, cdp) {
+    const roll = await seedRoll(page, cdp, { n: 30, w: 2400, h: 1600, thumbs: true });
+    await openRoll(page, roll);
+    await blur(page);
+    const steps = [];
+    for (let i = 0; i < 10; i++) {
+      const c0 = await page.evaluate(() => window.__perf.contexts);
+      const t0 = await page.evaluate(() => performance.now());
+      await page.keyboard.press('ArrowRight');
+      await settle(page, 600, 8000);
+      const [last, c1] = await page.evaluate(() => [window.__perf.lastDraw, window.__perf.contexts]);
+      steps.push({ paintMs: Math.round(last - t0), contexts: c1 - c0 });
+    }
+    for (let i = 0; i < 50; i++) {
+      await page.keyboard.press(i % 20 < 10 ? 'ArrowLeft' : 'ArrowRight');
+      await page.waitForTimeout(150);
+    }
+    await settle(page, 800);
+    await cdp.send('HeapProfiler.collectGarbage');
+    const heapMB = +((await metrics(cdp)).JSHeapUsedSize / 1048576).toFixed(1);
+    // A lost context, as iOS takes one back: lost, then given back.
+    const before = await stageLevel(page);
+    const lost = await page.evaluate(async () => {
+      // The stage's grader draws off screen: of the contexts that drew in the last seconds, the biggest.
+      const recent = (window.__perf.drawn ?? [])
+        .map((r) => r.deref())
+        .filter((gl) => gl && !gl.isContextLost() && performance.now() - gl.__drewAt < 10000)
+        .sort((a, b) => b.drawingBufferWidth * b.drawingBufferHeight - a.drawingBufferWidth * a.drawingBufferHeight);
+      const ext = recent[0]?.getExtension('WEBGL_lose_context');
+      if (!ext) return false;
+      const size = `${recent[0].drawingBufferWidth}×${recent[0].drawingBufferHeight}`;
+      ext.loseContext();
+      await new Promise((r) => setTimeout(r, 300));
+      ext.restoreContext();
+      return size;
+    });
+    // The stage holds its last grade as a 2D copy: only a new paint shows whether the GPU came back.
+    // Exposure one step up and back down — the same picture, painted again.
+    const d0 = await page.evaluate(() => window.__perf.draws);
+    const t0 = await page.evaluate(() => performance.now());
+    await page.getByRole('slider', { name: 'Exposure' }).focus();
+    await page.keyboard.press('ArrowRight');
+    await page.waitForTimeout(400);
+    await page.keyboard.press('ArrowLeft');
+    await blur(page);
+    await settle(page, 800, 6000);
+    const recoverMs = Math.round((await page.evaluate(() => window.__perf.lastDraw)) - t0);
+    const after = await stageLevel(page);
+    const drawsAfterRestore = (await page.evaluate(() => window.__perf.draws)) - d0;
+    // And once more after a step: does the next picture draw?
+    await page.keyboard.press('ArrowRight');
+    await settle(page, 600, 8000);
+    const afterStep = await stageLevel(page);
+    const contexts = steps.reduce((a, s) => a + s.contexts, 0);
+    const paint = steps.map((s) => s.paintMs).sort((a, b) => a - b);
+    return {
+      checks: [
+        ['step paint (ms)', paint[paint.length - 1], DEV_BUDGET.stepPaint],
+        ['contexts per 10 steps', contexts, DEV_BUDGET.contextsPer10],
+      ],
+      switch: {
+        paintP50: paint[Math.floor(paint.length / 2)],
+        paintMax: paint[paint.length - 1],
+        contextsPer10: contexts,
+        heapMB,
+        lost: { forced: lost, levelBefore: before, levelAfterRestore: after, levelAfterStep: afterStep, drawsAfterRestore, recoverMs, recovered: before > 0 && Math.abs(after - before) <= 2 && drawsAfterRestore > 0 },
+      },
+    };
+  },
+  /**
+   * Develop, a roll of 300 pictures OPENED COLD (no thumbnail kept yet: the band bakes them while
+   * this window runs — the editor's renders counted), then the band scrolled for 4 s.
+   */
+  async 'develop-band'(page, cdp) {
+    const roll = await seedRoll(page, cdp, { n: 300, w: 900, h: 600, thumbs: false });
+    let open;
+    open = await measure(page, cdp, 'RollEditor', 6000, async () => {
+      await page.goto(new URL(`#/develop/${roll.ref}/${roll.ids[0]}`, BASE).href);
+    }, DEV);
+    await settle(page, 800);
+    const band = await page.evaluate(() => {
+      const cell = [...document.querySelectorAll('button')].find((b) => /^IMG_\d+\.jpg/.test(b.getAttribute('aria-label') || b.textContent?.trim() || ''));
+      if (!cell) return { x: 0, y: 0, missing: [...document.querySelectorAll('button')].slice(-20).map((b) => b.getAttribute('aria-label') || b.textContent?.trim()).join(' | ') };
+      let el = cell;
+      while (el && !(el.scrollWidth > el.clientWidth + 4 || el.scrollHeight > el.clientHeight + 4)) el = el.parentElement;
+      const r = (el ?? cell).getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    });
+    if (band.missing) throw new Error(`no band cell: ${band.missing}`);
+    await page.mouse.move(band.x, band.y);
+    const scroll = await measure(page, cdp, 'RollEditor', 300, async () => {
+      const t0 = Date.now();
+      while (Date.now() - t0 < 4000) {
+        const back = Math.floor((Date.now() - t0) / 2000) % 2 === 1;
+        await page.mouse.wheel(back ? -90 : 90, back ? -90 : 90);
+        await page.waitForTimeout(32);
+      }
+    }, DEV);
+    return {
+      open,
+      scroll,
+      checks: [
+        ['longest task while opening (ms)', open.longMaxMs, DEV_BUDGET.openTask],
+        ['scroll frame p95 (ms)', scroll.p95, DEV_BUDGET.p95],
+      ],
+    };
+  },
+  /** Develop, a roll of 300 pictures: one step of Exposure, then the window in which the roll is saved. */
+  async 'develop-save'(page, cdp) {
+    // Each picture as shot is baked on a roll's first visit, 300 of them here: not what this measures.
+    await page.evaluate(() => localStorage.setItem('atelier.develop.shots', '0'));
+    const roll = await seedRoll(page, cdp, { n: 300, w: 900, h: 600, thumbs: true });
+    await openRoll(page, roll);
+    await page.getByRole('slider', { name: 'Exposure' }).focus();
+    // At rest first: nothing moves, nothing should render.
+    const rest = await measure(page, cdp, 'RollEditor', 3000, null, DEV);
+    const save = await measure(page, cdp, 'RollEditor', 3000, async () => {
+      await page.keyboard.press('ArrowRight');
+    }, DEV);
+    return { rest, save, checks: [['longest task while saving (ms)', save.longMaxMs, DEV_BUDGET.saveTask]] };
+  },
   /** Composer playing a 1280×720 clip with its telemetry: the composite, the map's marker, the readout. */
   'composer-play': clipScenario('composer', 'ComposerTool'),
   /** Flight Map playing the same clip: the marker and the live readout follow it. */
@@ -458,10 +909,12 @@ for (const [name, run] of Object.entries(SCENARIOS)) {
     if (result.play.longMs > BUDGET.longMs) over.push(`${result.play.longMs} ms of long tasks (≤ ${BUDGET.longMs})`);
   }
   if (result.clicks && Math.max(...result.clicks) > BUDGET.click) over.push(`a click took ${Math.max(...result.clicks)} ms (≤ ${BUDGET.click})`);
+  for (const [what, value, max] of result.checks ?? []) if (!(value <= max)) over.push(`${what} ${value} (≤ ${Math.round(max * 10) / 10})`);
   if (errors.length) over.push(`page errors: ${errors.slice(0, 2).join(' | ')}`);
   console.log(`${over.length ? '✗' : '✓'} ${name}${THROTTLE > 1 ? ` (CPU ×${THROTTLE})` : ''}`);
   if (result.play) console.log(`    playing: ${JSON.stringify(result.play)}`);
   if (result.clicks) console.log(`    clicks (ms): ${result.clicks.join(', ')}`);
+  for (const [key, value] of Object.entries(result)) if (key !== 'play' && key !== 'clicks' && key !== 'checks') console.log(`    ${key}: ${JSON.stringify(value)}`);
   for (const o of over) console.log(`    over budget: ${o}`);
   if (over.length) failed = true;
   await context.close();
