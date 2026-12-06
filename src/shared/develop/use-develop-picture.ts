@@ -14,7 +14,7 @@ import { drawDelivered, drawPictureIn } from './border-paint';
 import { holdGrades, type HeldGrader } from '../lut/held-grader';
 import { stageFrameSize } from '../overlay/stage-size';
 import { THUMB_LONG_EDGE, THUMB_QUALITY, thumbSize } from '../roadtrip/thumbnail';
-import { canvasPixelAt, canvasPointAt } from '../ui/pan-zoom';
+import { VIEW_ZOOM_STEP, canvasPixelAt, canvasPointAt } from '../ui/pan-zoom';
 import { frameSize, isVideoSource, loadBadgeSource, type BadgeSource } from '../roadtrip/badge-render';
 import { decodeStill, stageBudget } from '../media/still-decode';
 import { openStageStill } from './stage-sources';
@@ -97,6 +97,7 @@ import { readoutOf } from '../render/clipping';
 import { createReadoutStore, type ReadoutStore } from './readout-store';
 import type { DeckHands } from './stage-deck';
 import { HOLD_BEFORE_MS, holdArms, holdBroken } from './hold-before';
+import { stageDoubleClick, toggleScale } from './stage-double-click';
 
 /** How close to the frame's side the divider's handle may be held, in px. */
 const HANDLE_INSET = 14;
@@ -2386,6 +2387,8 @@ export function useDevelopPicture({
   );
 
   const painting = useRef(false);
+  /** The last press's kind: a double-click from a finger does not zoom (`stage-double-click.ts`). */
+  const lastPress = useRef('');
   // The divider's detents (`wipe-detents.ts`, his D2): the middle and the
   // edges hold the line while the hand is within reach, measured across the
   // picture as drawn; ⌥ drags past them. The ticks show only while a drag
@@ -2412,6 +2415,7 @@ export function useDevelopPicture({
       // The middle button is the zoom machine's pan (`handPan`), over any
       // tool: never a stroke, a pick, a wipe or a hold — nor the primary one
       // while Space holds the hand.
+      lastPress.current = e.pointerType;
       if ((e.pointerType === 'mouse' && e.button === 1) || view.handHeld) return;
       const touch = e.pointerType === 'touch';
       if (touch) fingers.current += 1;
@@ -2524,14 +2528,21 @@ export function useDevelopPicture({
       if (hold.current) e.preventDefault();
     },
     onDoubleClick: (e) => {
-      // Where a press places the divider — the split on, no tool holding the
-      // pointer, the picture fitted or the press on the handle — a double
-      // one puts it back in the middle, its first detent.
-      if (!compare || suspended || paint) return;
+      // Where a press places the divider — the split on, the picture fitted
+      // or the press on the handle — a double one puts it back in the
+      // middle, its first detent; elsewhere, with no tool holding the
+      // pointer, it toggles the fit ↔ 100 % about the pointer (pass B5).
       const target = e.target as Element | null;
-      if (target?.closest?.('button, [data-ring]')) return;
-      if (view.zoomed && !target?.closest?.('[data-wipe-handle]')) return;
-      setWipe(0.5);
+      const what = stageDoubleClick({
+        armed: suspended || Boolean(paint),
+        compare,
+        zoomed: view.zoomed,
+        onHandle: Boolean(target?.closest?.('[data-wipe-handle]')),
+        onControl: Boolean(target?.closest?.('button, [data-ring]')),
+        touch: lastPress.current === 'touch',
+      });
+      if (what === 'wipe') setWipe(0.5);
+      else if (what === 'zoom') view.zoomAt(toggleScale(view.view.scale, view.onePixel, VIEW_ZOOM_STEP), e.clientX, e.clientY);
     },
   };
 

@@ -2229,7 +2229,10 @@ Whatever it says, **Shift** + wheel moves sideways and **⌘/Ctrl** + wheel zoom
 On a photograph, **Space held** is the hand: a drag moves a zoomed picture
 whatever tool is armed — a brush, a subject, the dropper — and letting go
 gives the press back to the tool. On a clip Space plays and pauses, and the
-middle button is the hand.
+middle button is the hand. A **double-click** goes from the fit to 100 % (one
+pixel of the picture per pixel of the screen) about the pointer and back —
+with no tool armed and off the before/after divider, whose own double-click
+still puts it back in the middle.
 
 **On a phone the photograph has the screen.** The gallery of rolls already
 trades the masthead for one header line (back to every tool, Develop and its

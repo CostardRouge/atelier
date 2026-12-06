@@ -91,6 +91,11 @@ export interface PictureZoom {
   /** Move a zoomed view by a pixel delta — the arrows' way in (`zoom-keys.ts`). */
   pan: (dx: number, dy: number) => void;
   /**
+   * Go to `scale` keeping the picture under a CLIENT point still, eased like
+   * a button's: a double-click's fit ↔ 100 % (`stage-double-click.ts`).
+   */
+  zoomAt: (scale: number, clientX: number, clientY: number) => void;
+  /**
    * Back to the fit AT ONCE, never animated — for when what the picture IS
    * changed under the view (a crop made from it), so there is no journey to
    * show: the new picture at the fit is what was on screen.
@@ -311,6 +316,10 @@ export function usePictureZoom({
     },
     fractionAt,
     pan: panBy,
+    zoomAt: (scale: number, clientX: number, clientY: number) => {
+      setSettling(true);
+      zoomTo(scale, anchorOf(clientX, clientY));
+    },
     fit: () => {
       setSettling(false);
       setView(FITTED);
