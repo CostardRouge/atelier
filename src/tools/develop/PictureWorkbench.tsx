@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { cubeDevelop, tailToDefer } from '../../shared/develop/draft-cube';
 import { useSplitBefore } from '../../shared/develop/use-split-before';
 import type { BeforeHold } from '../../shared/develop/split-before';
 import { foldSwitch, forgetParked, shownOf } from '../../shared/develop/parked';
@@ -552,7 +553,8 @@ export default function PictureWorkbench({
   emptyText?: string;
 }) {
   const presets = usePresetBookHost();
-  const draft = useDevelopDraft(entry.develop, stack);
+  // The draft stays in the workbench: its cube is baked here (`draft-cube.ts`), never through the editor's stack.
+  const draft = useDevelopDraft(entry.develop, null);
   const [told, tell] = useTold();
   // The Auto row's switches remember their clicks on the develop itself.
   const auto = useAutoMemory({ develop: draft.draft, onPatch: draft.patch, onTold: tell });
@@ -938,12 +940,14 @@ export default function PictureWorkbench({
   followingRef.current = following;
   const rollBaseRef = useRef(rollBase);
   rollBaseRef.current = rollBase;
-  // The stack grades what the picture is developed WITH: after the draft's
-  // own effect, so the roll's base reaches the cube in the same commit.
-  const { setDevelop: setStackDevelop } = stack;
-  useEffect(() => {
-    setStackDevelop(developNow);
-  }, [developNow, setStackDevelop]);
+  // The cube grades what the picture is developed WITH — the roll's base
+  // included — baked HERE from the draft (`draft-cube.ts`): a slider step is
+  // one render of the workbench, the editor above it untouched. Only a tail
+  // (mixer, mono, grading) re-walks the lattice, and only then is it deferred.
+  const deferredTail = useDeferredValue(tailToDefer(developNow));
+  const cubeWith = cubeDevelop(developNow, deferredTail);
+  const { composeWith } = stack;
+  const draftCube = useMemo(() => composeWith(cubeWith), [composeWith, cubeWith]);
   const wantsRaw = baseRung(developNow.base) > 0 && sensor !== null;
   const [rawFile, setRawFile] = useState<File | null>(null);
   // Developed from the sensor's own data right now — where a measured lens
@@ -1315,7 +1319,7 @@ export default function PictureWorkbench({
   const picture = useDevelopPicture({
     file: shownFile,
     videoTimeSeconds: clipStart,
-    cube: stack.composed,
+    cube: draftCube,
     beforeCube: beforeView.cube,
     frame,
     // A free press at the fit — A/B off, no tool armed — is the deck's.

@@ -31,23 +31,28 @@ export interface DevelopDraft {
 /**
  * The numbers being dialled, before a host keeps them.
  *
- * The draft RIDES the host's stack (`stack.setDevelop`) while the workbench is
+ * Given a stack, the draft RIDES it (`stack.setDevelop`) while the sheet is
  * mounted, so the preview bakes through the deferred path the strength slider
  * already uses, and the host's own renderers keep reading the STORED value
  * through `composeWith` until it is written. Unmounting puts the stack back.
+ * That is the shared `DevelopSheet`'s path (Trips, the Studio). Given null, the
+ * draft stays HERE: the Develop tool's workbench bakes its cube itself
+ * (`draft-cube.ts`), so a slider step renders the workbench and nothing above
+ * it — routed through the host's stack, each step rendered the editor twice
+ * and the workbench three times (pass D, D2, of `docs/develop-pass-2026-12.md`).
  *
  * `value` is read once: a host that shows another picture under a mounted
  * workbench (the Develop tool's filmstrip) remounts it with a `key` per
  * picture, so a draft never leaks from one photograph onto the next — the
  * never-inherit rule.
  */
-export function useDevelopDraft(value: DevelopSettings | null, stack: LutStack): DevelopDraft {
+export function useDevelopDraft(value: DevelopSettings | null, stack: LutStack | null): DevelopDraft {
   const [draft, setDraftState] = useState<DevelopSettings>(value ?? DEFAULT_DEVELOP);
-  const { setDevelop } = stack;
+  const setDevelop = stack?.setDevelop ?? null;
   useEffect(() => {
-    setDevelop(draft);
+    setDevelop?.(draft);
   }, [draft, setDevelop]);
-  useEffect(() => () => setDevelop(null), [setDevelop]);
+  useEffect(() => () => setDevelop?.(null), [setDevelop]);
 
   const setDraft = useCallback(
     (next: DevelopSettings) =>

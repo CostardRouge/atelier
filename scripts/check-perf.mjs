@@ -497,6 +497,25 @@ async function stageLevel(page) {
   });
 }
 
+/** A digest of what the stage shows (its largest canvas, read at 48 px): equal digests, the same picture. */
+async function stageDigest(page) {
+  return page.evaluate(() => {
+    let best = null;
+    for (const c of document.querySelectorAll('canvas')) {
+      const r = c.getBoundingClientRect();
+      if (c.width && (!best || r.width * r.height > best.r.width * best.r.height)) best = { c, r };
+    }
+    if (!best) return null;
+    const probe = document.createElement('canvas');
+    probe.width = probe.height = 48;
+    const g = probe.getContext('2d');
+    g.drawImage(best.c, 0, 0, 48, 48);
+    let h = 2166136261;
+    for (const v of g.getImageData(0, 0, 48, 48).data) h = Math.imul(h ^ v, 16777619) >>> 0;
+    return h.toString(16);
+  });
+}
+
 /** Leave the keyboard to the editor: nothing focused that would take an arrow. */
 async function blur(page) {
   await page.evaluate(() => document.activeElement?.blur?.());
@@ -573,12 +592,18 @@ const DEV = ['RollEditor', 'PictureWorkbench'];
 /**
  * Develop's ceilings at THROTTLE=4, from the baseline of 2026-12-06 (`docs/develop-pass-2026-12.md`,
  * pass D): what holds today, so a change that makes it worse fails; each pass of D tightens its own.
- * A scenario hands back `checks` — [what, measured, ceiling] — and the run compares them.
+ * A scenario hands back `checks` — [what, measured, ceiling], or [what, measured, floor, 'min'] —
+ * and the run compares them.
  */
 const DEV_BUDGET = {
-  /** Renders of the editor and of the workbench per pointer move of a slider drag. */
-  editorPerMove: 2,
-  workbenchPerMove: 4.5,
+  /**
+   * Renders of the editor and of the workbench per pointer move of a slider drag: the draft is the
+   * workbench's own since D2 (1.2 and 2.2 before at ×4, 1.9 and 3.9 at ×1), and the picture follows
+   * the bar — at least one GPU paint for every two moves (18 paints for 65 moves before).
+   */
+  editorPerMove: 0.2,
+  workbenchPerMove: 3,
+  paintsPerMove: 0.5,
   p95: 70 * Math.max(k, 0.25),
   longMs: 400 * k,
   /** A ← / → step, from the key to the stage's last draw. */
@@ -604,6 +629,8 @@ const SCENARIOS = {
   async 'develop-drag'(page, cdp) {
     const roll = await seedRoll(page, cdp, { n: 30, w: 2400, h: 1600, thumbs: true });
     await openRoll(page, roll);
+    // What the stage shows as the roll opens: a change to how the cube is made must leave it equal.
+    const opened = await stageDigest(page);
     const bar = await page.getByRole('slider', { name: 'Exposure' }).boundingBox();
     let moves = 0;
     const drag = await measure(page, cdp, 'RollEditor', 300, async () => {
@@ -611,11 +638,13 @@ const SCENARIOS = {
     }, DEV);
     const per = perMove(drag, moves);
     return {
+      stage: opened,
       drag: { ...drag, moves, perMove: per },
       checks: [
         ...dragChecks(drag),
         ['editor renders per move', per.RollEditor, DEV_BUDGET.editorPerMove],
         ['workbench renders per move', per.PictureWorkbench, DEV_BUDGET.workbenchPerMove],
+        ['GPU paints per move', +(drag.paints / Math.max(1, moves)).toFixed(2), DEV_BUDGET.paintsPerMove, 'min'],
       ],
     };
   },
@@ -909,7 +938,9 @@ for (const [name, run] of Object.entries(SCENARIOS)) {
     if (result.play.longMs > BUDGET.longMs) over.push(`${result.play.longMs} ms of long tasks (≤ ${BUDGET.longMs})`);
   }
   if (result.clicks && Math.max(...result.clicks) > BUDGET.click) over.push(`a click took ${Math.max(...result.clicks)} ms (≤ ${BUDGET.click})`);
-  for (const [what, value, max] of result.checks ?? []) if (!(value <= max)) over.push(`${what} ${value} (≤ ${Math.round(max * 10) / 10})`);
+  for (const [what, value, limit, min] of result.checks ?? []) {
+    if (min ? !(value >= limit) : !(value <= limit)) over.push(`${what} ${value} (${min ? '≥' : '≤'} ${Math.round(limit * 10) / 10})`);
+  }
   if (errors.length) over.push(`page errors: ${errors.slice(0, 2).join(' | ')}`);
   console.log(`${over.length ? '✗' : '✓'} ${name}${THROTTLE > 1 ? ` (CPU ×${THROTTLE})` : ''}`);
   if (result.play) console.log(`    playing: ${JSON.stringify(result.play)}`);
