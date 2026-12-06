@@ -30,6 +30,8 @@ type GradeSource = CanvasImageSource | HalfImage;
 export { bandsDrawRightHere, bandsLastDrawnForTest, getBandPreference, getDitherPreference, setBandingForTest, setBandPreference, setDitherForTest, setDitherPreference } from './graph';
 
 export interface GraphGrader extends FrameGrader {
+  lost(): boolean;
+  onContextChange(listener: (state: 'lost' | 'restored') => void): () => void;
   /** What the intermediate buffers really are here — 'byte' where float16 cannot be rendered to. */
   precision: RenderPrecision;
   /** The longest edge this GPU takes (`RenderGraph.maxSize`); Infinity where there is no GPU. */
@@ -141,6 +143,8 @@ export function makeGraphGrader(
       setLut() {},
       setIntensity() {},
       renderHalf: () => null,
+      lost: () => false,
+      onContextChange: () => () => {},
       dispose() {},
     };
   }
@@ -200,6 +204,8 @@ export function makeGraphGrader(
       if (filmPass && sourceSeconds !== undefined) filmPass.setSourceSeconds(sourceSeconds);
       return graph.readHalf(source as RenderSource, filmPass ? [...pre, cube, ...extra, filmPass] : [...pre, cube, ...extra]);
     },
+    lost: () => graph.lost(),
+    onContextChange: (listener) => graph.onContextChange(listener),
     dispose() {
       for (const pass of extra) graph.releasePass(pass);
       for (const pass of pre) graph.releasePass(pass);

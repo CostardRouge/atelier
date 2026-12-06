@@ -14,6 +14,11 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 - Develop: the picture follows a slider as you drag it on a slower phone or tablet, where it used to wait for the
   drag to end — a step of a slider no longer redraws the whole editor around the picture.
 
+### Fixed
+
+- Develop: the picture no longer turns black when the browser reclaims the graphics memory it was drawn with (a
+  phone short of memory, many tabs open) — it is drawn again by itself.
+
 ## [1.14.0] - 2026-12-06 — Hansa
 
 ### Added

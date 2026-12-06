@@ -29,6 +29,14 @@ export interface FrameGrader {
    * the node, so the seam is what it always was for them.
    */
   render(source: GradeSource, sourceSeconds?: number): CanvasImageSource;
+  /**
+   * Whether the browser took this grader's WebGL context back
+   * (`render/graph-context.ts`): a lost grader draws nothing, for good, and
+   * its owner builds another. Absent where there is no context to lose.
+   */
+  lost?(): boolean;
+  /** Told once when the context is lost and when it comes back; returns the unsubscribe. */
+  onContextChange?(listener: (state: 'lost' | 'restored') => void): () => void;
   dispose(): void;
 }
 
@@ -112,6 +120,8 @@ export function makeFrameGrader(
     setLut: (next) => grader.setLut(next),
     setIntensity: (next) => grader.setIntensity(next),
     renderHalf: (source, sourceSeconds) => grader.renderHalf(source, sourceSeconds),
+    lost: () => grader.lost(),
+    onContextChange: (listener) => grader.onContextChange(listener),
     dispose: () => grader.dispose(),
   };
 }

@@ -720,6 +720,9 @@ const SCENARIOS = {
       ext.restoreContext();
       return size;
     });
+    // Nothing touched: the stage must come back by itself (pass D, D5).
+    await settle(page, 800, 6000);
+    const afterLoss = await stageLevel(page);
     // The stage holds its last grade as a 2D copy: only a new paint shows whether the GPU came back.
     // Exposure one step up and back down — the same picture, painted again.
     const d0 = await page.evaluate(() => window.__perf.draws);
@@ -743,13 +746,15 @@ const SCENARIOS = {
       checks: [
         ['step paint (ms)', paint[paint.length - 1], DEV_BUDGET.stepPaint],
         ['contexts per 10 steps', contexts, DEV_BUDGET.contextsPer10],
+        // 1 when the stage shows its picture again after a lost context, with nothing touched and after a step.
+        ['stage back after a lost context', +(before > 0 && Math.abs(afterLoss - before) <= 2 && Math.abs(after - before) <= 2), 1, 'min'],
       ],
       switch: {
         paintP50: paint[Math.floor(paint.length / 2)],
         paintMax: paint[paint.length - 1],
         contextsPer10: contexts,
         heapMB,
-        lost: { forced: lost, levelBefore: before, levelAfterRestore: after, levelAfterStep: afterStep, drawsAfterRestore, recoverMs, recovered: before > 0 && Math.abs(after - before) <= 2 && drawsAfterRestore > 0 },
+        lost: { forced: lost, levelBefore: before, levelAfterLoss: afterLoss, levelAfterRestore: after, levelAfterStep: afterStep, drawsAfterRestore, recoverMs, recovered: before > 0 && Math.abs(after - before) <= 2 && drawsAfterRestore > 0 },
       },
     };
   },
