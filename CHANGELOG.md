@@ -18,6 +18,8 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
   editor's line until you dismiss it with its ✕, instead of fading after two seconds.
 - Develop keys: **P**, **M** and **U** now mean the same on every tab (send ↔ hold, ignore, back to the rule); on the
   Layers tab the mask's view moved to **O** and Pick / Paint to **K**. New: **⇧A** runs Auto.
+- Secondary and quiet text across the suite is darker (lighter at night), so every caption, count and hint reads at
+  4.5:1 or better on the paper — the paper itself is unchanged.
 
 ## [1.14.0] - 2026-12-06 — Hansa
 

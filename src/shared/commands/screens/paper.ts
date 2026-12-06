@@ -30,7 +30,7 @@ export interface ScreenPalette {
 export const SCREEN_LIGHT: ScreenPalette = {
   paper: '#f4f0e7',
   ink: '#1b1813',
-  muted: '#938b7c',
+  muted: '#605a4f',
   line: '#e2dac9',
   accent: '#d9442a',
 };
@@ -39,7 +39,7 @@ export const SCREEN_LIGHT: ScreenPalette = {
 export const SCREEN_DARK: ScreenPalette = {
   paper: '#16130e',
   ink: '#f2ece0',
-  muted: '#a49a86',
+  muted: '#aea592',
   line: '#3b3429',
   accent: '#ef5638',
 };

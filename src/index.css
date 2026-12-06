@@ -13,8 +13,13 @@
   --color-surface: #fbf8f1;
   --color-ink: #1b1813;
   --color-ink-soft: #4f4a40;
-  --color-muted: #938b7c;
-  --color-faint: #b6ad9c;
+  /* Text that steps back still READS (pass E, E4, 2026-12-06): `muted` and
+     `faint` measured 3.2:1 and 2.1:1 on the surface, under WCAG's 4.5. Both
+     were walked toward `ink` on the same warm hue until the worst of
+     surface / paper / paper-2 held — muted 6.4 / 6.0 / 5.7, faint 5.3 / 4.9
+     / 4.6 — so ink-soft › muted › faint keeps its order. */
+  --color-muted: #605a4f;
+  --color-faint: #6d675c;
   --color-line: #e2dac9;
   --color-line-strong: #d2c8b3;
 
@@ -114,8 +119,9 @@ html[data-theme='dark'] {
   --color-surface: #2a251c;
   --color-ink: #f2ece0;
   --color-ink-soft: #cfc6b5;
-  --color-muted: #a49a86;
-  --color-faint: #6f6656;
+  /* Lifted with the day's (E4): muted 6.2 / 7.6 / 7.2, faint 4.6 / 5.6 / 5.3 on surface / paper / paper-2. */
+  --color-muted: #aea592;
+  --color-faint: #958d7e;
   /* Lifted off Winnow's #2d2820 / #40392e: `line` sat three steps from
      `surface`, so every field and pill drawn on a card or a sheet (the
      Library's filter, its Sources pill) lost its edge at night. */
@@ -166,8 +172,9 @@ html[data-surface='darkroom'] {
   --color-surface: #303030;
   --color-ink: #ececec;
   --color-ink-soft: #c9c9c9;
-  --color-muted: #9b9b9b;
-  --color-faint: #6e6e6e;
+  /* Lifted with the others (E4): muted 6.2 / 7.1 / 6.4, faint 4.6 / 5.3 / 4.8 on surface / paper / paper-2. */
+  --color-muted: #b2b2b2;
+  --color-faint: #999999;
   --color-line: #3b3b3b;
   --color-line-strong: #4b4b4b;
   --color-accent-ink: #ef6c52;
