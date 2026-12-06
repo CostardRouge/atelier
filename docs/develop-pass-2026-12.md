@@ -250,7 +250,9 @@ One commit each, no lab:
 
 Behind a lab each (only the changed part drawn, today's beside it):
 
-- **L1** Auto's Amount and its values in the menu (→ A10).
+- **L1** Auto's Amount (→ A10). DRAWN 2026-12-06, his verdict owed: https://claude.ai/artifact/PP5oUnCrijAE1vtfqUmEfp —
+  face A (a slider under the bar while Auto holds) recommended, and a default of 100 %, not the 65 % first proposed:
+  the rebuilt Auto is already held. The values in the menu were dropped (the sliders say them).
 - **L2** Adjust's order: Auto → starting point (presets + look) → ONE white
   balance with its picker → Light/Tone → Presence → the folded rest.
 - **L3** one «Sync…» door for the three ways to carry a develop.
