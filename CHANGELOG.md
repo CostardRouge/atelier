@@ -19,6 +19,8 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
   curve back.
 - Develop's colour-grading wheels: the puck moves with the hand from where it is instead of jumping to the press,
   Shift moves it finely, a second finger is ignored and Escape mid-drag puts the colour back.
+- Undo counts a drag as ONE step however long you pause during it, and two quick drags as two — it used to cut steps
+  by time alone. In every editor, for sliders, the curve, the wheels and the brush.
 
 ## [1.14.0] - 2026-12-06 — Hansa
 

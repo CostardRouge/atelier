@@ -8,6 +8,7 @@ import {
   type DragState,
   type SecondPointer,
 } from './drag-gesture';
+import { holdGesture } from '../history/gesture-hold';
 
 export interface DragStart {
   x: number;
@@ -91,6 +92,8 @@ export function useDrag<V = unknown>(options: DragOptions<V>): Drag {
   /** The pointer a drag yielded to: its own press must not start the next drag. */
   const spent = useRef<number | null>(null);
   const detach = useRef<() => void>(() => {});
+  /** Ends the undo gesture this drag holds (`gesture-hold.ts`). */
+  const release = useRef<() => void>(() => {});
 
   const feed = useCallback((input: DragInput, event?: PointerEvent) => {
     const { slop = DEFAULT_DRAG_RULES.slop, secondPointer = DEFAULT_DRAG_RULES.secondPointer } = latest.current;
@@ -106,6 +109,8 @@ export function useDrag<V = unknown>(options: DragOptions<V>): Drag {
         detach.current = () => {};
         const at = before ?? { x: 0, y: 0 };
         latest.current.onEnd?.({ reason: effect.reason, travelled: effect.travelled, x: at.x, y: at.y });
+        // After the host's own commit, so what it writes at the end is the gesture's.
+        release.current();
         return;
       }
       case 'abort': {
@@ -113,6 +118,7 @@ export function useDrag<V = unknown>(options: DragOptions<V>): Drag {
         detach.current();
         detach.current = () => {};
         latest.current.onCancel?.({ reason: effect.reason, start: start.current });
+        release.current();
         return;
       }
       default:
@@ -184,6 +190,10 @@ export function useDrag<V = unknown>(options: DragOptions<V>): Drag {
           /* gone */
         }
       };
+      // One drag, one undo step: held open however long the hand pauses,
+      // closed at the end (`gesture-hold.ts`). Before `onStart`, so what the
+      // press writes already belongs to the drag's step.
+      release.current = holdGesture();
       latest.current.onStart?.({ x: native.clientX, y: native.clientY, pointerType: native.pointerType, event: native });
       return true;
     },
@@ -199,6 +209,7 @@ export function useDrag<V = unknown>(options: DragOptions<V>): Drag {
       state.current = null;
       detach.current();
       detach.current = () => {};
+      release.current();
     },
     [],
   );

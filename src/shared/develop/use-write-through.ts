@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { arrived, drafted, flushed, newWriteThrough, type WriteThrough } from './write-through';
+import { onGestureEdge } from '../history/gesture-hold';
 
 /** How long the numbers rest before they are written to the document. */
 export const WRITE_DELAY_MS = 200;
@@ -80,4 +81,9 @@ export function useWriteThrough<T>(options: WriteThroughOptions<T>): void {
 
   // Leaving the draft writes what has not been written yet.
   useEffect(() => () => flush(), [flush]);
+
+  // A gesture's end writes at once rather than after the rest: its last value
+  // reaches the document while the gesture's undo step is still open
+  // (`gesture-hold.ts`), instead of landing in the next one.
+  useEffect(() => onGestureEdge((edge) => edge === 'end' && flush()), [flush]);
 }

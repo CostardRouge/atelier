@@ -10,6 +10,7 @@ import {
   type HistoryState,
 } from './history';
 import { undoKeyAction } from './undo-keys';
+import { gestureHeld, onGestureEdge } from './gesture-hold';
 import { describeKeyTarget } from '../media/transport-keys';
 import UndoRedo from './UndoRedo';
 
@@ -69,6 +70,14 @@ export interface DocumentHistory<T> {
 }
 
 /**
+ * How long after a gesture ENDS its step stays open: the last value a drag
+ * wrote may still be on its way through a host's draft (Develop's
+ * write-through flushes at the end, then renders), and it belongs to the
+ * gesture. A gesture that starts sooner closes it at once.
+ */
+export const GESTURE_SETTLE_MS = 250;
+
+/**
  * Undo and redo for a document a tool holds — the React half of `history.ts`.
  *
  * It WATCHES rather than intercepts: the tool keeps its one change funnel, and
@@ -96,6 +105,8 @@ export default function useHistory<T>(options: HistoryOptions<T>): DocumentHisto
   const subjectRef = useRef<string | null>(subject);
   const readyRef = useRef(options.ready !== false);
   const [steps, setSteps] = useState({ undo: false, redo: false, depth: 0, ahead: 0 });
+  /** A gesture just ended and its last write may still arrive: its step stays open until then. */
+  const settling = useRef<number | null>(null);
 
   /** The record is a ref (a restore must read it synchronously); this is what the buttons see. */
   const publish = useCallback(() => {
@@ -124,9 +135,36 @@ export default function useHistory<T>(options: HistoryOptions<T>): DocumentHisto
     }
     const same = isSame ?? Object.is;
     if (same(value, history.current.present)) return;
-    history.current = record(history.current, value, { now: Date.now(), label, limit, coalesceMs });
+    const hold = gestureHeld() || settling.current !== null;
+    history.current = record(history.current, value, { now: Date.now(), label, limit, coalesceMs, hold });
     publish();
   }, [value, subject, options.ready, publish]);
+
+  // A gesture SEALS its step (`gesture-hold.ts`): its start closes the step
+  // before it, its edits merge however long the hand pauses, and once it has
+  // settled the step is closed — so a paused drag is one step and two quick
+  // drags are two, which time alone got wrong both ways.
+  useEffect(() => {
+    const stopSettling = () => {
+      if (settling.current !== null) window.clearTimeout(settling.current);
+      settling.current = null;
+    };
+    const off = onGestureEdge((edge) => {
+      stopSettling();
+      if (edge === 'start') {
+        history.current = sealState(history.current);
+        return;
+      }
+      settling.current = window.setTimeout(() => {
+        settling.current = null;
+        history.current = sealState(history.current);
+      }, GESTURE_SETTLE_MS);
+    });
+    return () => {
+      off();
+      stopSettling();
+    };
+  }, []);
 
   const step = useCallback(
     (move: (h: HistoryState<T>) => HistoryState<T>) => {
