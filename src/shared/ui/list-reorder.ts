@@ -49,3 +49,43 @@ export function edgeScrollStep(
   if (y > bottom - band) return max * Math.min(1, (y - (bottom - band)) / band);
   return 0;
 }
+
+/** A drawn item's box, as `getBoundingClientRect` gives it. */
+export interface ItemBox {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+/**
+ * Where a held item lands in a GRID drawn in reading order (rows left to
+ * right, then down): how many OTHER items come before the pointer — every one
+ * on a row wholly above it, and on its own row every one whose middle is to
+ * its left. Below the last row, after all of them. The same rule as
+ * `dropIndex`, read in two dimensions, so a still pointer never makes the
+ * held item flicker between two places.
+ */
+export function gridDropIndex(boxes: readonly ItemBox[], heldAt: number, x: number, y: number): number {
+  let index = 0;
+  boxes.forEach((b, i) => {
+    if (i === heldAt) return;
+    if (b.bottom <= y) index += 1;
+    else if (b.top <= y && (b.left + b.right) / 2 < x) index += 1;
+  });
+  return index;
+}
+
+/**
+ * The list as a held item would leave it: the item keyed `key` taken out and
+ * put back at `to` (an index in the list the drop leaves behind). The list
+ * unchanged when no item has that key. What a caller draws while an item is
+ * held, so the others make room.
+ */
+export function movedTo<T>(list: readonly T[], keyOf: (item: T) => string, key: string, to: number): T[] {
+  const from = list.findIndex((item) => keyOf(item) === key);
+  if (from < 0) return [...list];
+  const rest = list.filter((_, i) => i !== from);
+  rest.splice(Math.max(0, Math.min(to, rest.length)), 0, list[from]);
+  return rest;
+}
