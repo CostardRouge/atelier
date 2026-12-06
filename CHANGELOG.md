@@ -11,6 +11,8 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 
 ### Added
 
+- Open in Atelier: the screen now says what stayed in Winnow and why — « Left in Winnow: 46 already in «Noosa edits»
+  · 534 outside Picks » — when Winnow sent only part of a folder (its own filter, or only what a document lacked).
 - **Your storage, on every device.** Sign in with Sésame on *Sources* and every gallery — trips, Studio projects,
   rolls, atlases, mosaics, recaps — offers your storage beside this browser and your Winnow: *Keep on* moves a
   document there, and it reopens on your iPhone, iPad or another computer signed in. Only the document travels,

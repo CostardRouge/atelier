@@ -4271,6 +4271,11 @@ never opened it:
   opens on the first of those days, where the Library's Winnow tab shows that
   day's pictures.
 
+What travels is chosen in Winnow — a folder through its culling (the verdict, a
+star floor, only the ♥, photos or clips), and only what an existing document
+does not have yet — and the screen says what stayed there and why (*Left in
+Winnow: 46 already in «Noosa edits» · 534 outside Picks*).
+
 Once the document exists, Atelier tells Winnow which one it became, and
 Winnow's **In Atelier** band on the folder links straight back to it — both of
 them after a split. A roll filled from
