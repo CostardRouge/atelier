@@ -23,7 +23,10 @@ export function useSplitBefore(
 ): { cube: CubeLut | null; menu: BeforeMenu } {
   const own = useState<SplitBefore>('shot');
   const [choice, setChoice] = hold ?? own;
-  const deferred = useDeferredValue(develop);
+  // Deferred only while the left side IS a develop: with it as shot (the
+  // default) there is nothing to bake, and deferring the draft anyway cost a
+  // second render of the whole workbench per slider step (pass D, D2).
+  const deferred = useDeferredValue(effectiveBefore(develop, choice) === 'shot' ? null : develop);
   const cube = useMemo(() => {
     const without = beforeDevelop(deferred, choice);
     return without ? composeWith(without) : null;

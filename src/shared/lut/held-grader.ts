@@ -176,6 +176,11 @@ export function holdGrades(inner: FrameGrader, copy: CopyPicture = copyToRaster)
       graded = null;
       held = null;
     },
+    // The loss is the inner grader's to say; the owner drops this wrapper with it.
+    ...(inner.lost ? { lost: () => inner.lost?.() ?? false } : {}),
+    ...(inner.onContextChange
+      ? { onContextChange: (listener: (state: 'lost' | 'restored') => void) => inner.onContextChange?.(listener) ?? (() => {}) }
+      : {}),
     dispose() {
       inner.dispose();
       source = null;

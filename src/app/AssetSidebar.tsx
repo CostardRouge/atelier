@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { Tool } from './tools';
 import DayPicker from '../shared/sources/winnow/DayPicker';
-import LibraryPicker from './LibraryPicker';
 import WinnowLightbox from './WinnowLightbox';
 import MediaLightbox, { type LightboxItem } from '../shared/ui/MediaLightbox';
 import WinnowScopeGrid from './WinnowScopeGrid';
@@ -63,6 +62,10 @@ import EmptyState from '../shared/ui/EmptyState';
 import { Icons } from '../shared/ui/icons';
 import IconButton from '../shared/ui/IconButton';
 import OverflowMenu, { type OverflowItem } from '../shared/ui/OverflowMenu';
+
+// The picker is a modal opened on *browse all*: a chunk of its own, so the
+// shell's entry does not carry it (~125 kB, pass D).
+const LibraryPicker = lazy(() => import('./LibraryPicker'));
 
 const NO_FILES: readonly File[] = [];
 
@@ -1135,17 +1138,19 @@ export default function AssetSidebar({
 
       {browsing && connection && client && (
         // Opens where the tab is looking: its day and its half.
-        <LibraryPicker
-          connection={connection}
-          client={client}
-          day={from}
-          half={half}
-          anchor={dayAnchor}
-          inLibrary={inLibrary}
-          logsInLibrary={logsInLibrary}
-          onAdd={addPicked}
-          onClose={() => setBrowsing(false)}
-        />
+        <Suspense fallback={null}>
+          <LibraryPicker
+            connection={connection}
+            client={client}
+            day={from}
+            half={half}
+            anchor={dayAnchor}
+            inLibrary={inLibrary}
+            logsInLibrary={logsInLibrary}
+            onAdd={addPicked}
+            onClose={() => setBrowsing(false)}
+          />
+        </Suspense>
       )}
 
       {(tabPool.length > 0 || remoteTab) && (

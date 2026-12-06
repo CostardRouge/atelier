@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { TimelapseScript } from '../../shared/develop/timelapse-script';
+import { PlayClock } from '../../shared/media/play-clock';
+import { useClockPaint, useClockSelect } from '../../shared/media/use-play-clock';
 import { ensureOverlayFonts } from '../../shared/overlay/fonts';
 import { themeFromPreset } from '../../shared/overlay/title-styles';
 import { prepareTimelapse, type StateCache, type TimelapsePainter, type TimelapseSource } from './timelapse-paint';
@@ -20,7 +22,12 @@ export interface TimelapsePreview {
   /** How many states are rendered of how many, while preparing. */
   progress: { done: number; total: number } | null;
   error: string | null;
-  t: number;
+  /**
+   * The playhead, OUTSIDE React state (`performance.md` rule 1): the canvas
+   * paints from it and only the scrubber's leaf follows it, so a playing
+   * preview never re-renders the sheet (pass D, D9).
+   */
+  clock: PlayClock;
   playing: boolean;
   toggle: () => void;
   seek: (t: number) => void;
@@ -56,11 +63,15 @@ export function useTimelapsePreview({
   const [ready, setReady] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [t, setT] = useState(0);
-  const [playing, setPlaying] = useState(true);
+  const [clock] = useState(() => {
+    const c = new PlayClock();
+    c.setPlaying(true);
+    return c;
+  });
+  const playing = useClockSelect(clock, (c) => c.playing);
   const scriptRef = useRef(script);
   scriptRef.current = script;
-  const tRef = useRef(0);
+  useEffect(() => clock.setTotal(script.seconds), [clock, script.seconds]);
 
   // The states' identities: what a prepare is keyed on, never the script object.
   const statesKey = `${script.states.length}:${script.chapters.length}`;
@@ -112,7 +123,7 @@ export function useTimelapsePreview({
         cache.current = p.cache;
         setProgress(null);
         setReady(true);
-        if (p.has(scriptRef.current)) p.draw(scriptRef.current, tRef.current);
+        if (p.has(scriptRef.current)) p.draw(scriptRef.current, clock.t);
       })
       .catch((err: unknown) => {
         if (!alive) return;
@@ -125,7 +136,7 @@ export function useTimelapsePreview({
       controller.abort();
     };
     // `states` is what `statesKey` stands for; `size` follows the script's format.
-  }, [canvas, stableSource, cubes, states, statesKey, size.width, size.height]);
+  }, [canvas, stableSource, cubes, states, statesKey, size.width, size.height, clock]);
 
   // Let the rasters go with the sheet.
   useEffect(
@@ -137,12 +148,18 @@ export function useTimelapsePreview({
     [],
   );
 
-  // Redraw the frame when the script or the time moves.
+  // Redraw the frame when the script moves — and, outside React, when the time does.
+  const readyRef = useRef(ready);
+  readyRef.current = ready;
   useEffect(() => {
     const p = painter.current;
     if (!ready || !p || !p.has(script)) return;
-    p.draw(script, t);
-  }, [script, t, ready]);
+    p.draw(script, clock.t);
+  }, [script, ready, clock]);
+  useClockPaint(clock, (t) => {
+    const p = painter.current;
+    if (readyRef.current && p && p.has(scriptRef.current)) p.draw(scriptRef.current, t);
+  });
 
   // A face picked after the prepare is loaded, then the frame redrawn — or the
   // canvas draws a fallback until something else re-prepares.
@@ -152,38 +169,30 @@ export function useTimelapsePreview({
     let alive = true;
     void ensureOverlayFonts(scriptRef.current.overlays, themeFromPreset('neutral')).then(() => {
       const p = painter.current;
-      if (alive && p && p.has(scriptRef.current)) p.draw(scriptRef.current, tRef.current);
+      if (alive && p && p.has(scriptRef.current)) p.draw(scriptRef.current, clock.t);
     });
     return () => {
       alive = false;
     };
-  }, [font, ready]);
+  }, [font, ready, clock]);
 
-  // The clock: a rAF loop while playing, looping at the end.
+  // The clock: a rAF loop while playing, looping at the end (`PlayClock.loop`).
   useEffect(() => {
     if (!playing || !ready) return;
     let frame = 0;
     let last = performance.now();
     const tick = (now: number) => {
-      const dt = (now - last) / 1000;
+      clock.tick((now - last) / 1000);
       last = now;
-      const seconds = scriptRef.current.seconds;
-      let next = tRef.current + dt;
-      if (next >= seconds) next = 0;
-      tRef.current = next;
-      setT(next);
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [playing, ready]);
+  }, [playing, ready, clock]);
 
-  const seek = useCallback((next: number) => {
-    tRef.current = Math.max(0, Math.min(scriptRef.current.seconds, next));
-    setT(tRef.current);
-  }, []);
-  const toggle = useCallback(() => setPlaying((p) => !p), []);
+  const seek = useCallback((next: number) => clock.seek(next), [clock]);
+  const toggle = useCallback(() => clock.toggle(), [clock]);
   const canvasRef = useCallback((el: HTMLCanvasElement | null) => setCanvas(el), []);
 
-  return { canvasRef, size, ready, progress, error, t, playing, toggle, seek };
+  return { canvasRef, size, ready, progress, error, clock, playing, toggle, seek };
 }

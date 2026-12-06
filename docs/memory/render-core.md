@@ -297,7 +297,19 @@ drawn three times, and would read a stale or empty texture as a failure.
 - **A lost context is said once and drawn around.** `render()` checks
   `isContextLost()` and returns the canvas untouched: iOS takes contexts back
   under memory pressure, and a lost one accepts every call and draws nothing,
-  which is a black stage with no error anywhere.
+  which is a black stage with no error anywhere. **Since 2026-12-06 (pass D,
+  D5) it is also told and REBUILT around**: `graph-context.ts` watches the
+  canvas, `preventDefault`s the loss while the graph lives (after `dispose`
+  a context given back is lost again, so a dead graph holds none of the
+  page's ~16 slots), and `RenderGraph.lost()` / `onContextChange` ride up
+  through `GraphGrader`, `makeFrameGrader` and `holdGrades`. A lost graph
+  stays lost even when its context returns — its programs and textures went
+  with it, and a second build path through every pass's `prepare` was
+  refused: the OWNER drops it and builds a new one (`grader-slot.ts`
+  `dropLost`/`watchLoss` in Develop's `graderFrom`; the stage, hand and
+  before slots repaint at the next frame). Other graders (Trips, the Studio,
+  the loupe, the histogram) still only draw around a loss — the hook is
+  there for them.
 - **The first draw of each program is checked with `gl.getError()`, in dev
   only.** Every trap above (two sampler types on one unit, an incomplete
   texture) is an `INVALID_OPERATION` the driver reports there and nowhere

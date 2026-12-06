@@ -1,10 +1,6 @@
-import { Suspense, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState, type CSSProperties } from 'react';
 import AssetSidebar from './AssetSidebar';
 import LoadingState from '../shared/ui/LoadingState';
-import SourcesScreen from './SourcesScreen';
-import HandoffScreen from './HandoffScreen';
-import AgentsGuide from './AgentsGuide';
-import LegalNotice from './LegalNotice';
 import ErrorBoundary from './ErrorBoundary';
 import Home from './Home';
 import { REPO_URL } from './site';
@@ -35,6 +31,17 @@ import { useMediaActions } from '../shared/sources/media-scope';
 import { ShellExtrasProvider, useShellChrome } from '../shared/ui/shell-chrome';
 import { THEME_COLORS } from '../shared/ui/theme';
 import { useShellExtrasValue } from './shell-extras';
+
+// A chunk of its own: it routes media into a roll, a project or a trip, so it
+// reads all three document models — which the entry must never carry
+// (`deployment.md`; statically imported it put ~435 kB on the entry, pass D).
+const HandoffScreen = lazy(() => import('./HandoffScreen'));
+// The shell's reading screens, each a chunk of its own: read once in a while,
+// they carried ~95 kB of source (Postiz's client and networks with Sources)
+// on every first paint.
+const SourcesScreen = lazy(() => import('./SourcesScreen'));
+const AgentsGuide = lazy(() => import('./AgentsGuide'));
+const LegalNotice = lazy(() => import('./LegalNotice'));
 
 /**
  * Whether the library column is collapsed to its rail, remembered PER SIZE.
@@ -117,14 +124,20 @@ export default function App() {
   // chunk that fails to load lands in the same boundary as a crash would.
   const activeContent = (
     <ErrorBoundary resetKey={path}>
-      {sourcesPath ? (
-        <SourcesScreen query={path.slice(sourcesPath.length + 1)} />
-      ) : agentsPath ? (
-        <AgentsGuide />
-      ) : legalPath ? (
-        <LegalNotice />
+      {sourcesPath || agentsPath || legalPath ? (
+        <Suspense fallback={<LoadingState label="Opening…" className="flex-1" />}>
+          {sourcesPath ? (
+            <SourcesScreen query={path.slice(sourcesPath.length + 1)} />
+          ) : agentsPath ? (
+            <AgentsGuide />
+          ) : (
+            <LegalNotice />
+          )}
+        </Suspense>
       ) : handoffPath ? (
-        <HandoffScreen query={path.includes('?') ? path.slice(path.indexOf('?') + 1) : ''} />
+        <Suspense fallback={<LoadingState label="Opening what Winnow sent…" className="flex-1" />}>
+          <HandoffScreen query={path.includes('?') ? path.slice(path.indexOf('?') + 1) : ''} />
+        </Suspense>
       ) : (
         <Suspense
           fallback={

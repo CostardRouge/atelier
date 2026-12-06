@@ -99,6 +99,7 @@ import type { DeckHands } from './stage-deck';
 import { HOLD_BEFORE_MS, holdArms, holdBroken } from './hold-before';
 import { stageDoubleClick, toggleScale } from './stage-double-click';
 import { useDrag } from '../ui/use-drag';
+import { dropLost, watchLoss } from './grader-slot';
 
 /** How close to the frame's side the divider's handle may be held, in px. */
 const HANDLE_INSET = 14;
@@ -197,6 +198,8 @@ function sameOverlay(a: MaskOverlay | null, b: MaskOverlay | null): boolean {
 interface GraderSlot {
   cache: LayerPassCache;
   current: GraderRecord | null;
+  /** Told when this slot's grader loses its WebGL context — the owner repaints (`grader-slot.ts`). */
+  onLost?: () => void;
 }
 
 /**
@@ -242,6 +245,9 @@ function graderFrom(
 ): HeldGrader | null {
     const overlayOf = overlay?.layer ?? null;
     const overlayExcept = overlayOf ? exceptRaster(overlayOf, rasters) : null;
+    // A grader whose context the browser took back draws nothing: let it go,
+    // and build another below.
+    dropLost(slot);
     const cur = slot.current;
     // Geometry or a layer with NO look still needs the GPU: both are passes,
     // not cubes, so "no lut" stopped meaning "nothing to render" the day
@@ -392,6 +398,7 @@ function graderFrom(
       h: s.height,
       grader,
     };
+    watchLoss(slot, grader);
     return grader;
 }
 
@@ -1230,7 +1237,7 @@ export function useDevelopPicture({
   /** The grader of the stage under the hand, at `half` — built on first use. */
   const handGrader = (half: { width: number; height: number }): HeldGrader | null => {
     if (!source) return null;
-    if (!handSlot.current) handSlot.current = { cache: makeLayerPassCache(stageSlot.current.cache), current: null };
+    if (!handSlot.current) handSlot.current = { cache: makeLayerPassCache(stageSlot.current.cache), current: null, onLost: stageSlot.current.onLost };
     return graderFrom(
       handSlot.current,
       cube,
@@ -1321,7 +1328,7 @@ export function useDevelopPicture({
       // Under the hand the left side waits for the rest, as the stage's whole
       // grade does: a second full render per step would halve the drag.
       if (underHand && canvas.width === w && canvas.height === h) return;
-      if (!beforeSlot.current) beforeSlot.current = { cache: makeLayerPassCache(stageSlot.current.cache), current: null };
+      if (!beforeSlot.current) beforeSlot.current = { cache: makeLayerPassCache(stageSlot.current.cache), current: null, onLost: stageSlot.current.onLost };
       const grader = graderFrom(
         beforeSlot.current,
         beforeCube,
@@ -1380,6 +1387,14 @@ export function useDevelopPicture({
   };
   const paintRef = useRef(paintStage);
   paintRef.current = paintStage;
+  // A context the browser took back (`grader-slot.ts`): the stage paints again
+  // at the next frame, on a new one, and the before layer with it — its own
+  // inputs did not move, so it would otherwise keep the black it last drew.
+  stageSlot.current.onLost ??= () =>
+    requestAnimationFrame(() => {
+      beforeDrawn.current = null;
+      paintRef.current();
+    });
   // The readout's re-read, set once the readout exists (further down): after
   // THIS effect's paint, never on every render — the hook's host re-renders
   // several times per slider step (the draft, the deferred layers, a raster

@@ -59,6 +59,15 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
   *From file* and *Quick export (previews)* on Export, *Making-of…*, *Magnified: Smooth / Pixels* in the zoom menu,
   the crop's gestures behind an ⓘ and a shortcut sheet that reads at a glance. Every new, import or copy sheet in
   the suite now asks *Save to* instead of *Keep on*.
+- Develop: the picture follows a slider as you drag it on a slower phone or tablet, where it used to wait for the
+  drag to end — a step of a slider no longer redraws the whole editor around the picture.
+- Develop: a big roll opened for the first time stays responsive while its thumbnails fill in — they arrive a few at
+  a time instead of redrawing the editor for each one.
+- Develop: the making-of preview plays without redrawing its whole sheet on every frame, so it stays smooth on a
+  phone.
+- The suite opens faster: the first download every page waits for is less than half its size (1.1 MB → 481 kB), the
+  Winnow hand-off screen, the library's picker, the sign-in library and the Sources, Agents and Legal pages now
+  fetched when they are used.
 
 ### Fixed
 
@@ -93,6 +102,8 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 - The Studio's and Telemetry Overlay's stage: a title or a gauge follows the one finger that took it — a second finger
   no longer steals the drag — and Escape puts it (or the compare divider) back. Compare A/B's divider now follows a
   finger dragged across the picture; it only followed a hovering mouse before.
+- Develop: the picture no longer turns black when the browser reclaims the graphics memory it was drawn with (a
+  phone short of memory, many tabs open) — it is drawn again by itself.
 
 ## [1.14.0] - 2026-12-06 — Hansa
 

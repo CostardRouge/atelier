@@ -34,6 +34,7 @@ import { DITHER_LSB, DITHER_PREFERENCE_KEY, ditherFragment, readDitherPreference
 import { VERTEX_SRC } from './glsl';
 import { isHalfImage, toHalf, type HalfImage } from './half-image';
 import { planPasses, planResume, targetsNeeded, type PassSlot } from './pass-plan';
+import { watchContext } from './graph-context';
 
 /** What the intermediate buffers can hold. */
 export type RenderPrecision = 'float16' | 'byte';
@@ -386,6 +387,15 @@ export interface RenderGraph {
   resize(width: number, height: number): void;
   /** Run a pass's own `dispose` against this graph's context. */
   releasePass(pass: RenderPass): void;
+  /**
+   * The browser took this graph's context back (memory pressure on a phone,
+   * past ~16 live contexts, a GPU reset). For good: every program and texture
+   * it held is gone, even if the context is later given back — the owner lets
+   * the graph go and builds another (`graph-context.ts`).
+   */
+  lost(): boolean;
+  /** Told once when the context is lost and once if it comes back; the unsubscribe. */
+  onContextChange(listener: (state: 'lost' | 'restored') => void): () => void;
   dispose(): void;
 }
 
@@ -607,6 +617,9 @@ function buildGraph(canvas: HTMLCanvasElement | OffscreenCanvas, options: GraphO
   /** Programs whose first draw has been checked for a GL error (dev only). */
   const checked = new Set<string>();
   let lostSaid = false;
+  // A lost context is SAID (`lost`, `onContextChange`) and, while the graph
+  // lives, its loss is prevented so the browser may give it back (`graph-context.ts`).
+  const context = watchContext(canvas, gl, () => disposed);
 
   const targetAt = (index: Slot, width: number, height: number): Target | null => {
     const held = targets[index];
@@ -882,12 +895,13 @@ function buildGraph(canvas: HTMLCanvasElement | OffscreenCanvas, options: GraphO
     render(source, passes) {
       if (disposed) return canvas;
       // A context the browser took back (memory pressure on a phone, a GPU
-      // reset) accepts every call and draws nothing: without this the stage
-      // would go black with no error anywhere. Said once, not per frame.
-      if (gl.isContextLost()) {
+      // reset) accepts every call and draws nothing: the canvas handed back is
+      // blank. Said once, not per frame — and through `lost()`, which tells
+      // the owner to build another graph (a grader slot does, `graderFrom`).
+      if (context.lost()) {
         if (!lostSaid) {
           lostSaid = true;
-          console.warn('[render] the WebGL context was lost; the picture is drawn unprocessed');
+          console.warn('[render] the WebGL context was lost; this graph draws nothing until it is rebuilt');
         }
         return canvas;
       }
@@ -1025,9 +1039,13 @@ function buildGraph(canvas: HTMLCanvasElement | OffscreenCanvas, options: GraphO
       return canvas;
     },
 
+    lost: () => context.lost(),
+    onContextChange: (listener) => context.subscribe(listener),
+
     dispose() {
       if (disposed) return;
       disposed = true;
+      context.release();
       uploaded = null;
       for (const program of programs.values()) if (program) gl.deleteProgram(program);
       programs.clear();

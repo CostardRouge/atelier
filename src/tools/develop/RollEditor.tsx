@@ -50,7 +50,7 @@ import {
   summarizeAvailability,
   type PictureAvailability,
 } from '../../shared/develop/roll-media';
-import { deleteRollThumbs, getRollThumbEntries, putRollThumb, setRollThumbAspect } from '../../shared/develop/roll-store';
+import { deleteRollThumbs, setRollThumbAspect } from '../../shared/develop/roll-store';
 import {
   STRIP_FILTERS,
   STRIP_METRICS,
@@ -200,6 +200,7 @@ import ContactSheet from './ContactSheet';
 import { useStripPrefs } from './use-strip-prefs';
 import { useRollPreviews } from './use-roll-previews';
 import { useRollShots } from './use-roll-shots';
+import { useRollThumbs } from './use-roll-thumbs';
 import RollPicker from './RollPicker';
 import RemovePicturesDialog from './RemovePicturesDialog';
 import { removeTargets } from './remove-ask';
@@ -511,41 +512,9 @@ export default function RollEditor({ roll, pictureId, onBack, onChange, onOpenPi
   }, [selectedFiles, pictureKey]);
 
   // --- thumbnails: stored, else baked as shot; the open one redraws graded --
-  const [thumbs, setThumbs] = useState<ReadonlyMap<string, Blob>>(new Map());
-  const thumbsRef = useRef(thumbs);
-  thumbsRef.current = thumbs;
-  // The aspects kept beside the stored thumbnails: what lets the band be laid
-  // out without decoding a single one (`use-thumb-aspects.ts`).
-  const [storedAspects, setStoredAspects] = useState<ReadonlyMap<string, number>>(new Map());
-  const [loadedFor, setLoadedFor] = useState<string | null>(null);
+  // Landing in batches, one render per window (`use-roll-thumbs.ts`).
   const idsKey = roll.pictures.map((p) => p.id).join('|');
-  useEffect(() => {
-    let alive = true;
-    void getRollThumbEntries(latest.current.pictures.map((p) => p.id)).then((stored) => {
-      if (!alive) return;
-      setThumbs((cur) => new Map([...cur, ...[...stored].map(([id, e]) => [id, e.blob] as const)]));
-      setStoredAspects((cur) => {
-        const next = new Map(cur);
-        for (const [id, e] of stored) if (e.aspect) next.set(id, e.aspect);
-        return next;
-      });
-      setLoadedFor(idsKey);
-    });
-    return () => {
-      alive = false;
-    };
-  }, [idsKey]);
-
-  /**
-   * A thumbnail just baked, with the aspect its canvas had: kept beside the
-   * bytes, and handed to the band with its aspect in the SAME render, so the
-   * cell takes its shape without decoding the blob to measure it.
-   */
-  const keepThumb = useCallback((id: string, blob: Blob, aspect: number) => {
-    void putRollThumb(id, blob, Date.now(), aspect);
-    setThumbs((cur) => new Map(cur).set(id, blob));
-    if (aspect > 0) setStoredAspects((cur) => new Map(cur).set(id, aspect));
-  }, []);
+  const { thumbs, thumbsRef, setThumbs, storedAspects, loadedFor, keepThumb } = useRollThumbs(roll.pictures.map((p) => p.id));
   /** Tried once per picture per visit, so a file the browser cannot decode is not retried on every render. */
   const tried = useRef(new Set<string>());
   useEffect(() => {

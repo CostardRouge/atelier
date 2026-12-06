@@ -235,7 +235,15 @@ module whose path matches the needle. It named the sidebar → `media-identity`
 `grep -o <symbol> dist/assets/index-*.js | wc -l` for a name only the heavy
 module defines (`halation`, `migrateRollDoc`, `hookSeconds`), and the
 chunk's bytes raw and through `gzip -c | wc -c`. The dev server's Home
-timing is not a measurement (a hundred modules served one by one).
+timing is not a measurement (a hundred modules served one by one). **Better since 2026-12-06 (pass D)**: a
+scratch `vite build` with the project's config plus one plugin — in
+`generateBundle`, the entry chunk's `modules` sorted by `renderedLength`
+(what really weighs, per module and per package), and a breadth-first walk
+of `this.getModuleInfo(id).importedIds` from `src/main.tsx` printing the
+chain to any module (static imports only, exactly as Rollup resolved them,
+type imports and `import()` already out). It named `App.tsx → HandoffScreen
+→ handoff-targets → trip-types → map-plan → drive-plan` in one run; the
+regex walk had nothing to say about a package (`oauth4webapi`).
 
 **The main thread's stalls** (the gazetteer bench, `gazetteer-bench.mjs`):
 the Long Tasks API (`PerformanceObserver` on `longtask`) reports NOTHING
