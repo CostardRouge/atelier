@@ -17,6 +17,8 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 - Develop: on a photograph, **Space held** is the hand — drag a zoomed picture whatever tool is armed, let go and the
   tool has the press again. On a clip Space still plays and pauses.
 - Develop: a **double-click** on the picture goes from the fit to 100 % about the pointer, and back.
+- Develop: **⌘ = · ⌘ − · ⌘ 0 · ⌘ 1** (Ctrl off a Mac) zoom the picture in, out, to the fit and to 100 % instead of
+  zooming the whole page; on the Crop tab they zoom the crop's view.
 
 ### Fixed
 

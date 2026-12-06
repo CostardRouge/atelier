@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ARROW_PAN_PX, ARROW_PAN_STRIDE_PX, zoomKeyAction, type ZoomKeyPress } from './zoom-keys';
+import { ARROW_PAN_PX, ARROW_PAN_STRIDE_PX, zoomChord, zoomKeyAction, type ZoomKeyPress } from './zoom-keys';
 
 const press = (key: string, extra: Partial<ZoomKeyPress> = {}): ZoomKeyPress => ({
   key,
@@ -39,3 +39,29 @@ describe('zoomKeyAction', () => {
     expect(zoomKeyAction(press('ArrowLeft', { defaultPrevented: true }), true)).toBeNull();
   });
 });
+
+describe('zoomChord — ⌘/Ctrl = − 0 1', () => {
+  const chord = (key: string, extra: Partial<ZoomKeyPress> = {}) => zoomChord({ ...press(key, { metaKey: true }), ...extra });
+
+  it('reads the four chords, with ⌘ or Ctrl', () => {
+    expect(chord('=')).toBe('in');
+    expect(chord('+')).toBe('in');
+    expect(chord('-')).toBe('out');
+    expect(chord('0')).toBe('fit');
+    expect(chord('1')).toBe('one');
+    expect(zoomChord(press('=', { ctrlKey: true }))).toBe('in');
+  });
+
+  it('reads the physical key: an AZERTY’s shifted digits, the numeric pad', () => {
+    expect(chord('à', { code: 'Digit0' })).toBe('fit');
+    expect(chord('&', { code: 'Digit1' })).toBe('one');
+    expect(chord('+', { code: 'NumpadAdd' })).toBe('in');
+  });
+
+  it('is never a bare key, an ⌥ chord or another digit', () => {
+    expect(zoomChord(press('='))).toBe(null);
+    expect(chord('=', { altKey: true })).toBe(null);
+    expect(chord('2', { code: 'Digit2' })).toBe(null);
+  });
+});
+

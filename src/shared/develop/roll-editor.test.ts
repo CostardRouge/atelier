@@ -211,7 +211,21 @@ describe('editorKeyAction', () => {
     expect(editorKeyAction(press({ key: '+' }))).toBe('thumbs-larger');
     expect(editorKeyAction(press({ key: '-', repeat: true }))).toBeNull();
     expect(editorKeyAction(press({ key: '=', targetTypes: true }))).toBeNull();
-    expect(editorKeyAction(press({ key: '-', metaKey: true }))).toBeNull();
+    // ⌘− is the stage's zoom out (`zoomChord`), never the thumbnails'.
+    expect(editorKeyAction(press({ key: '-', metaKey: true }))).toEqual({ zoom: 'out' });
+  });
+
+  it('zooms the stage on ⌘/Ctrl = − 0 1 — the page never — and yields them to a text field', () => {
+    expect(editorKeyAction(press({ key: '=', metaKey: true }))).toEqual({ zoom: 'in' });
+    expect(editorKeyAction(press({ key: '+', ctrlKey: true, shiftKey: true }))).toEqual({ zoom: 'in' });
+    expect(editorKeyAction(press({ key: '0', metaKey: true }))).toEqual({ zoom: 'fit' });
+    expect(editorKeyAction(press({ key: '1', metaKey: true }))).toEqual({ zoom: 'one' });
+    // An AZERTY digit row: the key is `à`, the physical key Digit0.
+    expect(editorKeyAction(press({ key: 'à', code: 'Digit0', metaKey: true }))).toEqual({ zoom: 'fit' });
+    // A slider a click left focused does not keep them; a text field does.
+    expect(editorKeyAction(press({ key: '=', metaKey: true, targetTypes: true, targetTakesText: false }))).toEqual({ zoom: 'in' });
+    expect(editorKeyAction(press({ key: '=', metaKey: true, targetTypes: true, targetTakesText: true }))).toBeNull();
+    expect(editorKeyAction(press({ key: '=', metaKey: true, altKey: true }))).toBeNull();
   });
 
   it('opens the shortcuts on H and the facts on I', () => {

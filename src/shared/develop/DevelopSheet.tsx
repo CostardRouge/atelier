@@ -5,14 +5,14 @@ import { foldSwitch, shownOf } from './parked';
 import { ParkedPill, ParkedProvider } from './ParkedMenu';
 import { createPortal } from 'react-dom';
 import type { LutStack } from '../lut/use-lut-stack';
-import { describeKeyTarget, targetOwnsSpace, targetOwnsTyping } from '../media/transport-keys';
+import { describeKeyTarget, targetOwnsSpace, targetOwnsTyping, targetTakesText } from '../media/transport-keys';
 import StageZoomControl from '../ui/StageZoomControl';
 import useDialogKeys from '../ui/use-dialog-keys';
 import { useIsCompact } from '../ui/use-layout-mode';
 import { fileIdentity } from '../library/assets';
 import { useLocalFlag } from '../ui/use-local-flag';
 import { usePixelView } from '../ui/use-pixel-view';
-import { describeZoomKey, zoomKeyAction } from '../ui/zoom-keys';
+import { describeZoomKey, zoomChord, zoomKeyAction } from '../ui/zoom-keys';
 import { isCompareKey } from './roll-editor';
 import type { DevelopSettings } from './develop';
 import { developButtonClass, developLegendClass, developPillClass } from './develop-classes';
@@ -307,6 +307,17 @@ function DevelopSheetBody({
     const onKey = (e: KeyboardEvent) => {
       const v = keys.current.view;
       const press = describeZoomKey(e);
+      // ⌘/Ctrl = − 0 1 (`zoomChord`): the picture's zoom, never the page's;
+      // a field holding text keeps them.
+      const chord = !press.defaultPrevented && !targetTakesText(press.target) ? zoomChord(press) : null;
+      if (chord) {
+        e.preventDefault();
+        if (chord === 'in') v.zoom.zoomIn();
+        else if (chord === 'out') v.zoom.zoomOut();
+        else if (chord === 'fit') v.zoom.reset();
+        else v.zoom.zoomTo?.(v.onePixel);
+        return;
+      }
       const action = zoomKeyAction(press, v.zoomed);
       if (!action) {
         const { neighbours: n, step, draft: d } = keys.current;

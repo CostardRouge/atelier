@@ -2232,7 +2232,9 @@ gives the press back to the tool. On a clip Space plays and pauses, and the
 middle button is the hand. A **double-click** goes from the fit to 100 % (one
 pixel of the picture per pixel of the screen) about the pointer and back —
 with no tool armed and off the before/after divider, whose own double-click
-still puts it back in the middle.
+still puts it back in the middle. **⌘ =**, **⌘ −**, **⌘ 0** and **⌘ 1** (Ctrl
+off a Mac) zoom the picture in, out, to the fit and to 100 % — the page itself
+never zooms — and on the Crop tab they zoom the crop's view.
 
 **On a phone the photograph has the screen.** The gallery of rolls already
 trades the masthead for one header line (back to every tool, Develop and its
