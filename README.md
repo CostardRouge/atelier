@@ -2221,7 +2221,11 @@ The stage tells the two apart by the way the events come — a glide streams,
 notches are sparse and quantised — and decides once per movement, so a flick
 never turns into a zoom halfway; the first lone notch of a macOS mouse may pan
 a few pixels while the stage learns it. Firefox's wheel, which counts in lines,
-zooms at the same speed.
+zooms at the same speed. A mouse whose wheel spins freely, or a Magic Mouse,
+streams like a trackpad and cannot be told apart: Develop's settings › Device ›
+**Wheel** says what the wheel does on this device — **Auto** (the guess),
+**Zoom** (every wheel zooms) or **Scroll** (the wheel moves a zoomed picture).
+Whatever it says, **Shift** + wheel moves sideways and **⌘/Ctrl** + wheel zooms.
 
 **On a phone the photograph has the screen.** The gallery of rolls already
 trades the masthead for one header line (back to every tool, Develop and its

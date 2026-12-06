@@ -16,6 +16,7 @@ import {
 } from './pan-zoom';
 import { zoomLabel, type ZoomControls } from './stage-zoom';
 import { useZoomGestures } from './use-zoom-gestures';
+import { useWheelPreference } from './wheel-preference';
 import type { DragHandler, DragStart } from './zoom-gestures';
 
 interface PictureZoomOptions {
@@ -186,8 +187,11 @@ export function usePictureZoom({
   // pointer it lets the machine pan — a zoomed picture's, never the divider's.
   // Fitted, there is nothing to pan, so a pointer nobody claimed and a
   // sideways sweep are the caller's to read (a deck's), as in the lightbox.
+  // What a bare wheel does here is this device's (Develop's settings › Wheel).
+  const [wheelPreference] = useWheelPreference();
   useZoomGestures({
     ref: viewportRef,
+    wheelPreference,
     // The middle button pans over any tool, and a trackpad's two fingers pan
     // while the pinch zooms (`zoom-gestures.ts`) — his ask, 2026-11-28: with a
     // mask's brush armed, the primary press is the brush's and nothing moved.

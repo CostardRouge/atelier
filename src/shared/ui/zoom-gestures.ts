@@ -43,12 +43,14 @@
  *    tool — a mask's brush, a subject's pick): the MIDDLE button always pans,
  *    whatever the surface says, and a TRACKPAD's two-finger glide pans while
  *    a mouse's notched wheel still zooms (`wheel-source.ts`); the pinch stays
- *    the trackpad's zoom.
+ *    the trackpad's zoom. A device preference may say instead that every
+ *    bare wheel zooms or pans (`wheelPreference`): a smooth-scroll mouse
+ *    streams like a trackpad and no guess tells them apart.
  */
 
 import { wheelZoomFactor, type Point } from './pan-zoom';
 import { wheelZooms, type WheelZoom } from './stage-zoom';
-import { WheelSource, normalizeWheel, notchFactor, wheelCue } from './wheel-source';
+import { WheelSource, normalizeWheel, notchFactor, wheelCue, type WheelPreference } from './wheel-source';
 
 /** Pixels a pointer travels before its press is a drag and not a tap. */
 export const DRAG_SLOP = 3;
@@ -155,6 +157,12 @@ export interface ZoomGestureOptions {
   handPan?: boolean;
   /** A page of a `deltaMode` 2 wheel, in px — the surface's height (`normalizeWheel`). */
   pagePx?: number;
+  /**
+   * Under `handPan`, what a bare wheel does: the hand guessed (`auto`), always
+   * zoom, always pan (`wheel-preference.ts`). The pinch, ⌘/Ctrl and Shift
+   * keep their meaning whatever it says.
+   */
+  wheelPreference?: WheelPreference;
 }
 
 interface Drag {
@@ -186,16 +194,18 @@ export class ZoomGestureMachine {
   private readonly slop: number;
   private readonly handPan: boolean;
   private readonly pagePx: number | undefined;
+  private readonly wheelPreference: WheelPreference;
   private readonly wheelSource = new WheelSource();
 
   constructor(
     private readonly target: ZoomTarget,
-    { wheel = 'any', slop = DRAG_SLOP, handPan = false, pagePx }: ZoomGestureOptions = {},
+    { wheel = 'any', slop = DRAG_SLOP, handPan = false, pagePx, wheelPreference = 'auto' }: ZoomGestureOptions = {},
   ) {
     this.wheel = wheel;
     this.slop = slop;
     this.handPan = handPan;
     this.pagePx = pagePx;
+    this.wheelPreference = wheelPreference;
   }
 
   /** Two fingers are on the surface. */
@@ -218,9 +228,12 @@ export class ZoomGestureMachine {
     // a sideways pan whatever turned it, and is never read as a trackpad's
     // sideways part; the pinch IS read, so its stream ends a mouse's burst.
     const hand = e.shiftKey && !e.ctrlKey && !e.metaKey ? null : this.wheelSource.read({ deltaX: dx, deltaY: dy, deltaMode: e.deltaMode, wheelDeltaY: e.wheelDeltaY, t: e.t ?? 0 });
-    // A trackpad's two fingers gliding PAN under `handPan`; the pinch (a
-    // ctrl-wheel) and a mouse's notches go on below.
-    const glide = this.handPan && !e.ctrlKey && !e.metaKey && hand === 'trackpad';
+    // A trackpad's two fingers gliding PAN under `handPan` — every bare wheel
+    // under `scroll`, none under `zoom`; the pinch (a ctrl-wheel) and a
+    // mouse's notches go on below.
+    const pref = this.wheelPreference;
+    const glide =
+      this.handPan && !e.ctrlKey && !e.metaKey && hand !== null && (pref === 'scroll' || (pref === 'auto' && hand === 'trackpad'));
     if (glide) {
       this.target.onGesture?.();
       this.target.panBy(-dx, -dy, { x: e.x, y: e.y }, 'wheel');

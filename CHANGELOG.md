@@ -9,6 +9,12 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 
 ## [Unreleased]
 
+### Added
+
+- Develop's settings › Device › **Wheel**: Auto, Zoom or Scroll — what a bare wheel does on the stage on this
+  device, for the mice (a free-spinning wheel, a Magic Mouse) that stream like a trackpad. Shift + wheel always moves
+  sideways, ⌘/Ctrl + wheel always zooms.
+
 ### Fixed
 
 - Develop and every stage that zooms: a mouse wheel zooms at least ×1.15 a notch, even where macOS turns a slow notch into a few

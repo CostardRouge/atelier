@@ -329,3 +329,41 @@ describe('the wheel in pixels, a notch floored (pass B2)', () => {
     ]);
   });
 });
+
+describe('the wheel preference under handPan (pass B3)', () => {
+  const glide = (m: ZoomGestureMachine) => {
+    for (const [i, dy] of [1, 3, 6, 9].entries()) m.onWheel(wheel(0, dy, { wheelDeltaY: -3 * dy, t: i * 8 }));
+  };
+  const notch = (m: ZoomGestureMachine, t: number) => m.onWheel(wheel(0, -100, { wheelDeltaY: 120, t }));
+
+  it('auto: a notch zooms, a glide pans', () => {
+    const h = harness();
+    const m = new ZoomGestureMachine(h.target, { handPan: true });
+    glide(m);
+    notch(m, 1000);
+    expect(h.only('pan')).toHaveLength(4);
+    expect(h.only('zoom')).toHaveLength(1);
+  });
+
+  it('zoom: a glide zooms too', () => {
+    const h = harness();
+    const m = new ZoomGestureMachine(h.target, { handPan: true, wheelPreference: 'zoom' });
+    glide(m);
+    notch(m, 1000);
+    expect(h.only('pan')).toHaveLength(0);
+    expect(h.only('zoom')).toHaveLength(5);
+  });
+
+  it('scroll: a notch pans, and the pinch, ⌘ and Shift keep their meaning', () => {
+    const h = harness();
+    const m = new ZoomGestureMachine(h.target, { handPan: true, wheelPreference: 'scroll' });
+    notch(m, 0);
+    expect(h.only('pan')).toEqual([['pan', -0, 100, 100, 80, 'wheel']]);
+    m.onWheel(wheel(0, -2, { ctrlKey: true, t: 500 }));
+    m.onWheel(wheel(0, -100, { metaKey: true, wheelDeltaY: 120, t: 1000 }));
+    expect(h.only('zoom')).toHaveLength(2);
+    m.onWheel(wheel(0, 40, { shiftKey: true, t: 2000 }));
+    const pans = h.only('pan');
+    expect(pans[pans.length - 1]).toEqual(['pan', -40, 0, 100, 80, 'wheel']);
+  });
+});

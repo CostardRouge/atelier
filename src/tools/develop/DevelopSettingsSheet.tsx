@@ -26,6 +26,7 @@ import { useFingerSize } from '../../shared/ui/use-coarse-pointer';
 import useDialogKeys from '../../shared/ui/use-dialog-keys';
 import { useIsCompact } from '../../shared/ui/use-layout-mode';
 import { usePixelView } from '../../shared/ui/use-pixel-view';
+import { useWheelPreference } from '../../shared/ui/wheel-preference';
 import { openedOnSection, settingsSectionPref, type SettingsSection } from './develop-settings-open';
 
 /**
@@ -51,7 +52,7 @@ const SECTIONS: readonly { id: SettingsSection; name: string; sub: string }[] = 
   { id: 'automatic', name: 'Automatic', sub: 'What Auto runs, and when' },
   { id: 'encoder', name: 'Encoder', sub: 'How a JPEG is written' },
   { id: 'rendering', name: 'Rendering', sub: 'Tones, looks, big pictures' },
-  { id: 'device', name: 'Device', sub: 'Phone or computer' },
+  { id: 'device', name: 'Device', sub: 'Phone or computer, the wheel' },
   { id: 'network', name: 'Network', sub: 'What may be fetched' },
   { id: 'learning', name: 'Learning', sub: 'What a model learns from' },
 ];
@@ -326,8 +327,39 @@ function Device() {
   const pending = choice !== loaded;
   const detected = deviceClassFor(readDeviceFacts());
   const word = (c: 'constrained' | 'roomy') => (c === 'constrained' ? 'phone' : 'computer');
+  const [wheel, setWheel] = useWheelPreference();
   return (
     <>
+      <Row
+        label="Wheel"
+        state={
+          wheel === 'zoom'
+            ? 'Every wheel zooms the picture, a trackpad’s two fingers too'
+            : wheel === 'scroll'
+              ? 'The wheel moves a zoomed picture; the pinch and ⌘/Ctrl + wheel zoom'
+              : 'A mouse’s wheel zooms; a trackpad’s two fingers move the picture'
+        }
+        info={
+          <p>
+            On the stage, Auto tells a mouse from a trackpad by the way the wheel’s events come. A mouse whose wheel spins
+            freely, or a Magic Mouse, streams like a trackpad and cannot be told apart: choose Zoom or Scroll for it.
+            Shift + wheel always moves sideways, ⌘/Ctrl + wheel always zooms.
+          </p>
+        }
+      >
+        <Segmented
+          className="self-start max-w-full"
+          size={size}
+          label="Wheel"
+          value={wheel}
+          onChange={setWheel}
+          options={[
+            { id: 'auto', label: 'Auto' },
+            { id: 'zoom', label: 'Zoom' },
+            { id: 'scroll', label: 'Scroll' },
+          ]}
+        />
+      </Row>
       <Row
         label="Device class"
         state={pending ? <span className="text-accent-ink">Applies when the page reloads.</span> : `Detected as a ${word(detected)}`}

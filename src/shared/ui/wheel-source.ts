@@ -42,6 +42,12 @@
 
 export type WheelHand = 'trackpad' | 'mouse';
 
+/**
+ * What a bare wheel means where a tool owns the primary press: the hand
+ * guessed (`auto`), always a zoom, or always a pan (`wheel-preference.ts`).
+ */
+export type WheelPreference = 'auto' | 'zoom' | 'scroll';
+
 /** The bits of a wheel event the reading needs. */
 export interface WheelShape {
   deltaX: number;
