@@ -148,3 +148,36 @@ export function curveToEdit(curve: Curve | null | undefined): Curve {
         { x: 1, y: 1 },
       ];
 }
+
+/**
+ * How far outside the square, in curve units, a point must be dragged to be
+ * DROPPED on release — the touch way to remove one (a double-click has no
+ * finger equivalent). Far enough that a point pushed against an edge, which is
+ * how a black or white point is set, never goes by accident.
+ */
+export const OFF_SQUARE = 0.12;
+
+/** Is a pointer at (x, y), in UNCLAMPED curve units, far enough out to drop the point it drags? */
+export function isOffSquare(x: number, y: number, margin = OFF_SQUARE): boolean {
+  return x < -margin || x > 1 + margin || y < -margin || y > 1 + margin;
+}
+
+/** How long a finger holds a point still before the point is dropped. */
+export const DROP_HOLD_MS = 550;
+
+/** One arrow press moves a point by one level of 255 — ten with Shift. */
+export const NUDGE = 1 / 255;
+
+/**
+ * The arrow keys on a focused point: ←/→ move it in x, ↑/↓ in y, by one level
+ * (ten with Shift), under the same rules as a drag. Null for any other key.
+ */
+export function nudgeCurvePoint(curve: Curve, index: number, key: string, big = false): Curve | null {
+  const p = curve[index];
+  if (!p) return null;
+  const step = NUDGE * (big ? 10 : 1);
+  const dx = key === 'ArrowRight' ? step : key === 'ArrowLeft' ? -step : 0;
+  const dy = key === 'ArrowUp' ? step : key === 'ArrowDown' ? -step : 0;
+  if (!dx && !dy) return null;
+  return moveCurvePoint(curve, index, p.x + dx, p.y + dy);
+}

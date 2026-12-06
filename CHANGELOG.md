@@ -13,6 +13,12 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 
 - Develop: a pinch that starts while a mask is being painted no longer paints with both fingers — the stroke is taken
   back and the pinch zooms. Escape mid-stroke takes it back too.
+- Develop's tone curve under a finger: a second finger no longer makes the point jump, a swipe up or down over the
+  curve scrolls the panel instead of adding points (a point is added by a tap), and a point is dropped by dragging it
+  off the square or holding it still. Arrow keys nudge the point in focus, Delete drops it; Escape mid-drag puts the
+  curve back.
+- Develop's colour-grading wheels: the puck moves with the hand from where it is instead of jumping to the press,
+  Shift moves it finely, a second finger is ignored and Escape mid-drag puts the colour back.
 
 ## [1.14.0] - 2026-12-06 — Hansa
 

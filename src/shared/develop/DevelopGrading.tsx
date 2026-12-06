@@ -1,5 +1,7 @@
 import { useRef, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import type { FoldSwitch } from './parked';
+import { useDrag } from '../ui/use-drag';
+import { movePuck, type Puck } from './grade-wheel-drag';
 import DevelopFold from './DevelopFold';
 import { developLinkClass } from './develop-classes';
 import { RangeSlider } from './DevelopSliders';
@@ -18,7 +20,7 @@ import {
 } from './grading';
 
 const HINT =
-  'A colour and a light for the shadows, the midtones and the highlights, and one for the whole picture. Drag in a wheel: the angle is the hue, the distance from the centre how strongly it tints; a wheel colours without brightening, and the slider under it moves the light. Balance says where the shadows end and the highlights begin; Blending how far each range reaches into the next. Double-click a wheel to clear its colour.';
+  'A colour and a light for the shadows, the midtones and the highlights, and one for the whole picture. Drag in a wheel: the puck moves with the hand from where it is (hold Shift to move it finely); the angle is the hue, the distance from the centre how strongly it tints; a wheel colours without brightening, and the slider under it moves the light. Balance says where the shadows end and the highlights begin; Blending how far each range reaches into the next. Double-click a wheel to clear its colour.';
 
 /**
  * The hue circle, drawn by the browser: a conic sweep from red at the right
@@ -41,33 +43,47 @@ function Wheel({
   onChange: (next: GradeWheel) => void;
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
-  const dragging = useRef(false);
   const label = zoneLabel(zone);
+  const valueRef = useRef(value);
+  valueRef.current = value;
+  /** The puck under the hand, in float: the stored hue and strength are whole numbers. */
+  const puckRef = useRef<Puck>({ x: 0, y: 0 });
+  /** Where the last move was, to move the puck by the step since — so Shift may come and go mid-drag. */
+  const lastRef = useRef({ x: 0, y: 0 });
 
-  const readAt = (e: { clientX: number; clientY: number }) => {
-    const box = ref.current?.getBoundingClientRect();
-    if (!box || box.width <= 0) return;
-    const r = box.width / 2;
-    const { hue, saturation } = wheelPoint((e.clientX - box.left - r) / r, (e.clientY - box.top - r) / r);
-    onChange({ ...value, hue, saturation });
-  };
+  // RELATIVE, and one pointer (`use-drag.ts`): the puck moves by what the hand
+  // moved — a press never makes it jump — and a second finger is ignored.
+  const drag = useDrag<GradeWheel>({
+    value: () => valueRef.current,
+    slop: 0,
+    onStart: ({ x, y }) => {
+      const v = valueRef.current;
+      puckRef.current = pointOnWheel(v.hue, v.saturation);
+      lastRef.current = { x, y };
+    },
+    onMove: ({ x, y, event }) => {
+      const box = ref.current?.getBoundingClientRect();
+      if (!box || box.width <= 0) return;
+      const last = lastRef.current;
+      lastRef.current = { x, y };
+      const puck = movePuck(puckRef.current, x - last.x, y - last.y, box.width / 2, event.shiftKey);
+      puckRef.current = puck;
+      const { hue, saturation } = wheelPoint(puck.x, puck.y);
+      const v = valueRef.current;
+      if (hue === v.hue && saturation === v.saturation) return;
+      onChange({ ...v, hue, saturation });
+    },
+    // Escape: the wheel as the press found it.
+    onCancel: ({ start }) => {
+      if (start) onChange(start);
+    },
+  });
 
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
-    dragging.current = true;
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {
-      /* not a live pointer */
-    }
-    readAt(e);
+    if (!drag.begin(e)) return;
+    e.currentTarget.focus({ preventScroll: true });
     e.preventDefault();
-  };
-  const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (dragging.current) readAt(e);
-  };
-  const end = () => {
-    dragging.current = false;
   };
   // The keyboard's way in: ←/→ turn the hue, ↑/↓ the strength; Shift for ten.
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -98,13 +114,10 @@ function Wheel({
         aria-valuemax={100}
         aria-valuenow={value.saturation}
         aria-valuetext={coloured ? `hue ${value.hue} degrees, strength ${value.saturation}` : 'no colour'}
-        title={`${label} — drag for a colour; arrows turn it (←/→) and strengthen it (↑/↓)`}
+        title={`${label} — drag the puck for a colour (Shift: finely); arrows turn it (←/→) and strengthen it (↑/↓)`}
         className="relative w-full aspect-square rounded-full border border-line cursor-crosshair touch-none select-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
         style={{ background: WHEEL_BACKGROUND }}
         onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={end}
-        onPointerCancel={end}
         onDoubleClick={() => onChange({ ...value, saturation: 0 })}
         onKeyDown={onKeyDown}
       >

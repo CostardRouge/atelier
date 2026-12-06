@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { FoldSwitch } from './parked';
+import { useDrag } from '../ui/use-drag';
 import DevelopFold from './DevelopFold';
 import Segmented from '../ui/Segmented';
 import { developLinkClass } from './develop-classes';
@@ -8,7 +9,10 @@ import {
   curvePath,
   curveToEdit,
   describeCurvePoint,
+  DROP_HOLD_MS,
+  isOffSquare,
   moveCurvePoint,
+  nudgeCurvePoint,
   pointAt,
   grabRadiusFor,
   removeCurvePoint,
@@ -43,7 +47,7 @@ const STROKE: Readonly<Record<CurveChannel, string>> = {
 };
 
 const HINT =
-  'Luma moves the tone and leaves the colour alone — a grey stays grey. RGB runs all three channels through one curve, which is the classic contrast curve and does deepen colour. R, G and B tint on purpose. Drag a point to move it, click the line to add one, double-click a point to drop it; dragging an end inwards sets a black or white point.';
+  'Luma moves the tone and leaves the colour alone — a grey stays grey. RGB runs all three channels through one curve, which is the classic contrast curve and does deepen colour. R, G and B tint on purpose. Drag a point to move it; tap or click the square to add one; drop one by dragging it off the square, holding it still, or double-clicking it. Arrows nudge the point in focus. Dragging an end inwards sets a black or white point.';
 
 /**
  * The curve editor: one square, the picture's own histogram behind it, the
@@ -81,6 +85,8 @@ export default function DevelopCurve({
     setChannelState(c);
   };
   const [dragging, setDragging] = useState(-1);
+  /** The point dragged is off the square: a release drops it. */
+  const [leaving, setLeaving] = useState(false);
   const boxRef = useRef<SVGSVGElement | null>(null);
   /**
    * The curve UNDER THE HAND, advanced on every write.
@@ -97,6 +103,12 @@ export default function DevelopCurve({
   /** The point under the hand. The state above is for the PAINT; a handler
    *  reading it from its closure would still see −1 on the first move. */
   const grabRef = useRef(-1);
+  /** Where a press on the square, clear of every point, landed: a point is added there on a tap or once it travels. */
+  const pendingRef = useRef<{ x: number; y: number } | null>(null);
+  const leavingRef = useRef(false);
+  const holdTimer = useRef<number | null>(null);
+  const valueRef = useRef(value);
+  valueRef.current = value;
 
   const stored = value?.[channel] ?? null;
   const curve = curveToEdit(stored);
@@ -113,51 +125,133 @@ export default function DevelopCurve({
     onChange(empty ? null : base);
   };
 
-  /** Pointer position in CURVE coordinates: y up, clamped to the box. */
-  const at = (e: { clientX: number; clientY: number }): { x: number; y: number } => {
+  /** Pointer position in CURVE coordinates, y up, NOT clamped: a hand past the edge reads past it. */
+  const rawAt = (e: { clientX: number; clientY: number }): { x: number; y: number } => {
     const box = boxRef.current?.getBoundingClientRect();
     if (!box || box.width === 0 || box.height === 0) return { x: 0, y: 0 };
-    const x = (e.clientX - box.left) / box.width;
-    const y = 1 - (e.clientY - box.top) / box.height;
+    return { x: (e.clientX - box.left) / box.width, y: 1 - (e.clientY - box.top) / box.height };
+  };
+  /** The same, clamped to the box. */
+  const at = (e: { clientX: number; clientY: number }): { x: number; y: number } => {
+    const { x, y } = rawAt(e);
     return { x: x < 0 ? 0 : x > 1 ? 1 : x, y: y < 0 ? 0 : y > 1 ? 1 : y };
   };
 
-  const onPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+  const stopHold = () => {
+    if (holdTimer.current !== null) window.clearTimeout(holdTimer.current);
+    holdTimer.current = null;
+  };
+  useEffect(() => stopHold, []);
+  const settle = () => {
+    stopHold();
+    grabRef.current = -1;
+    pendingRef.current = null;
+    leavingRef.current = false;
+    liveRef.current = null;
+    setDragging(-1);
+    setLeaving(false);
+  };
+
+  /** Take the point at `index` under the hand. */
+  const grab = (index: number) => {
+    grabRef.current = index;
+    setDragging(index);
+  };
+
+  // One pointer, named (`use-drag.ts`): a second finger on the square is left
+  // alone rather than making the point jump. A press on the square clear of
+  // every point adds nothing until it is a TAP or travels — the square lets a
+  // vertical swipe scroll the sheet (`touch-pan-y`), and a swipe that the
+  // browser takes cancels the drag before a point was ever made.
+  const drag = useDrag<ToneCurves | null | undefined>({
+    value: () => valueRef.current,
+    onMove: ({ x: cx, y: cy, travelled, crossed }) => {
+      if (!travelled) return;
+      if (crossed) stopHold();
+      const pending = pendingRef.current;
+      if (pending && crossed) {
+        const added = addCurvePoint(liveRef.current ?? curve, pending.x, pending.y);
+        pendingRef.current = null;
+        write(added.curve);
+        grab(added.index);
+      }
+      const i = grabRef.current;
+      if (i < 0) return;
+      const raw = rawAt({ clientX: cx, clientY: cy });
+      const live = liveRef.current ?? curve;
+      // Off the square, the point waits at the edge and a release drops it —
+      // never the last two.
+      const out = live.length > 2 && isOffSquare(raw.x, raw.y);
+      if (out !== leavingRef.current) {
+        leavingRef.current = out;
+        setLeaving(out);
+      }
+      const p = at({ clientX: cx, clientY: cy });
+      write(moveCurvePoint(live, i, p.x, p.y));
+    },
+    onEnd: ({ travelled, reason }) => {
+      const pending = pendingRef.current;
+      const i = grabRef.current;
+      // A tap clear of every point adds one; a press the browser took for a scroll adds nothing.
+      if (pending && !travelled && reason === 'up') write(addCurvePoint(liveRef.current ?? curve, pending.x, pending.y).curve);
+      else if (i >= 0 && leavingRef.current) write(removeCurvePoint(liveRef.current ?? curve, i));
+      settle();
+    },
+    onCancel: ({ start }) => {
+      settle();
+      // Escape: the curves as the press found them.
+      onChange(start ?? null);
+    },
+  });
+
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     const p = at(e);
-    liveRef.current = curve;
-    // A finger takes a point within 22 px, so a tap beside one never adds
-    // another (`grabRadiusFor`); the event says which hand, not the screen.
+    const live = curveToEdit(valueRef.current?.[channel] ?? null);
+    // A point's own handle says which point; elsewhere a finger takes a point
+    // within 22 px, so a tap beside one never adds another (`grabRadiusFor`);
+    // the event says which hand, not the screen.
+    const handle = (e.target as Element | null)?.closest?.('[data-curve-point]');
     const box = boxRef.current?.getBoundingClientRect();
     const radius = grabRadiusFor(box ? Math.min(box.width, box.height) : 0, e.pointerType !== 'mouse');
-    const found = pointAt(curve, p.x, p.y, radius);
-    if (found >= 0) {
-      grabRef.current = found;
-      setDragging(found);
-    } else {
-      const added = addCurvePoint(curve, p.x, p.y);
-      write(added.curve);
-      grabRef.current = added.index;
-      setDragging(added.index);
-    }
-    e.currentTarget.setPointerCapture(e.pointerId);
+    // Nearest wins, even where two handles overlap.
+    const near = pointAt(live, p.x, p.y, radius);
+    const found = near >= 0 ? near : handle ? Number(handle.getAttribute('data-curve-point')) : -1;
+    if (!drag.begin(e)) return;
+    liveRef.current = live;
     e.preventDefault();
-  };
-
-  const onPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (grabRef.current < 0) return;
-    const p = at(e);
-    write(moveCurvePoint(liveRef.current ?? curve, grabRef.current, p.x, p.y));
-  };
-
-  const endDrag = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (grabRef.current < 0) return;
-    grabRef.current = -1;
-    setDragging(-1);
-    liveRef.current = null;
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
+    if (found >= 0) {
+      grab(found);
+      e.currentTarget.querySelector<HTMLElement>(`[data-curve-point="${found}"]`)?.focus({ preventScroll: true });
+      // A finger held still on a point drops it — the touch way of the double-click.
+      if (e.pointerType !== 'mouse' && live.length > 2) {
+        holdTimer.current = window.setTimeout(() => {
+          holdTimer.current = null;
+          const i = grabRef.current;
+          if (i < 0) return;
+          write(removeCurvePoint(liveRef.current ?? live, i));
+          navigator.vibrate?.(8);
+          // The drag goes on to its lift, holding nothing.
+          grabRef.current = -1;
+          setDragging(-1);
+        }, DROP_HOLD_MS);
+      }
+    } else {
+      pendingRef.current = p;
     }
+  };
+
+  /** Arrows nudge the point in focus, Delete drops it. */
+  const onPointKey = (index: number) => (e: KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+      e.preventDefault();
+      write(removeCurvePoint(curve, index));
+      return;
+    }
+    const next = nudgeCurvePoint(curve, index, e.key, e.shiftKey);
+    if (!next) return;
+    e.preventDefault();
+    write(next);
   };
 
   const heights = histogram ? histogramShape(histogram) : [];
@@ -203,67 +297,83 @@ export default function DevelopCurve({
       />
 
       <div className="relative rounded-control bg-frame p-1.5">
-        <svg
-          ref={boxRef}
-          viewBox="0 0 1 1"
-          preserveAspectRatio="none"
-          // A fixed box that answers a drag on both axes, not a scroller —
-          // `touch-none` is right here (`frontend.md`'s rule is about scrollers).
-          className="block w-full aspect-square touch-none cursor-crosshair"
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={endDrag}
-          onPointerCancel={endDrag}
-          role="application"
-          aria-label={`${LABELS[channel]} curve, ${curve.length} points`}
-        >
-          {/* The picture's light, behind — the same shape the strip draws. */}
-          {n > 0 && <path d={histogramPath} fill="rgba(251,248,241,0.14)" />}
-          {/* The straight line: where a point would be if it did nothing. */}
-          <path d="M0,1 L1,0" stroke="rgba(251,248,241,0.22)" strokeWidth={1} fill="none" vectorEffect="non-scaling-stroke" />
-          <path
-            d="M0.25,0 L0.25,1 M0.5,0 L0.5,1 M0.75,0 L0.75,1 M0,0.25 L1,0.25 M0,0.5 L1,0.5 M0,0.75 L1,0.75"
-            stroke="rgba(251,248,241,0.09)"
-            strokeWidth={1}
-            fill="none"
-            vectorEffect="non-scaling-stroke"
-          />
-          {/* `non-scaling-stroke` puts the width in SCREEN pixels, so it is 2
-              and not a fraction of the viewBox — at 0.008 the curve was drawn
-              sub-pixel and did not appear at all (seen in the pane, not in a
-              test: nothing here can fail on an invisible line). */}
-          <path
-            d={curvePath(curve)}
-            stroke={STROKE[channel]}
-            strokeWidth={2}
-            strokeLinecap="round"
-            fill="none"
-            vectorEffect="non-scaling-stroke"
-          />
-          {curve.map((p, i) => (
-            <circle
-              key={i}
-              cx={p.x}
-              cy={1 - p.y}
-              r={i === dragging ? 0.028 : 0.021}
-              fill={i === dragging ? STROKE[channel] : 'rgba(251,248,241,0.92)'}
-              stroke="rgba(20,18,15,0.55)"
-              strokeWidth={1.5}
+        <div className="relative" onPointerDown={onPointerDown}>
+          <svg
+            ref={boxRef}
+            viewBox="0 0 1 1"
+            preserveAspectRatio="none"
+            // The square sits in a scrolling sheet: a vertical swipe on it is the
+            // sheet's (`frontend.md`, «A drag surface inside a scroll box claims
+            // only the axis it writes»), and only a point's handle claims the
+            // whole gesture (`touch-none` on the handles below).
+            className="block w-full aspect-square touch-pan-y cursor-crosshair"
+            role="application"
+            aria-label={`${LABELS[channel]} curve, ${curve.length} points`}
+          >
+            {/* The picture's light, behind — the same shape the strip draws. */}
+            {n > 0 && <path d={histogramPath} fill="rgba(251,248,241,0.14)" />}
+            {/* The straight line: where a point would be if it did nothing. */}
+            <path d="M0,1 L1,0" stroke="rgba(251,248,241,0.22)" strokeWidth={1} fill="none" vectorEffect="non-scaling-stroke" />
+            <path
+              d="M0.25,0 L0.25,1 M0.5,0 L0.5,1 M0.75,0 L0.75,1 M0,0.25 L1,0.25 M0,0.5 L1,0.5 M0,0.75 L1,0.75"
+              stroke="rgba(251,248,241,0.09)"
+              strokeWidth={1}
+              fill="none"
               vectorEffect="non-scaling-stroke"
+            />
+            {/* `non-scaling-stroke` puts the width in SCREEN pixels, so it is 2
+                and not a fraction of the viewBox — at 0.008 the curve was drawn
+                sub-pixel and did not appear at all (seen in the pane, not in a
+                test: nothing here can fail on an invisible line). */}
+            <path
+              d={curvePath(curve)}
+              stroke={STROKE[channel]}
+              strokeWidth={2}
+              strokeLinecap="round"
+              fill="none"
+              vectorEffect="non-scaling-stroke"
+            />
+            {curve.map((p, i) => (
+              <circle
+                key={i}
+                cx={p.x}
+                cy={1 - p.y}
+                r={i === dragging ? 0.028 : 0.021}
+                fill={i === dragging ? STROKE[channel] : 'rgba(251,248,241,0.92)'}
+                stroke="rgba(20,18,15,0.55)"
+                strokeWidth={1.5}
+                vectorEffect="non-scaling-stroke"
+                opacity={i === dragging && leaving ? 0.35 : 1}
+              />
+            ))}
+          </svg>
+          {/* Each point's HANDLE: what a finger grabs (44 px under one, the
+              mouse's size unchanged), what claims the gesture whole, and what
+              the keyboard focuses to nudge it. */}
+          {curve.map((p, i) => (
+            <button
+              key={i}
+              type="button"
+              data-curve-point={i}
+              aria-label={`Point ${i + 1}: ${describeCurvePoint(p)}`}
+              title={`${describeCurvePoint(p)} — arrows nudge it, Delete drops it`}
+              className="absolute size-[18px] pointer-coarse:size-11 -translate-x-1/2 -translate-y-1/2 rounded-full touch-none cursor-grab focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+              style={{ left: `${p.x * 100}%`, top: `${(1 - p.y) * 100}%` }}
+              onKeyDown={onPointKey(i)}
               onDoubleClick={(e) => {
                 e.stopPropagation();
                 write(removeCurvePoint(curve, i));
               }}
-            >
-              <title>{describeCurvePoint(p)}</title>
-            </circle>
+            />
           ))}
-        </svg>
+        </div>
       </div>
 
       <div className="flex items-center gap-2 font-mono text-3xs tabular-nums text-faint">
         <span>
-          {dragging >= 0
+          {dragging >= 0 && leaving
+            ? 'release to drop the point'
+            : dragging >= 0 && curve[dragging]
             ? describeCurvePoint(curve[dragging])
             : stored
               ? `${curve.length} points`
