@@ -24,6 +24,8 @@ export interface SelectionVerbs {
   onRule: () => void;
   onApply: () => void;
   onPaste: () => void;
+  /** The Auto button's own steps, run on each marked picture — measured one by one, never copied. */
+  onAuto: () => void;
   onVariants: () => void;
   onRemove: () => void;
   onDone: () => void;
@@ -63,6 +65,7 @@ export default function SelectionBar({
           },
         ]
       : []),
+    { id: 'auto', label: 'Auto on each', title: 'The steps ticked in Settings › Automatic, each picture measured on its own', disabled: none, onSelect: verbs.onAuto },
     { id: 'rule', label: 'Back to the roll’s rule', title: 'U — each leaves if it is edited', disabled: none, onSelect: verbs.onRule },
     { id: 'paste', label: 'Paste settings', title: '⌘V — the picture copied with ⌘C, onto each, as the ▾ beside paste says', disabled: none || !verbs.canPaste, onSelect: verbs.onPaste },
     { id: 'variants', label: 'A variant of each, as edited', disabled: none, onSelect: verbs.onVariants },

@@ -6,7 +6,7 @@ import { DEFAULT_DEVELOP, baseRung, isBlankDevelop, isRawDevelop, normaliseDevel
 import { CommandError, commands } from '../../shared/commands/registry';
 import type { HistogramReading } from '../../shared/develop/histogram';
 import { loadPacks } from '../../shared/lut/pack-vault';
-import { rollAgentCommands, type RollAgentHost } from './roll-agent-commands';
+import { autoOnPictures, rollAgentCommands, type RollAgentHost } from './roll-agent-commands';
 import { useRegisterCommands } from '../../shared/commands/use-commands';
 import { developRecordCommands, sectionCommands } from '../../shared/develop/develop-record-commands';
 import { lookCommands } from '../../shared/develop/look-commands';
@@ -186,6 +186,7 @@ import {
 import { exportState, needsExport } from '../../shared/develop/export-marks';
 import { runScope, useRollExport } from './use-roll-export';
 import TaskEdge from '../../shared/ui/TaskEdge';
+import { startTask } from '../../shared/tasks/tasks';
 import { useRollGrade } from './use-roll-grade';
 import { useRollFolders } from './use-roll-folders';
 import { useRollMedia } from './use-roll-media';
@@ -929,6 +930,8 @@ export default function RollEditor({ roll, pictureId, onBack, onChange, onOpenPi
     presets: presetsNow,
     exportLocked: () => (exportRunning.current ? LOCKED_DELIVERY : true),
   };
+  const agentHostRef = useRef(agentHost);
+  agentHostRef.current = agentHost;
   useRegisterCommands('develop-roll', [
     {
       id: 'develop.pictures',
@@ -2124,6 +2127,44 @@ export default function RollEditor({ roll, pictureId, onBack, onChange, onOpenPi
     },
     [update],
   );
+  // Auto over the selection: the Auto button's own steps on each marked
+  // picture, opened and measured one by one (`autoOnPictures`) — a run with a
+  // bar and a stop, never a copy of one answer onto the others.
+  const autoRun = useRef(false);
+  const autoSelection = useCallback(async (ids: readonly string[]) => {
+    if (!ids.length || autoRun.current) return;
+    autoRun.current = true;
+    let stopped = false;
+    const many = ids.length === 1 ? 'picture' : 'pictures';
+    const task = startTask({
+      label: `Auto on ${ids.length} ${many}`,
+      progress: 0,
+      cancel: () => {
+        stopped = true;
+      },
+    });
+    try {
+      const { results, done } = await autoOnPictures(
+        agentHostRef.current,
+        ids,
+        { planned: true },
+        {
+          onPicture: (i, n) => task.update({ progress: i / n, detail: `${i + 1} of ${n}` }),
+          cancelled: () => stopped,
+          timeoutMs: 20_000,
+        },
+      );
+      const unread = Object.values(results).filter((r) => r !== null && typeof r === 'object' && 'error' in r).length;
+      setNotice(
+        (stopped ? `Auto stopped after ${done} of ${ids.length}` : `Auto on ${done} ${done === 1 ? 'picture' : 'pictures'}`) +
+          (unread ? ` · ${unread} could not be read` : '') +
+          ' — each measured on its own',
+      );
+    } finally {
+      task.done();
+      autoRun.current = false;
+    }
+  }, []);
   // The delivery keys (P, U, M) act on the selection while it is on and
   // holds something; else on the open picture, as they always did.
   const deliverSelection = useCallback(
@@ -2151,12 +2192,13 @@ export default function RollEditor({ roll, pictureId, onBack, onChange, onOpenPi
         if (open) writeDevelopTo(selectionTargets, open.develop);
       },
       onPaste: () => pasteSectionsTo(selectedIds),
+      onAuto: () => void autoSelection(selectedIds),
       onVariants: () => variantsOf(selectedIds),
       onRemove: () => removeAsked(selectedIds),
       onDone: stopSelecting,
     }),
     // `removeAsked` is a plain function over refs; it reads nothing stale.
-    [selectedIds, selectedPictures, open, selectionTargets, copied, selectAll, handleDeliverAll, ignoreSelection, ruleSelection, writeDevelopTo, pasteSectionsTo, variantsOf, stopSelecting],
+    [selectedIds, selectedPictures, open, selectionTargets, copied, selectAll, handleDeliverAll, ignoreSelection, ruleSelection, writeDevelopTo, pasteSectionsTo, autoSelection, variantsOf, stopSelecting],
   );
   // --- the band's size: the device's preference, held to what the column allows
   const drawerBand = compact && sheetOpen;

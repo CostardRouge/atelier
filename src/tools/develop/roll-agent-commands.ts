@@ -55,6 +55,61 @@ function picturesOf(roll: RollDoc, pictures: unknown): string[] {
   return (pictures as string[] | undefined)?.map((id) => targetPicture(roll, id, null).id) ?? roll.pictures.filter((x) => !isIgnored(x)).map((x) => x.id);
 }
 
+/** What a run of the Auto verbs over many pictures reports as it goes, and how it is stopped. */
+export interface AutoManyHooks {
+  /** Before each picture: its index, the count, its id. */
+  onPicture?: (index: number, total: number, id: string) => void;
+  /** Asked before each picture: true stops the run there. */
+  cancelled?: () => boolean;
+  /** How long a picture may take to be read, and then to answer, before it is given up on. */
+  timeoutMs?: number;
+}
+
+/**
+ * `develop.auto` on several pictures, one after the other — the agent's
+ * `develop.autoAll` and the selection bar's *Auto on each* are this one loop.
+ * Each picture is OPENED: Auto measures the picture as shot, which takes its
+ * decode, and writes through the workbench's own switches (one history step,
+ * its memos kept). Never a copy of one picture's answer onto another. The
+ * picture that was open comes back at the end.
+ */
+export async function autoOnPictures(
+  host: Pick<RollAgentHost, 'openId' | 'openPicture'>,
+  ids: readonly string[],
+  params: Record<string, unknown>,
+  hooks: AutoManyHooks = {},
+): Promise<{ results: Record<string, unknown>; done: number }> {
+  const back = host.openId();
+  const results: Record<string, unknown> = {};
+  let done = 0;
+  for (let i = 0; i < ids.length; i += 1) {
+    if (hooks.cancelled?.()) break;
+    const id = ids[i];
+    hooks.onPicture?.(i, ids.length, id);
+    host.openPicture(id);
+    try {
+      // The workbench is keyed on the picture: its commands leave and come back for the new one.
+      await new Promise((resolve) => window.setTimeout(resolve, 100));
+      const patience = hooks.timeoutMs ?? 60_000;
+      await waitForCommand(commands, 'develop.auto', patience);
+      // A picture whose verbs never answer (a decode that stalls) is given up
+      // on like one that is never read: the run goes on to the next.
+      let giveUp = 0;
+      results[id] = await Promise.race([
+        commands.execute('develop.auto', params),
+        new Promise<never>((_, reject) => {
+          giveUp = window.setTimeout(() => reject(new Error('the picture did not answer in time')), patience);
+        }),
+      ]).finally(() => window.clearTimeout(giveUp));
+      done += 1;
+    } catch (err) {
+      results[id] = { error: err instanceof Error ? err.message : String(err) };
+    }
+  }
+  if (back && back !== host.openId()) host.openPicture(back);
+  return { results, done };
+}
+
 export function rollAgentCommands(host: RollAgentHost): CommandSpec[] {
   const winnowConnected = () => (host.winnow().client && host.winnow().connection ? true : 'no Winnow is connected — connect one on #/sources');
   return [
@@ -209,27 +264,15 @@ export function rollAgentCommands(host: RollAgentHost): CommandSpec[] {
       id: 'develop.autoAll',
       title: 'The Auto verbs on many pictures',
       description:
-        'Run develop.auto on several pictures (every picture not ignored when none is named), one after the other — each is opened, measured as shot, and given the steps asked (tone, colour, bands, detail, level, upright; all when absent). Slow: a decode per picture. The picture that was open comes back at the end. Answers what each step said, per picture.',
+        'Run develop.auto on several pictures (every picture not ignored when none is named), one after the other — each is opened, measured as shot, and given the steps asked (tone, colour, bands, detail, level, upright; all when absent; planned: true for the steps ticked in Settings › Automatic, what the Auto button runs). Slow: a decode per picture. The picture that was open comes back at the end. Answers what each step said, per picture.',
       params: {
         steps: { type: 'strings', description: 'Any of tone, colour, bands, detail, level, upright; all when absent.', optional: true },
+        planned: { type: 'boolean', description: 'Run the steps ticked in Settings › Automatic instead of naming them.', optional: true },
         pictures: { type: 'strings', description: 'Picture ids; every picture not ignored when absent.', optional: true },
       },
       run: async (p) => {
         const ids = picturesOf(host.roll(), p.pictures);
-        const back = host.openId();
-        const results: Record<string, unknown> = {};
-        for (const id of ids) {
-          host.openPicture(id);
-          try {
-            // The workbench is keyed on the picture: its commands leave and come back for the new one.
-            await new Promise((resolve) => window.setTimeout(resolve, 100));
-            await waitForCommand(commands, 'develop.auto', 60_000);
-            results[id] = await commands.execute('develop.auto', p.steps ? { steps: p.steps } : {});
-          } catch (err) {
-            results[id] = { error: err instanceof Error ? err.message : String(err) };
-          }
-        }
-        if (back && back !== host.openId()) host.openPicture(back);
+        const { results } = await autoOnPictures(host, ids, p.planned ? { planned: true } : p.steps ? { steps: p.steps } : {});
         return { pictures: ids.length, results };
       },
     },

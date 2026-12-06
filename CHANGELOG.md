@@ -11,6 +11,8 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 
 ### Added
 
+- Develop: **Auto on a selection.** *More › Auto on each* in the selection bar runs the Auto button's own steps on
+  every marked picture — each one measured on its own, never copied from another — with a progress bar and a stop.
 - Develop: the Auto menu says what Auto tone held back — *kept dark*, *kept bright*, *highlights kept* — beside its
   switch.
 

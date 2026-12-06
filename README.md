@@ -2273,7 +2273,8 @@ take it off the roll. For several at once, **Select** (or **S**, a
 marks every picture the band shows, and the band's header becomes a bar of
 verbs for the marked pictures — *Send*, *Hold*, *Ignore* / *Bring back*,
 *Apply ‹the open picture›'s develop*, and under *More* back to the rule,
-paste settings, a variant of each, take them off the roll. *Done*, **S** or
+Auto on each (the Auto button's steps, every picture measured on its own,
+with a bar and a stop), paste settings, a variant of each, take them off the roll. *Done*, **S** or
 **Esc** leaves it. The **contact sheet** (**G**, or the ▦ button) lays the
 whole roll large over the picture — every name written, the same filter, the
 same selection and bar, the cells in four sizes from its ⋯ panel or with
@@ -4542,7 +4543,7 @@ most and said when the gap was wider); `develop.applyRules` gives pictures a
 preset or slider values by rule — the facets every listing reads (light,
 time, gear, camera, orientation…) → a preset — judged on the Winnow row each
 file came from; `develop.autoAll` runs the Auto verbs on many pictures in
-turn; `develop.deliveryPreset` sets the export targets for a use in one word
+turn (`planned: true` for the steps the Auto button runs); `develop.deliveryPreset` sets the export targets for a use in one word
 (`instagram`, `x`, `web`, `archive`, `print`).
 
 Looks are **dosed**, never left at 100 %: a creative look lands at 40 % —

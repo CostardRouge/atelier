@@ -2621,8 +2621,8 @@ export default function PictureWorkbench({
   }, []);
   const toldRef = useRef(told);
   toldRef.current = told;
-  const agentView = useRef({ crop, autoSteps, subjectCrop, clip, statsReady });
-  agentView.current = { crop, autoSteps, subjectCrop, clip, statsReady };
+  const agentView = useRef({ crop, autoSteps, autoPlan, subjectCrop, clip, statsReady });
+  agentView.current = { crop, autoSteps, autoPlan, subjectCrop, clip, statsReady };
   useRegisterCommands('develop-workbench-verbs', [
     {
       id: 'develop.getCrop',
@@ -2680,12 +2680,15 @@ export default function PictureWorkbench({
         'Run the Auto row’s verbs on the open picture, measured on the picture as shot: tone (exposure, contrast, whites, blacks — luminance only, backed off before it burns; it clears the levels an older Auto tone wrote), colour (half the cast of the nearly grey pixels, ±30 at most, refused where nothing is grey), bands (shadows and highlights, read after tone’s exposure when tone is on), own (the eleven sliders from the model learned from the author’s rolls — only while this device holds one), detail (noise and sharpening from the ISO), level (straighten the horizon), upright (converging verticals). A clip takes tone, colour and bands only. Each is a switch: run on a picture where it is already on, it stays on. Answers what each said.',
       params: {
         steps: { type: 'strings', description: 'Any of tone, colour, bands, own, detail, level, upright; all of them when absent.', optional: true },
+        planned: { type: 'boolean', description: 'Run the steps ticked in Settings › Automatic that this picture offers — what the Auto button runs — instead of naming them.', optional: true },
       },
       available: () => (agentView.current.statsReady ? true : 'the open picture is still being measured'),
       run: (p) =>
         asAgent(async () => {
-          const { autoSteps: steps } = agentView.current;
-          const asked = (p.steps as string[] | undefined) ?? steps.map((s) => s.id);
+          const { autoSteps: steps, autoPlan: plan } = agentView.current;
+          const asked = p.planned
+            ? steps.filter((s) => plan.steps.includes(s.id)).map((s) => s.id as string)
+            : ((p.steps as string[] | undefined) ?? steps.map((s) => s.id));
           const unknown = asked.filter((id) => !steps.some((s) => s.id === id));
           if (unknown.length) {
             throw new CommandError('invalid', `no step ${unknown.join(', ')} here — this picture offers ${steps.map((s) => s.id).join(', ')}`);
