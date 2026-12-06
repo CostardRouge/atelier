@@ -21,6 +21,9 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
   Shift moves it finely, a second finger is ignored and Escape mid-drag puts the colour back.
 - Undo counts a drag as ONE step however long you pause during it, and two quick drags as two — it used to cut steps
   by time alone. In every editor, for sliders, the curve, the wheels and the brush.
+- A file dropped where nothing takes files no longer makes the browser open it and leave the app: it is refused, and
+  « Not here » says so. Develop's roll and the galleries' *New* tiles say how many of the dropped files they skipped
+  («1 skipped — not a .roll.json file»), and a tile no longer flickers while a file crosses it.
 
 ## [1.14.0] - 2026-12-06 — Hansa
 

@@ -21,6 +21,7 @@ import SectionRail from '../shared/ui/SectionRail';
 import { DEFAULT_SNAPS } from '../shared/ui/sheet-snap';
 import { useSectionBar } from '../shared/ui/section-rail';
 import { useAppHeight } from '../shared/ui/use-app-height';
+import { useDropGuard } from '../shared/ui/use-drop-guard';
 import { usePinnedDocument } from '../shared/ui/use-pinned-document';
 import { useLayoutMode } from '../shared/ui/use-layout-mode';
 import { useLocalFlag } from '../shared/ui/use-local-flag';
@@ -217,6 +218,10 @@ export default function App() {
   // means "the whole screen" is sized in it rather than in `100dvh`.
   useAppHeight();
 
+  // A file let go where nothing takes it is refused, never opened by the
+  // browser over the app (`use-drop-guard.tsx`).
+  const dropGuard = useDropGuard();
+
   // **A tool screen is an APP, so the document itself must not scroll.**
   // The frame is already `h-dvh` and clips, and in a fixed-size browser that
   // is the end of it — measured at 390×844, `scrollHeight === clientHeight`.
@@ -326,6 +331,7 @@ export default function App() {
 
   return (
     <>
+    {dropGuard}
     {/* The reading pages keep the page scroll and their own rhythm; the only
         thing `viewport-fit=cover` changes for them is that their top margin
         must never be less than a notch, whatever a launch decides to put

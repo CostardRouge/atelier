@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useFileDrop } from '../../shared/ui/use-file-drop';
+import { DropNote } from '../../shared/ui/DropZone';
 import { useAssetLibrary } from '../../shared/library/AssetLibraryContext';
 import { selectedUsableAssets } from '../../shared/library/capabilities';
 import { downloadBlob } from '../../shared/media/save';
@@ -292,31 +294,28 @@ function AtlasCard({
 
 /** The dashed tile that completes the grid, and the drop zone for an atlas file. */
 function NewAtlasTile({ onCreate, onDropFile, ticked }: { onCreate: () => void; onDropFile: (file: File) => void; ticked: number }) {
-  const [over, setOver] = useState(false);
+  // The document file dropped here opens as a new one; anything else is said skipped (`use-file-drop.ts`).
+  const drop = useFileDrop({
+    accept: (f) => /\.json$/i.test(f.name),
+    what: `a ${ATLAS_FILE_EXTENSION} file`,
+    onFiles: (files) => {
+      if (files[0]) onDropFile(files[0]);
+    },
+  });
+  const over = drop.over;
   return (
     <button
       type="button"
       onClick={onCreate}
-      onDragOver={(e) => {
-        if (e.dataTransfer.types.includes('Files')) {
-          e.preventDefault();
-          setOver(true);
-        }
-      }}
-      onDragLeave={() => setOver(false)}
-      onDrop={(e) => {
-        e.preventDefault();
-        setOver(false);
-        const file = Array.from(e.dataTransfer.files).find((f) => /\.json$/i.test(f.name));
-        if (file) onDropFile(file);
-      }}
-      className={`min-h-[12rem] flex flex-col items-center justify-center gap-2 p-6 border-[1.5px] border-dashed rounded-paper-lg bg-transparent cursor-pointer text-center transition-colors ${
+      {...drop.handlers}
+      className={`relative min-h-[12rem] flex flex-col items-center justify-center gap-2 p-6 border-[1.5px] border-dashed rounded-paper-lg bg-transparent cursor-pointer text-center transition-colors ${
         over ? 'border-accent bg-accent-wash text-accent-ink' : 'border-line-strong text-muted hover:border-accent hover:text-accent-ink'
       }`}
     >
       <span className="inline-flex text-2xl">{Icons.plus}</span>
       <span className="text-sm font-semibold">New atlas</span>
       <span className="text-xs">{ticked ? `with the ${ticked} flight${ticked === 1 ? '' : 's'} ticked in the Library` : `or drop a ${ATLAS_FILE_EXTENSION} file here`}</span>
+      {drop.note && <DropNote>{drop.note}</DropNote>}
     </button>
   );
 }
