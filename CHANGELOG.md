@@ -17,8 +17,9 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
   a time instead of redrawing the editor for each one.
 - Develop: the making-of preview plays without redrawing its whole sheet on every frame, so it stays smooth on a
   phone.
-- The suite opens faster: the first download every page waits for is half its size (1.1 MB → 562 kB), the Winnow
-  hand-off screen, the library's picker and the sign-in library now fetched when they are used.
+- The suite opens faster: the first download every page waits for is less than half its size (1.1 MB → 481 kB), the
+  Winnow hand-off screen, the library's picker, the sign-in library and the Sources, Agents and Legal pages now
+  fetched when they are used.
 
 ### Fixed
 
