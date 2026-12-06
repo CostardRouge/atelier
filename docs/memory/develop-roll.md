@@ -248,9 +248,10 @@ a click), left out of every Apply-to-ALL (`otherIds`; an explicit selection
 still reaches it), out of both numbers of `rollProgress` (counted apart as
 `ignored`). (5) The roll's verb is *Export N pictures* over `delivers`, and the
 run plan counts only those. Keys `P` / `U` / `M` — letters, so AZERTY presses
-the same; on the LAYERS tab `P` and `M` are the mask's instead (Pick, mask
-view — #185, `subject-picking.md`), `U` stays the delivery's everywhere, one
-flag on the pure key map (`layersTab`) so the rule is written once. An output instruction, never a rating: nothing goes to Winnow.
+the same, and on EVERY tab since 2026-12-06 (pass E, E3, his pick: a key that
+changed meaning by tab was not learnable) — the mask took `O` (its view) and `K`
+(Pick / Paint), answered on the Layers tab only through one flag on the pure key
+map (`layersTab`); ⇧A presses Auto's switch. An output instruction, never a rating: nothing goes to Winnow.
 **E2, the Export tab's *Pictures* table** (`DeliveryTable.tsx`): one row per
 picture, the WHOLE row the target at 48 px (his words — a box alone is too
 small, on a phone above all), a click giving `toggledDelivery`, `↺` back to

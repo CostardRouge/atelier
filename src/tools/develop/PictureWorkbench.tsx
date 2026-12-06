@@ -2074,6 +2074,11 @@ export default function PictureWorkbench({
           e.preventDefault();
           c.swap();
           return;
+        case 'auto':
+          // ⇧A — the Auto button's own press (a switch: it runs, or turns off).
+          e.preventDefault();
+          void autoAllRef.current.onClick();
+          return;
         case 'level':
           // Auto level from any tab: the same run as the Crop tab's switch,
           // so the switch's memory (and its turning off) is the same.
@@ -3035,7 +3040,7 @@ export default function PictureWorkbench({
             aria-label={`Mask view: ${MASK_VIEW_LABELS[maskView]}`}
             title={
               maskOpen
-                ? `Mask: ${MASK_VIEW_LABELS[maskView]} — click or M for ${MASK_VIEW_LABELS[nextMaskView(maskView)]}${
+                ? `Mask: ${MASK_VIEW_LABELS[maskView]} — click or O for ${MASK_VIEW_LABELS[nextMaskView(maskView)]}${
                     maskView === 'off' ? '; its outline shows by itself while you pick or paint' : ''
                   }`
                 : 'Mask view — open a layer on the Layers tab'

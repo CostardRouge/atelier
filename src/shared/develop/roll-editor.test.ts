@@ -166,15 +166,27 @@ describe('editorKeyAction', () => {
     expect(editorKeyAction(press({ key: 'q' }))).toBeNull();
   });
 
-  it('on the Layers tab, steps the mask view on M and turns Pick on P — U stays the delivery’s', () => {
+  it('on the Layers tab, steps the mask view on O and turns Pick on K — P, M and U stay the delivery’s', () => {
     const layers = { layersTab: true };
-    expect(editorKeyAction(press({ key: 'm', ...layers }))).toBe('mask');
-    expect(editorKeyAction(press({ key: 'M', ...layers }))).toBe('mask');
-    expect(editorKeyAction(press({ key: 'p', ...layers }))).toBe('pick');
+    expect(editorKeyAction(press({ key: 'o', ...layers }))).toBe('mask');
+    expect(editorKeyAction(press({ key: 'O', ...layers }))).toBe('mask');
+    expect(editorKeyAction(press({ key: 'k', ...layers }))).toBe('pick');
+    expect(editorKeyAction(press({ key: 'p', ...layers }))).toBe('deliver');
+    expect(editorKeyAction(press({ key: 'm', ...layers }))).toBe('ignore');
     expect(editorKeyAction(press({ key: 'u', ...layers }))).toBe('deliver-auto');
+    // Off the Layers tab there is no mask: O and K say nothing.
+    expect(editorKeyAction(press({ key: 'o' }))).toBeNull();
+    expect(editorKeyAction(press({ key: 'k' }))).toBeNull();
     // A slider or a field keeps its letters.
-    expect(editorKeyAction(press({ key: 'm', targetTypes: true, ...layers }))).toBeNull();
-    expect(editorKeyAction(press({ key: 'p', repeat: true, ...layers }))).toBeNull();
+    expect(editorKeyAction(press({ key: 'o', targetTypes: true, ...layers }))).toBeNull();
+    expect(editorKeyAction(press({ key: 'k', repeat: true, ...layers }))).toBeNull();
+  });
+
+  it('runs Auto on ⇧A, once per press, and leaves a bare A to the Adjust tab', () => {
+    expect(editorKeyAction(press({ key: 'A', shiftKey: true }))).toBe('auto');
+    expect(editorKeyAction(press({ key: 'A', shiftKey: true, repeat: true }))).toBeNull();
+    expect(editorKeyAction(press({ key: 'a' }))).toEqual({ tab: 'adjust' });
+    expect(editorKeyAction(press({ key: 'A', shiftKey: true, targetTypes: true }))).toBeNull();
   });
 
   it('removes the selection on Delete or Backspace and lets go on Escape, never from a field', () => {

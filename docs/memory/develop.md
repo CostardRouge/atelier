@@ -1033,6 +1033,7 @@ a canvas calls these two and never re-derives the arithmetic; specs in
 ## Pass E — the interface's direct corrections (2026-12-06, `docs/develop-pass-2026-12.md` §2)
 
 - **An error stays until dismissed (E2).** `useTold` gives a third element: `fail(message)` says a line that does NOT fade (role `alert`, a ✕ beside it), `tell` keeps its 2.4 s. **Why**: a fetch that failed or a profile that could not be used vanished before a person who looked away could read it. **How to apply**: a message saying something did NOT happen and needs the person (a fetch, a profile, a patch that cannot be made) goes through `fail`; a report of what a verb did stays `tell`. Auto's own result line is pass A's, left on `tell`.
+- **P and M mean one thing (E3).** `P` / `M` / `U` are the delivery state's on every tab; the mask's view is `O` (Lightroom's overlay letter) and Pick / Paint / Place is `K`, both on the Layers tab only; ⇧A presses Auto's switch (`useAutoAll().onClick`, the button's own — it runs, or turns off), as ⇧L and ⇧C are their verbs'. **Why**: his pick 3.7 — a key whose meaning moved with the tab was learnt twice and misfired once. Detail in `develop-roll.md` and `subject-picking.md`.
 
 ## Moved from the MEMORY.md index (2026-10-22)
 

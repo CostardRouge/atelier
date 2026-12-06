@@ -184,6 +184,7 @@ export type EditorKeyAction =
   | 'swap'
   | 'crop-view'
   | 'level'
+  | 'auto'
   | 'help'
   | 'facts'
   | 'mask'
@@ -229,8 +230,8 @@ const TAB_KEYS: Readonly<Record<string, WorkbenchTab>> = {
  * painted on it, `V` black and white, `S` the band's selection (and ⌘A every
  * shown picture while it is on), `B` the band folded to its rail, `G` the
  * contact sheet, `F` the picture alone, `-` and `=` the thumbnails smaller
- * and larger, `M` the mask's view
- * and `P` Pick / Paint (both on the Layers tab, the caller's rule), ⌘/Ctrl-C and -V
+ * and larger, `P` / `M` / `U` the delivery state, `O` the mask's view
+ * and `K` Pick / Paint (both on the Layers tab, the caller's rule), ⇧A Auto, ⌘/Ctrl-C and -V
  * copy the picture and paste it — the chord is read first, so ⌘C stays copy
  * while a bare `C` opens the crop. Delete or Backspace REMOVES what is selected on
  * the picture (a repair patch) and Escape lets go of it — what each applies
@@ -278,6 +279,9 @@ export function editorKeyAction(press: EditorKeyPress): EditorKeyAction {
   // ⇧L levels the picture — Auto level without opening the Crop tab: the
   // Level row's letter, shifted, as ⇧C is the crop's (his ask, 2026-11-28).
   if (press.shiftKey && (press.key === 'L' || press.key === 'l')) return press.repeat ? null : 'level';
+  // ⇧A runs Auto — the Adjust tab's letter, shifted, as ⇧C and ⇧L are their
+  // verbs' (pass E, E3, his pick of 2026-12-06): the same switch as the button.
+  if (press.shiftKey && (press.key === 'A' || press.key === 'a')) return press.repeat ? null : 'auto';
   if (press.shiftKey) return null;
   if (press.key === 'ArrowLeft') return 'previous';
   if (press.key === 'ArrowRight') return 'next';
@@ -316,17 +320,19 @@ export function editorKeyAction(press: EditorKeyPress): EditorKeyAction {
   if (press.key === 'j' || press.key === 'J') return 'clipping';
   // `V` flips colour ↔ black and white — Lightroom's letter again.
   if (press.key === 'v' || press.key === 'V') return 'mono';
-  // `P` and `M` mean two things, by where the author is (2026-09-23, the
-  // maintainer's merge of #183 and #185): on the LAYERS tab they are the
-  // mask's — `M` steps its view (hidden, outline, fill), `P` turns Pick or
-  // Paint on and off, so a hand on the picture never reaches for the
-  // inspector; everywhere else they are the delivery state's
-  // (`docs/lightroom-gaps.md` §10) — `P` sends ↔ holds, `M` ignores. `U`
-  // puts the picture back on the roll's rule on every tab. Letters, so an
-  // AZERTY board presses the same ones.
-  if (press.key === 'p' || press.key === 'P') return press.layersTab ? 'pick' : 'deliver';
-  if (press.key === 'm' || press.key === 'M') return press.layersTab ? 'mask' : 'ignore';
+  // `P`, `M` and `U` are the delivery state's on every tab
+  // (`docs/lightroom-gaps.md` §10): `P` sends ↔ holds, `M` ignores, `U` puts
+  // the picture back on the roll's rule. The mask has letters of its own
+  // (pass E, E3, his pick of 2026-12-06 — `P` and `M` used to change meaning
+  // on the Layers tab, the 2026-09-23 merge of #183 and #185): `O` steps its
+  // view (hidden, outline, fill — Lightroom's overlay letter), `K` turns Pick
+  // or Paint on and off. Both answer on the Layers tab only (the caller's
+  // rule). Letters, so an AZERTY board presses the same ones.
+  if (press.key === 'p' || press.key === 'P') return 'deliver';
+  if (press.key === 'm' || press.key === 'M') return 'ignore';
   if (press.key === 'u' || press.key === 'U') return 'deliver-auto';
+  if (press.key === 'o' || press.key === 'O') return press.layersTab ? 'mask' : null;
+  if (press.key === 'k' || press.key === 'K') return press.layersTab ? 'pick' : null;
   return null;
 }
 

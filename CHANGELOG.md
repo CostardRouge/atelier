@@ -16,6 +16,8 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
   nothing. Click a slider's number to type a value; a double-click still resets it.
 - Develop: an error — a picture that could not be fetched, a camera profile that cannot be used — now stays on the
   editor's line until you dismiss it with its ✕, instead of fading after two seconds.
+- Develop keys: **P**, **M** and **U** now mean the same on every tab (send ↔ hold, ignore, back to the rule); on the
+  Layers tab the mask's view moved to **O** and Pick / Paint to **K**. New: **⇧A** runs Auto.
 
 ## [1.14.0] - 2026-12-06 — Hansa
 

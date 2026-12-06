@@ -2103,7 +2103,7 @@ Apply-to blocks; Borders starts closed). What a setting does is explained
 behind the small **ⓘ** beside its name rather than under it, so the column
 holds the controls; what a line says about the picture right now — why it
 leaves at this size, the copyright that will be written — stays in the open.
-The **Auto** section is one bar: **Auto** runs the steps ticked in Settings ›
+The **Auto** section is one bar: **Auto** (or **⇧A**) runs the steps ticked in Settings ›
 Automatic, the bar names the verbs that still hold their answer, and its **▾**
 opens every verb on a line of its own, each with its switch. The verbs
 write numbers from the picture *as shot*, so pressing one twice gives the
@@ -2420,8 +2420,8 @@ the two middle bands), its reach, a **core** held at full effect before the
 fade, the **falloff** curve, and its own **invert** (clear at the anchor, full
 at the far end). Where Trips paints a colour, the layer's develop is what
 lands, and its opacity is the strength. A band or a radial can be moved:
-**Place on the picture** (or **P**), then press or drag where it should sit. A new Subject layer starts with
-**Pick** on (**P**): tap the thing you mean and the model finds it at once —
+**Place on the picture** (or **K**), then press or drag where it should sit. A new Subject layer starts with
+**Pick** on (**K**): tap the thing you mean and the model finds it at once —
 a ring turns while it thinks, then what the tap added blinks twice — tap
 again to add to it, tap a marker to take it off. When the model takes in too
 much — the bench the person leans on — switch the picture's **+ Add | −
@@ -2440,7 +2440,7 @@ model was shown) — it refines an edge, and cannot bring back a part the model
 left out. A removed region is cut at the same tolerance and taken out after
 the rest, and no knob asks the model again.
 The mask view is
-one glyph in the picture's bar, beside **A/B** (and **M**): *Hidden*, its
+one glyph in the picture's bar, beside **A/B** (and **O**): *Hidden*, its
 *Outline* or a red *Fill*. Hidden, its outline still shows by itself while you
 pick or paint; Outline or Fill keep it shown, on the Layers tab only. Any layer
 can take a subject **out** of itself (*Except › The subject*): darken the
@@ -2783,8 +2783,8 @@ picture would leave from and at what size), filtered by *Edited*, *Leaving* or
 filter first makes it a batch (every *Picks*, every *Edited*); a picture's
 menu on its cell in the band does the same without leaving the photograph,
 and the band's selection bar does it for several at once. **P** sends or holds the picture on the stage, **U**
-puts it back on the rule (on the Layers tab, **P** and **M** belong to the
-mask instead — Pick and the mask's view). A picture you do not want to work on at all can be
+puts it back on the rule, on every tab (the mask's keys are **K** for Pick and
+**O** for its view). A picture you do not want to work on at all can be
 **ignored** (**M**, or its cell's menu): it never
 leaves, **←/→** step over it, "apply to the other pictures" leaves it alone,
 the band dims it or, from its filter, hides it, and a click still opens it. None of this is a
