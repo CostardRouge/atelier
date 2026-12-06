@@ -553,7 +553,8 @@ export default function PictureWorkbench({
 }) {
   const presets = usePresetBookHost();
   const draft = useDevelopDraft(entry.develop, stack);
-  const [told, tell] = useTold();
+  const [told, tell, toldError] = useTold();
+  const fail = toldError.fail;
   // The Auto row's switches remember their clicks on the develop itself.
   const auto = useAutoMemory({ develop: draft.draft, onPatch: draft.patch, onTold: tell });
   // A CLIP (2026-09-30): played on the stage and developed WHOLE — the global
@@ -969,7 +970,7 @@ export default function PictureWorkbench({
       })
       .catch((err: unknown) => {
         if (!alive) return;
-        tell(`${source.name} could not be fetched: ${err instanceof Error ? err.message : String(err)}`);
+        fail(`${source.name} could not be fetched: ${err instanceof Error ? err.message : String(err)}`);
         if (followingRef.current) setRollOff(true);
         else patchDraft({ base: null, rawGain: null, rawProfile: null });
       });
@@ -1186,8 +1187,8 @@ export default function PictureWorkbench({
   // original), else fetched once and held for the session. Keyed on the id
   // alone, so a list rebuilt around it never restarts a fetch in flight.
   const [deliveredFile, setDeliveredFile] = useState<{ id: string; file: File } | null>(null);
-  const deliver = useRef({ wanted, siblings, origin, tell, onRendition, fromRoll });
-  deliver.current = { wanted, siblings, origin, tell, onRendition, fromRoll };
+  const deliver = useRef({ wanted, siblings, origin, fail, onRendition, fromRoll });
+  deliver.current = { wanted, siblings, origin, fail, onRendition, fromRoll };
   // The fetch under way for a row of THIS picture, so choosing another row —
   // the proxy back, after a gigabyte rush was asked for by mistake — lets go
   // of it. Through `fetchHeld` (2026-09-30) a reader that lets go detaches
@@ -1229,7 +1230,7 @@ export default function PictureWorkbench({
         // Let go on purpose (another row chosen): nothing to say, and the
         // choice already moved. Anything else is said and the row cleared.
         if (controller.signal.aborted) return;
-        deliver.current.tell(`${row.name} could not be fetched: ${err instanceof Error ? err.message : String(err)}`);
+        deliver.current.fail(`${row.name} could not be fetched: ${err instanceof Error ? err.message : String(err)}`);
         // The roll's file is let go for this visit; a picture's own choice is cleared.
         if (deliver.current.fromRoll) setRollOff(true);
         else deliver.current.onRendition(null);
@@ -1468,7 +1469,7 @@ export default function PictureWorkbench({
       } else {
         const dcp = await dcpProfile(choice.hash);
         if (!dcp) {
-          tell('That camera profile is not on this device');
+          fail('That camera profile is not on this device');
           return;
         }
         const name = choice.name ?? dcp.name ?? 'Camera profile';
@@ -1476,7 +1477,7 @@ export default function PictureWorkbench({
         white = whiteThroughDcp(rawWhite, dcp);
       }
       if (!next) {
-        tell('This picture’s colour data cannot resolve that profile');
+        fail('This picture’s colour data cannot resolve that profile');
         return;
       }
       const wb = draft.draft.rawWb;
@@ -1718,12 +1719,12 @@ export default function PictureWorkbench({
       if (!spot || !field) return;
       const made = dustPatch(field, spot, newPatchId, repairToolRef.current.feather);
       if (!made) {
-        tell('that spot sits where no neighbour can be borrowed from — place a patch by hand');
+        fail('that spot sits where no neighbour can be borrowed from — place a patch by hand');
         return;
       }
       setRepairDraft((list) => (list.length >= MAX_PATCHES ? list : [...list, made]));
     },
-    [spots, field, tell],
+    [spots, field, fail],
   );
   const healAllSpots = useCallback(() => {
     if (!spots || !field) return;
@@ -2892,11 +2893,26 @@ export default function PictureWorkbench({
               : null
           }
         />
-        {told && (
-          <span className="flex-none font-mono text-xs text-accent-ink" role="status">
-            · {told}
-          </span>
-        )}
+        {told &&
+          (toldError.error ? (
+            // An error stays until dismissed (E2): it is said, then kept.
+            <span className="flex-none inline-flex items-center gap-1 font-mono text-xs text-accent-ink" role="alert">
+              · {told}
+              <button
+                type="button"
+                onClick={toldError.dismiss}
+                aria-label="Dismiss"
+                title="Dismiss"
+                className="relative inline-grid place-items-center w-5 h-5 rounded-[6px] text-muted hover:text-ink hover:bg-paper-2 cursor-pointer touch-halo [&>svg]:w-3 [&>svg]:h-3"
+              >
+                {Icons.close}
+              </button>
+            </span>
+          ) : (
+            <span className="flex-none font-mono text-xs text-accent-ink" role="status">
+              · {told}
+            </span>
+          ))}
       </div>
   );
   // Where the verbs stand: in the column's flow, floating over the picture
@@ -3249,7 +3265,7 @@ export default function PictureWorkbench({
                   onLoad={(file) =>
                     void addDcp(file).then((added) => {
                       if (added.ok) void chooseProfile({ hash: added.hash, name: added.name });
-                      else tell(added.reason);
+                      else fail(added.reason);
                     })
                   }
                   onForget={(hash) => void forgetDcp(hash).then(() => tell('Forgotten on this device — the pictures that chose it keep its matrix'))}
