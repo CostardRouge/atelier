@@ -42,6 +42,7 @@ import { readHeadProfile, readProfileCurve } from '../../shared/develop/profile-
 import { profileCurvePoints } from '../../shared/develop/base-curve';
 import type { CurvePoint } from '../../shared/develop/curves';
 import { measureBaseCurve } from '../../shared/develop/measure-base-curve';
+import type { BaseCurveFit } from '../../shared/develop/base-curve-fit';
 import type { HalfImage } from '../../shared/render/half-image';
 import { CHOICE_WORDS, followsRoll, resolveRollChoice, roleOfRow, rollChoiceFor, type ChoiceRole, type RollChoice } from '../../shared/develop/roll-choice';
 import {
@@ -206,7 +207,7 @@ import {
   whiteThroughDcp,
   type RawProfile,
 } from '../../shared/raw/dng-color';
-import { addDcp, dcpProfile, forgetDcp, useVaultVersion } from '../../shared/raw/profile-vault';
+import { addDcp, dcpProfile, forgetDcp, useVaultVersion, type AddResult } from '../../shared/raw/profile-vault';
 import type { DngProfile } from '../../shared/exif/dng-profile';
 import CameraProfilePanel from './CameraProfilePanel';
 import { describePostVignette, samePostVignette, type PostCropVignette } from '../../shared/render/post-vignette';
@@ -1425,17 +1426,21 @@ export default function PictureWorkbench({
     const { file: measured, half, gain } = sensorDecode;
     measuringFor.current = measured;
     let alive = true;
-    void measureBaseCurve(measured, half, rawGain ?? gain).then((fit) => {
-      if (!alive) return;
-      measuringFor.current = null;
-      if (fit.ok) {
-        patchDraft({ baseCurve: { kind: 'auto', points: fit.points, error: fit.error } });
-        tell(`Auto curve · measured on this file’s render · ${fit.error.toFixed(1)} code${fit.error === 1 ? '' : 's'} off`);
-      } else {
-        patchDraft({ baseCurve: { kind: 'standard' } });
-        tell(`No Auto curve: ${fit.reason} — Standard instead`);
-      }
-    });
+    // A throw (a canvas refused on a phone short of memory) is a failed fit:
+    // unanswered, it was an unhandled rejection and the curve stayed unmeasured, unsaid.
+    void measureBaseCurve(measured, half, rawGain ?? gain)
+      .catch((): BaseCurveFit => ({ ok: false, reason: 'its render could not be read here' }))
+      .then((fit) => {
+        if (!alive) return;
+        measuringFor.current = null;
+        if (fit.ok) {
+          patchDraft({ baseCurve: { kind: 'auto', points: fit.points, error: fit.error } });
+          tell(`Auto curve · measured on this file’s render · ${fit.error.toFixed(1)} code${fit.error === 1 ? '' : 's'} off`);
+        } else {
+          patchDraft({ baseCurve: { kind: 'standard' } });
+          tell(`No Auto curve: ${fit.reason} — Standard instead`);
+        }
+      });
     return () => {
       alive = false;
       measuringFor.current = null;
@@ -1811,9 +1816,11 @@ export default function PictureWorkbench({
     const t = window.setTimeout(() => {
       const image = delivered();
       if (!image) return;
-      void framedThumbnail(image, source.width, source.height, aspectRatio, framingDraft, border).then((baked) => {
-        if (baked) callbacks.current.onSnapshot(baked.blob, baked.aspect);
-      });
+      void framedThumbnail(image, source.width, source.height, aspectRatio, framingDraft, border)
+        .catch(() => null)
+        .then((baked) => {
+          if (baked) callbacks.current.onSnapshot(baked.blob, baked.aspect);
+        });
     }, SNAPSHOT_DELAY_MS);
     return () => window.clearTimeout(t);
   }, [source, cube, delivered, aspectRatio, framingDraft, border]);
@@ -3251,10 +3258,12 @@ export default function PictureWorkbench({
                   missing={Boolean(chosenDcp) && activeDcp === null}
                   onChoose={(id) => void chooseProfile(id === 'file' ? 'file' : { hash: id })}
                   onLoad={(file) =>
-                    void addDcp(file).then((added) => {
-                      if (added.ok) void chooseProfile({ hash: added.hash, name: added.name });
-                      else tell(added.reason);
-                    })
+                    void addDcp(file)
+                      .catch((): AddResult => ({ ok: false, reason: `${file.name} could not be read` }))
+                      .then((added) => {
+                        if (added.ok) void chooseProfile({ hash: added.hash, name: added.name });
+                        else tell(added.reason);
+                      })
                   }
                   onForget={(hash) => void forgetDcp(hash).then(() => tell('Forgotten on this device — the pictures that chose it keep its matrix'))}
                 />
