@@ -9,6 +9,8 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 
 ## [Unreleased]
 
+## [1.14.0] - 2026-12-06 — Hansa
+
 ### Added
 
 - Open in Atelier: the screen now says what stayed in Winnow and why — « Left in Winnow: 46 already in «Noosa edits»
