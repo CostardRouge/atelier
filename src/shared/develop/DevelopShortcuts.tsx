@@ -18,7 +18,7 @@ const GROUPS: readonly ShortcutGroup[] = [
       { keys: '↑ / ↓', what: 'on a grid — the band pulled up, a column, the contact sheet — the nearest picture in the row above or below, keeping its column while you go on; rows with nothing to work on are stepped over' },
       { keys: 'Z', what: 'closer, or back to the fit' },
       { keys: '⌘ = · ⌘ − · ⌘ 0 · ⌘ 1', what: 'zoom in, out, to the fit, to 100 % — the picture’s, never the page’s (Ctrl off a Mac)' },
-      { keys: 'wheel · pinch', what: 'zoom about the pointer, to 4000 %' },
+      { keys: 'wheel · pinch', what: 'a mouse’s notch, the pinch or ⌘ + wheel zoom about the pointer, to 4000 %; a trackpad’s two fingers and the middle button move a zoomed picture, on the Crop tab too — settings › Wheel says otherwise for this device' },
       { keys: 'drag', what: 'pan, once the picture is zoomed' },
       { keys: 'Space held', what: 'on a photograph, the hand: drag moves a zoomed picture over any tool; the middle button does on a clip too' },
       { keys: 'swipe', what: 'at the fit with A/B off, the picture before or after this one — a flick, or past a quarter of the stage; a sideways trackpad sweep does the same, and the roll’s ends resist' },

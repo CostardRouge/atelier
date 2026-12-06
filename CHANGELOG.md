@@ -20,6 +20,11 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 - Develop: **⌘ = · ⌘ − · ⌘ 0 · ⌘ 1** (Ctrl off a Mac) zoom the picture in, out, to the fit and to 100 % instead of
   zooming the whole page; on the Crop tab they zoom the crop's view.
 
+### Changed
+
+- Develop's Crop tab: a trackpad's two-finger glide and the middle button move a zoomed view instead of zooming it, as
+  on the Develop tab; a mouse's notch and the pinch still zoom, and the **Wheel** preference applies.
+
 ### Fixed
 
 - Develop and every stage that zooms: a mouse wheel zooms at least ×1.15 a notch, even where macOS turns a slow notch into a few
