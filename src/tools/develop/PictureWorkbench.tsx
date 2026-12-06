@@ -23,7 +23,7 @@ import DevelopMixer from '../../shared/develop/DevelopMixer';
 import { straightMono } from '../../shared/develop/mixer';
 import DevelopGrading from '../../shared/develop/DevelopGrading';
 import DevelopSliders from '../../shared/develop/DevelopSliders';
-import DevelopViewport from '../../shared/develop/DevelopViewport';
+import DevelopViewport, { StageFacts } from '../../shared/develop/DevelopViewport';
 import {
   DEFAULT_DEVELOP,
   appliedProfile,
@@ -2807,6 +2807,17 @@ export default function PictureWorkbench({
       disabled: cropToView ? undefined : 'Zoom in first — the view already shows the whole crop',
       onSelect: () => cropToView?.(),
     },
+    // The facts over the picture had a key (I) and no button: a phone had no
+    // way to them (pass E, E5). The view's panel holds them at every width.
+    {
+      kind: 'switch',
+      id: 'facts',
+      label: 'Facts',
+      text: factsOn ? 'Shown' : 'Hidden',
+      on: factsOn,
+      title: 'The exposure as shot, then this develop, over the picture (I)',
+      onToggle: () => setFactsOn(!factsOn),
+    },
     // On a phone the bar cannot hold the zoom pill and the whole well (a
     // 390 px screen lost Focus and Keys off its right edge): the view's own
     // two verbs join the view's panel there, and leave the well.
@@ -3119,6 +3130,11 @@ export default function PictureWorkbench({
           // What is switched off rides ABOVE the verbs here: the picture's own
           // bottom corner lies under the band and the shell's bar.
           <div className="absolute inset-x-2 z-20 bottom-[calc(var(--shell-bar-h,0px)+var(--band-h,0px)+16px)] flex flex-col items-start gap-2 pointer-events-none">
+            {(shotLine || (facts && facts.length > 0)) && (
+              <div className="max-w-[80%] flex flex-col items-start gap-0.5" role="status">
+                <StageFacts shot={shotLine} facts={facts} />
+              </div>
+            )}
             <ParkedPill />
             <div className="flex w-full pointer-events-none [&>*]:pointer-events-auto">{verbsNode}</div>
           </div>
@@ -3135,8 +3151,8 @@ export default function PictureWorkbench({
           // side — drawn from their cells, paged by a swipe with A/B off.
           deck={neighbours ? { offset: deck.offset, settling: deck.settling, previous: neighbours.previous, next: neighbours.next } : null}
           still={still}
-          facts={facts}
-          shot={shotLine}
+          facts={verbsPlace === 'float' ? null : facts}
+          shot={verbsPlace === 'float' ? null : shotLine}
           // B of « C + B »: drawn OVER the picture, at the top, so the bar
           // above it never gains a control and nothing slides under a pointer.
           offer={

@@ -35,7 +35,7 @@ const GROUPS: readonly ShortcutGroup[] = [
       { keys: '/ · the A/B pill', what: 'the divider on or off — it stays where you left it from picture to picture, and a mask tool suspends it on its own' },
       { keys: 'I', what: 'the facts — the exposure as shot, then this develop — over the picture' },
       { keys: 'V', what: 'black and white ↔ colour — the colour mixer is kept either way' },
-      { keys: 'J · blacks / whites', what: 'paint what is clipped — red gone to white, blue gone to black; the pixel under the pointer is read under the histogram' },
+      { keys: 'J · ◤ ◥', what: 'paint what is clipped — red gone to white, blue gone to black; the pixel under the pointer is read under the histogram' },
     ],
   },
   {

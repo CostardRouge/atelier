@@ -736,25 +736,7 @@ export default function DevelopViewport({
           className="absolute bottom-2 left-2.5 max-w-[60%] pointer-events-none flex flex-col items-start gap-0.5"
           role="status"
         >
-          {shot && (
-            <span className="font-mono text-2xs text-ink bg-surface/84 rounded-[0.25rem] border-l-2 border-accent pl-1.5 pr-1.5 py-0.5 leading-snug">
-              {shot}
-            </span>
-          )}
-          {shot && facts && facts.length > 0 && (
-            // The rule only exists to separate two things: with one family on
-            // the picture there is nothing to divide, and a floating hairline
-            // over a photograph is noise.
-            <span aria-hidden className="self-stretch h-px bg-surface/50 my-0.5" />
-          )}
-          {(facts ?? []).map((line) => (
-            <span
-              key={line}
-              className="font-mono text-2xs text-ink-soft bg-surface/84 rounded-[0.25rem] px-1.5 py-0.5 leading-snug"
-            >
-              {line}
-            </span>
-          ))}
+          <StageFacts shot={shot} facts={facts} />
           {parked}
         </div>
       )}
@@ -935,5 +917,33 @@ function BeforeLabel({ menu }: { menu: BeforeMenu }) {
         />
       )}
     </span>
+  );
+}
+
+/**
+ * The picture's facts as the stage draws them — the camera's line, a rule,
+ * then this develop's — on their own so a phone's floating verbs can carry
+ * them above the band (pass E, E5: the stage's bottom corner lies under it).
+ */
+export function StageFacts({ shot, facts }: { shot?: string | null; facts?: readonly string[] | null }) {
+  return (
+    <>
+      {shot && (
+        <span className="font-mono text-2xs text-ink bg-surface/84 rounded-[0.25rem] border-l-2 border-accent pl-1.5 pr-1.5 py-0.5 leading-snug">
+          {shot}
+        </span>
+      )}
+      {shot && facts && facts.length > 0 && (
+        // The rule only exists to separate two things: with one family on
+        // the picture there is nothing to divide, and a floating hairline
+        // over a photograph is noise.
+        <span aria-hidden className="self-stretch h-px bg-surface/50 my-0.5" />
+      )}
+      {(facts ?? []).map((line) => (
+        <span key={line} className="font-mono text-2xs text-ink-soft bg-surface/84 rounded-[0.25rem] px-1.5 py-0.5 leading-snug">
+          {line}
+        </span>
+      ))}
+    </>
   );
 }

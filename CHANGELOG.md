@@ -20,6 +20,9 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
   Layers tab the mask's view moved to **O** and Pick / Paint to **K**. New: **⇧A** runs Auto.
 - Secondary and quiet text across the suite is darker (lighter at night), so every caption, count and hint reads at
   4.5:1 or better on the paper — the paper itself is unchanged.
+- Develop on a phone: the picture's **facts** have a switch in the zoom menu (the `I` key's, for a finger) and now
+  show above the controls instead of under the band; the histogram's clipping switch is ◤ / ◥ at either end, with the
+  share clipped beside it, and is easy to hit with a finger.
 
 ## [1.14.0] - 2026-12-06 — Hansa
 

@@ -44,8 +44,10 @@ function ReadoutLine({ store }: { store: ReadoutStore }) {
  * white. The shape is scaled on its inner bins (`channelShapes`), so a sky
  * blown out does not flatten the rest; the clip marks are what say it.
  *
- * Where the host can paint the clipping ON the picture (`onClipping`), the two
- * end words are that switch — Lightroom's triangles — and the J key its
+ * Each end is Lightroom's triangle — ◤ for the blacks, ◥ for the whites —
+ * with the share clipped beside it when there is one. Where the host can paint
+ * the clipping ON the picture (`onClipping`), the two triangles are that
+ * switch, grabbed on 44 px under a finger (pass E, E5), and the J key its
  * shortcut; where it hands a `readout`, the pixel under the pointer is said
  * between them. Shared by the modal and the Develop tool.
  */
@@ -70,12 +72,24 @@ export default function DevelopHistogram({
     ? `RGB histogram${blacks ? `, ${blacks} crushed to black` : ''}${whites ? `, ${whites} clipped to white` : ''}`
     : 'RGB histogram, not read yet';
 
-  const blackText = blacks ? `blacks ${blacks}` : 'blacks —';
-  const whiteText = whites ? `whites ${whites}` : 'whites —';
+  const blackText = (
+    <>
+      <span aria-hidden="true">◤</span>
+      {blacks && <span>{blacks}</span>}
+    </>
+  );
+  const whiteText = (
+    <>
+      {whites && <span>{whites}</span>}
+      <span aria-hidden="true">◥</span>
+    </>
+  );
+  const blackName = blacks ? `Blacks: ${blacks} crushed` : 'Blacks: none crushed';
+  const whiteName = whites ? `Whites: ${whites} clipped` : 'Whites: none clipped';
   const endClass = (lit: boolean, tone: 'info' | 'accent') =>
-    `${lit ? (tone === 'info' ? 'text-info' : 'text-accent-ink') : 'text-faint'} shrink-0`;
-  const switchClass = `rounded-sm underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent ${
-    clipping ? 'underline decoration-2' : ''
+    `${lit ? (tone === 'info' ? 'text-info' : 'text-accent-ink') : 'text-faint'} shrink-0 inline-flex items-center gap-1`;
+  const switchClass = `relative touch-halo px-1 -mx-1 py-0.5 -my-0.5 rounded-sm cursor-pointer hover:bg-paper-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent ${
+    clipping ? 'bg-line-strong/60' : ''
   }`;
   const switchTitle = clipping
     ? 'Hide the clipping on the picture (J)'
@@ -121,13 +135,16 @@ export default function DevelopHistogram({
             type="button"
             className={`${endClass(Boolean(blacks), 'info')} ${switchClass}`}
             aria-pressed={clipping}
-            title={switchTitle}
+            aria-label={blackName}
+            title={`${blackName} — ${switchTitle}`}
             onClick={onClipping}
           >
             {blackText}
           </button>
         ) : (
-          <span className={endClass(Boolean(blacks), 'info')}>{blackText}</span>
+          <span className={endClass(Boolean(blacks), 'info')} title={blackName}>
+            {blackText}
+          </span>
         )}
         {readout && <ReadoutLine store={readout} />}
         {onClipping ? (
@@ -135,13 +152,16 @@ export default function DevelopHistogram({
             type="button"
             className={`${endClass(Boolean(whites), 'accent')} ${switchClass}`}
             aria-pressed={clipping}
-            title={switchTitle}
+            aria-label={whiteName}
+            title={`${whiteName} — ${switchTitle}`}
             onClick={onClipping}
           >
             {whiteText}
           </button>
         ) : (
-          <span className={endClass(Boolean(whites), 'accent')}>{whiteText}</span>
+          <span className={endClass(Boolean(whites), 'accent')} title={whiteName}>
+            {whiteText}
+          </span>
         )}
       </div>
     </div>

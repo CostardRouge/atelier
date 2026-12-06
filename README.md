@@ -2081,7 +2081,7 @@ roll, like the line; on a picture where nothing of it is set the left side
 is as shot until one is. The Trips and Studio sheets have the same label.
 The histogram draws the
 three channels apart, so a sky whose red alone has gone is seen; **J** — or
-a click on its *blacks* / *whites* — paints on the picture what has gone to
+a click on its ◤ / ◥ at either end, with the share clipped beside it — paints on the picture what has gone to
 white (red) and to black (blue), and the pixel under the pointer is read
 under the strip as the file will hold it (`R 212 · G 180 · B 96`, or
 *clipped to white*). The Trips and Studio sheets have the same strip and the
