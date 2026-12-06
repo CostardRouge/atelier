@@ -2145,11 +2145,16 @@ export default function PictureWorkbench({
     const onUp = (e: KeyboardEvent) => {
       if (e.key === '\\') keyState.current.picture.setHolding(false);
     };
+    // The window lost the keyboard while `\` was held (⌘-Tab away): its keyup
+    // goes to another window, and the picture must not stay «as shot».
+    const onBlur = () => keyState.current.picture.setHolding(false);
     window.addEventListener('keydown', onDown);
     window.addEventListener('keyup', onUp);
+    window.addEventListener('blur', onBlur);
     return () => {
       window.removeEventListener('keydown', onDown);
       window.removeEventListener('keyup', onUp);
+      window.removeEventListener('blur', onBlur);
     };
   }, []);
 

@@ -17,6 +17,7 @@ import {
 import { zoomLabel, type ZoomControls } from './stage-zoom';
 import { useZoomGestures } from './use-zoom-gestures';
 import { useWheelPreference } from './wheel-preference';
+import { useDevicePixelRatio } from './use-device-pixel-ratio';
 import { SpaceHand, describeSpaceKey } from './space-hand';
 import type { DragHandler, DragStart } from './zoom-gestures';
 
@@ -145,7 +146,9 @@ export function usePictureZoom({
   hand.current ??= new SpaceHand();
 
   const content = useMemo(() => containedSize(natural, viewport), [natural, viewport]);
-  const dpr = typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1;
+  // Re-read when the window moves to another display (`useDevicePixelRatio`):
+  // 1:1 on a Retina laptop is not 1:1 on the monitor beside it.
+  const dpr = useDevicePixelRatio();
   // Where 1:1 falls, and how far past it the view may go. The ceiling used to
   // BE 1:1, which stopped a develop well short of what a photographer inspects
   // at — 4000 % is Lightroom's, and `onePixel` is what tells the viewport when

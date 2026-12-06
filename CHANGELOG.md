@@ -29,6 +29,10 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 
 ### Fixed
 
+- Develop: holding `\` to see the picture as shot no longer sticks when you switch to another window mid-hold; 100 %
+  stays one pixel of the picture per pixel of the screen when the window moves to a display of another density; a pan
+  cut short by the browser (the pointer taken elsewhere) ends instead of carrying on at the next press.
+
 - Develop and every stage that zooms: a mouse wheel zooms at least ×1.15 a notch, even where macOS turns a slow notch into a few
   pixels, and a trackpad glide is told from a wheel once per movement — a flick no longer turns into a zoom halfway.
   Firefox's wheel (counted in lines) zooms at the same speed as the others.

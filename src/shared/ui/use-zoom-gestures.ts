@@ -113,6 +113,13 @@ export function useZoomGestures({
     };
     const onUp = (e: PointerEvent) => machine.onUp(read(e), false);
     const onCancel = (e: PointerEvent) => machine.onUp(read(e), true);
+    // The element lost the capture it held without a lift reaching it (it left
+    // the DOM's hit path, another element took the pointer): the drag ends as
+    // a cancel, or the next press finds a drag still in flight. A child's own
+    // capture lost to this element bubbles here too and is not ours to read.
+    const onLost = (e: PointerEvent) => {
+      if (e.target === el) machine.onUp(read(e), true);
+    };
 
     const unblock = blockNativeZoom(el);
     el.addEventListener('wheel', onWheel, { passive: false });
@@ -120,7 +127,9 @@ export function useZoomGestures({
     el.addEventListener('pointermove', onMove, capture);
     el.addEventListener('pointerup', onUp, capture);
     el.addEventListener('pointercancel', onCancel, capture);
+    el.addEventListener('lostpointercapture', onLost);
     return () => {
+      el.removeEventListener('lostpointercapture', onLost);
       unblock();
       el.removeEventListener('wheel', onWheel);
       el.removeEventListener('pointerdown', onDown, capture);
