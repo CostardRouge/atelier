@@ -1,4 +1,4 @@
-import * as oauth from 'oauth4webapi';
+import type * as OAuth from 'oauth4webapi';
 import { SCOPE, SESAME_CLIENT_ID, SESAME_ISSUER, STOCKAGE_URL } from './config';
 
 /**
@@ -47,10 +47,23 @@ interface Pending {
   returnTo: string;
 }
 
-const client: oauth.Client = { client_id: SESAME_CLIENT_ID };
-const clientAuth = oauth.None();
+const client: OAuth.Client = { client_id: SESAME_CLIENT_ID };
+
+/**
+ * The protocol's library, fetched on the first sign-in, refresh or sign-out:
+ * this module is read at boot (`main.tsx`) and by the shell, and imported
+ * statically it put ~20 kB on the entry chunk for a page load that, nine
+ * times in ten, never speaks to Sésame (pass D).
+ */
+let library: Promise<typeof OAuth> | null = null;
+const oauthLibrary = (): Promise<typeof OAuth> =>
+  (library ??= import('oauth4webapi').catch((err: unknown) => {
+    // A chunk that did not come (offline, a deploy) is asked again next time.
+    library = null;
+    throw err;
+  }));
 const listeners = new Set<() => void>();
-let server: Promise<oauth.AuthorizationServer> | null = null;
+let server: Promise<OAuth.AuthorizationServer> | null = null;
 let cache: SesameSession | null | undefined;
 let lastProblem: string | null = null;
 
@@ -123,12 +136,12 @@ export function subscribeSesameSession(listener: () => void): () => void {
   };
 }
 
-function authorizationServer(): Promise<oauth.AuthorizationServer> {
+function authorizationServer(): Promise<OAuth.AuthorizationServer> {
   if (!server) {
     const issuer = new URL(SESAME_ISSUER);
-    server = oauth
-      .discoveryRequest(issuer, { algorithm: 'oidc' })
-      .then((response) => oauth.processDiscoveryResponse(issuer, response));
+    server = oauthLibrary().then((oauth) =>
+      oauth.discoveryRequest(issuer, { algorithm: 'oidc' }).then((response) => oauth.processDiscoveryResponse(issuer, response)),
+    );
     // A failed discovery (Sésame down) must not stick for the page's life.
     server.catch(() => {
       server = null;
@@ -144,7 +157,7 @@ export function redirectUri(): string {
 
 const resource = (): Record<string, string> => ({ resource: STOCKAGE_URL });
 
-function sessionFrom(tokens: oauth.TokenEndpointResponse, previous: SesameSession | null): SesameSession {
+function sessionFrom(oauth: typeof OAuth, tokens: OAuth.TokenEndpointResponse, previous: SesameSession | null): SesameSession {
   const claims = oauth.getValidatedIdTokenClaims(tokens);
   const sub = claims?.sub ?? previous?.sub;
   if (!sub) throw new Error('Sésame answered without saying who signed in');
@@ -162,6 +175,7 @@ function sessionFrom(tokens: oauth.TokenEndpointResponse, previous: SesameSessio
 export async function signInWithSesame(returnTo: string = location.hash): Promise<void> {
   const as = await authorizationServer();
   if (!as.authorization_endpoint) throw new Error('Sésame does not say where to sign in');
+  const oauth = await oauthLibrary();
   const verifier = oauth.generateRandomCodeVerifier();
   const state = oauth.generateRandomState();
   const pending: Pending = { verifier, state, returnTo: safeReturn(returnTo) };
@@ -206,11 +220,12 @@ export async function completeSesameReturn(): Promise<void> {
     if (!pending?.verifier) throw new Error('This sign-in was not started from this tab');
     landing = safeReturn(pending.returnTo);
     const as = await authorizationServer();
+    const oauth = await oauthLibrary();
     const params = oauth.validateAuthResponse(as, client, new URL(location.href), pending.state);
-    const response = await oauth.authorizationCodeGrantRequest(as, client, clientAuth, params, redirectUri(), pending.verifier, {
+    const response = await oauth.authorizationCodeGrantRequest(as, client, oauth.None(), params, redirectUri(), pending.verifier, {
       additionalParameters: resource(),
     });
-    save(sessionFrom(await oauth.processAuthorizationCodeResponse(as, client, response), null));
+    save(sessionFrom(oauth, await oauth.processAuthorizationCodeResponse(as, client, response), null));
     lastProblem = null;
   } catch (err) {
     lastProblem = err instanceof Error ? err.message : String(err);
@@ -239,11 +254,12 @@ async function refresh(): Promise<SesameSession | null> {
     return null;
   }
   const as = await authorizationServer();
-  const response = await oauth.refreshTokenGrantRequest(as, client, clientAuth, stored.refreshToken, {
+  const oauth = await oauthLibrary();
+  const response = await oauth.refreshTokenGrantRequest(as, client, oauth.None(), stored.refreshToken, {
     additionalParameters: resource(),
   });
   try {
-    const next = sessionFrom(await oauth.processRefreshTokenResponse(as, client, response), stored);
+    const next = sessionFrom(oauth, await oauth.processRefreshTokenResponse(as, client, response), stored);
     save(next);
     return next;
   } catch (err) {
@@ -281,7 +297,8 @@ export async function signOutOfSesame(): Promise<void> {
   if (!current?.refreshToken) return;
   try {
     const as = await authorizationServer();
-    await oauth.processRevocationResponse(await oauth.revocationRequest(as, client, clientAuth, current.refreshToken));
+    const oauth = await oauthLibrary();
+    await oauth.processRevocationResponse(await oauth.revocationRequest(as, client, oauth.None(), current.refreshToken));
   } catch {
     // Signed out here all the same.
   }

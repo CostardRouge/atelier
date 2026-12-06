@@ -1,8 +1,7 @@
-import { Suspense, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState, type CSSProperties } from 'react';
 import AssetSidebar from './AssetSidebar';
 import LoadingState from '../shared/ui/LoadingState';
 import SourcesScreen from './SourcesScreen';
-import HandoffScreen from './HandoffScreen';
 import AgentsGuide from './AgentsGuide';
 import LegalNotice from './LegalNotice';
 import ErrorBoundary from './ErrorBoundary';
@@ -34,6 +33,11 @@ import { useMediaActions } from '../shared/sources/media-scope';
 import { ShellExtrasProvider, useShellChrome } from '../shared/ui/shell-chrome';
 import { THEME_COLORS } from '../shared/ui/theme';
 import { useShellExtrasValue } from './shell-extras';
+
+// A chunk of its own: it routes media into a roll, a project or a trip, so it
+// reads all three document models — which the entry must never carry
+// (`deployment.md`; statically imported it put ~435 kB on the entry, pass D).
+const HandoffScreen = lazy(() => import('./HandoffScreen'));
 
 /**
  * Whether the library column is collapsed to its rail, remembered PER SIZE.
@@ -123,7 +127,9 @@ export default function App() {
       ) : legalPath ? (
         <LegalNotice />
       ) : handoffPath ? (
-        <HandoffScreen query={path.includes('?') ? path.slice(path.indexOf('?') + 1) : ''} />
+        <Suspense fallback={<LoadingState label="Opening what Winnow sent…" className="flex-1" />}>
+          <HandoffScreen query={path.includes('?') ? path.slice(path.indexOf('?') + 1) : ''} />
+        </Suspense>
       ) : (
         <Suspense
           fallback={
