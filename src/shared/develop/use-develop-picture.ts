@@ -2055,6 +2055,8 @@ export function useDevelopPicture({
   const view = usePictureZoom({
     natural,
     resetKey: source,
+    // Space held is the hand on a still; on a clip Space is the transport.
+    spaceHand: Boolean(source) && !video,
     claim: (target) => wipeClaims(target, zoomedRef.current, freeRef.current, armedRef.current),
     drag: (start) => {
       if (!freeRef.current) return null;
@@ -2408,8 +2410,9 @@ export function useDevelopPicture({
   const handlers: DevelopPicture['handlers'] = {
     onPointerDown: (e) => {
       // The middle button is the zoom machine's pan (`handPan`), over any
-      // tool: never a stroke, a pick, a wipe or a hold.
-      if (e.pointerType === 'mouse' && e.button === 1) return;
+      // tool: never a stroke, a pick, a wipe or a hold — nor the primary one
+      // while Space holds the hand.
+      if ((e.pointerType === 'mouse' && e.button === 1) || view.handHeld) return;
       const touch = e.pointerType === 'touch';
       if (touch) fingers.current += 1;
       // A second finger is the pinch's (`onTakeover`), never a wipe — nor a hold.

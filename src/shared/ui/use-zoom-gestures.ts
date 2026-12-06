@@ -65,6 +65,7 @@ export function useZoomGestures({
         onPinch: (on) => live.current.onPinch?.(on),
         onGesture: () => live.current.onGesture?.(),
         onDragging: (on) => live.current.onDragging?.(on),
+        handHeld: () => live.current.handHeld?.() ?? false,
         capture: (id) => {
           try {
             el.setPointerCapture(id);

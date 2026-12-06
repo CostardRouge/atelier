@@ -367,3 +367,34 @@ describe('the wheel preference under handPan (pass B3)', () => {
     expect(pans[pans.length - 1]).toEqual(['pan', -40, 0, 100, 80, 'wheel']);
   });
 });
+
+describe('the hand held (Space, pass B4)', () => {
+  it('pans a primary press without asking the surface while the hand is held', () => {
+    let held = true;
+    let asked = 0;
+    const h = harness({
+      handHeld: () => held,
+      drag: () => {
+        asked += 1;
+        return null;
+      },
+    });
+    const m = new ZoomGestureMachine(h.target, { handPan: true });
+    expect(m.onDown(mouse(10, 10, 0))).toBe(true);
+    m.onMove(mouse(30, 10, 16));
+    m.onUp(mouse(30, 10, 32));
+    expect(asked).toBe(0);
+    expect(h.only('pan')).toHaveLength(1);
+    held = false;
+    expect(m.onDown(mouse(10, 10, 100))).toBe(false);
+    expect(asked).toBe(1);
+  });
+
+  it('leaves a finger to the surface, and does nothing without handPan', () => {
+    const h = harness({ handHeld: () => true, drag: () => null });
+    const m = new ZoomGestureMachine(h.target, { handPan: true });
+    expect(m.onDown(touch(1, 10, 10))).toBe(false);
+    const m2 = new ZoomGestureMachine(h.target);
+    expect(m2.onDown(mouse(10, 10))).toBe(false);
+  });
+});

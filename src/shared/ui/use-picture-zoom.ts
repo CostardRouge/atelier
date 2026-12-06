@@ -17,6 +17,7 @@ import {
 import { zoomLabel, type ZoomControls } from './stage-zoom';
 import { useZoomGestures } from './use-zoom-gestures';
 import { useWheelPreference } from './wheel-preference';
+import { SpaceHand, describeSpaceKey } from './space-hand';
 import type { DragHandler, DragStart } from './zoom-gestures';
 
 interface PictureZoomOptions {
@@ -55,6 +56,13 @@ interface PictureZoomOptions {
   sweep?: (dx: number) => void;
   /** Two fingers are on the surface (true), or the last of them lifted (false). */
   onPinch?: (active: boolean) => void;
+  /**
+   * Space HELD is the hand (`space-hand.ts`): a primary drag moves the
+   * picture over any tool. Only on a STILL — on a clip Space is the
+   * transport and the middle button is the hand. Off by default: a surface
+   * inside a tool whose Space plays something (the look scene) leaves it.
+   */
+  spaceHand?: boolean;
 }
 
 export interface PictureZoom {
@@ -67,6 +75,8 @@ export interface PictureZoom {
   zoomed: boolean;
   /** A drag is panning the picture right now. */
   panning: boolean;
+  /** Space is held: the primary press is the hand's (a tool's handler stands down, the cursor is a hand). */
+  handHeld: boolean;
   /**
    * The scale at which one pixel of the picture covers one device pixel. Above
    * it, what grows is a preview pixel and not detail — which is why it is
@@ -118,12 +128,16 @@ export function usePictureZoom({
   drag,
   sweep,
   onPinch,
+  spaceHand = false,
 }: PictureZoomOptions): PictureZoom {
   const viewportRef = useRef<HTMLDivElement>(null);
   const [viewport, setViewport] = useState<Box>({ width: 0, height: 0 });
   const [view, setView] = useState<View>(FITTED);
   const [settling, setSettling] = useState(false);
   const [panning, setPanning] = useState(false);
+  const [handHeld, setHandHeld] = useState(false);
+  const hand = useRef<SpaceHand | null>(null);
+  hand.current ??= new SpaceHand();
 
   const content = useMemo(() => containedSize(natural, viewport), [natural, viewport]);
   const dpr = typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1;
@@ -159,6 +173,41 @@ export function usePictureZoom({
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+
+  // Space held is the hand on a still (`space-hand.ts`), bound on the window
+  // so it works wherever the focus rests; a blur or the surface turning to a
+  // clip lets it go, since the release would never be heard.
+  useEffect(() => {
+    const h = hand.current!;
+    if (!spaceHand) {
+      if (h.release()) setHandHeld(false);
+      return;
+    }
+    const onDown = (e: KeyboardEvent) => {
+      const was = h.held;
+      if (!h.down(describeSpaceKey(e), true)) return;
+      e.preventDefault();
+      if (!was) setHandHeld(true);
+    };
+    const onUp = (e: KeyboardEvent) => {
+      if (!h.up(e)) return;
+      // No button a click left focused activates on the release.
+      e.preventDefault();
+      setHandHeld(false);
+    };
+    const onBlur = () => {
+      if (h.release()) setHandHeld(false);
+    };
+    window.addEventListener('keydown', onDown);
+    window.addEventListener('keyup', onUp);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('keydown', onDown);
+      window.removeEventListener('keyup', onUp);
+      window.removeEventListener('blur', onBlur);
+      if (h.release()) setHandHeld(false);
+    };
+  }, [spaceHand]);
 
   // A box that shrinks, or a ceiling that drops, under a zoomed picture.
   useEffect(() => {
@@ -220,6 +269,7 @@ export function usePictureZoom({
       onPinch: (active) => live.current.onPinch?.(active),
       onGesture: () => setSettling(false),
       onDragging: setPanning,
+      handHeld: () => hand.current?.held ?? false,
     },
   });
 
@@ -246,6 +296,7 @@ export function usePictureZoom({
     onePixel,
     magnifying: view.scale > onePixel * 1.001,
     panning,
+    handHeld,
     zoom: {
       scale: view.scale,
       label: zoomLabel(view.scale),

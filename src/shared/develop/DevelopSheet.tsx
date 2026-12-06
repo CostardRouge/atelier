@@ -343,7 +343,9 @@ function DevelopSheetBody({
   }, []);
 
   // Space is the SHEET's while it is open: it plays and pauses a clip, and on
-  // a photograph it does nothing — above all it must not reach the tool
+  // a photograph, held, it is the hand (`space-hand.ts`, bound by the
+  // stage's own zoom, which reads it past this `preventDefault`) — above all
+  // it must not reach the tool
   // behind the modal, whose own transport (the Studio's clip, the Trips deck)
   // is bound on the same window and would play unseen. Taken in the CAPTURE
   // phase, ahead of those listeners, which all stand down on

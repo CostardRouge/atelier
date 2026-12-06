@@ -43,7 +43,9 @@
  *    tool — a mask's brush, a subject's pick): the MIDDLE button always pans,
  *    whatever the surface says, and a TRACKPAD's two-finger glide pans while
  *    a mouse's notched wheel still zooms (`wheel-source.ts`); the pinch stays
- *    the trackpad's zoom. A device preference may say instead that every
+ *    the trackpad's zoom. While the HAND is held (Space on a still,
+ *    `space-hand.ts`), the primary button pans as the middle one does.
+ *    A device preference may say instead that every
  *    bare wheel zooms or pans (`wheelPreference`): a smooth-scroll mouse
  *    streams like a trackpad and no guess tells them apart.
  */
@@ -147,6 +149,12 @@ export interface ZoomTarget {
   onDragging?(active: boolean): void;
   /** Capture this pointer on the element (a mouse leaving mid-drag still reports). */
   capture?(id: number): void;
+  /**
+   * The HAND is held (Space, on a still — `space-hand.ts`): under `handPan`
+   * a primary press of a mouse or a pen pans as the middle button does,
+   * whatever tool the surface has armed.
+   */
+  handHeld?(): boolean;
 }
 
 export interface ZoomGestureOptions {
@@ -273,10 +281,13 @@ export class ZoomGestureMachine {
 
   /** True when the press is the machine's alone (a middle-button pan): the caller prevents its default. */
   onDown(p: GesturePointer): boolean {
-    if (this.handPan && p.kind === 'mouse' && p.button === 1) {
-      // The middle button pans whatever the primary one is doing here — a
-      // brush, a pick, a divider — and whatever it landed on: the surface is
-      // not asked, so no tool ever sees it.
+    const hand =
+      this.handPan && ((p.kind === 'mouse' && p.button === 1) || (p.kind !== 'touch' && p.button === 0 && this.target.handHeld?.() === true));
+    if (hand) {
+      // The middle button — or the primary one while the hand is held —
+      // pans whatever the primary one is doing here — a brush, a pick, a
+      // divider — and whatever it landed on: the surface is not asked, so no
+      // tool ever sees it.
       if (this.pinch || this.drag) return true;
       this.target.onGesture?.();
       this.drag = { id: p.id, startX: p.x, startY: p.y, lastX: p.x, lastY: p.y, lastT: p.t, speedX: 0, moving: false, mode: 'pan' };

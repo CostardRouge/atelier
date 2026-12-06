@@ -1494,7 +1494,8 @@ export default function PictureWorkbench({
   // Space plays and pauses the CLIP — the sheet's rule (`DevelopSheet.tsx`),
   // here on the tool's own window: a control the keyboard is on keeps its
   // press (`targetOwnsSpace`), a press somebody else already answered is left
-  // alone, and on a photograph the key means nothing.
+  // alone, and on a photograph Space held is the hand (`space-hand.ts`,
+  // bound by the stage's zoom, `usePictureZoom`'s `spaceHand`).
   useEffect(() => {
     if (!clip) return;
     const onKey = (e: KeyboardEvent) => {

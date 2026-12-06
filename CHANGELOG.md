@@ -14,6 +14,8 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 - Develop's settings › Device › **Wheel**: Auto, Zoom or Scroll — what a bare wheel does on the stage on this
   device, for the mice (a free-spinning wheel, a Magic Mouse) that stream like a trackpad. Shift + wheel always moves
   sideways, ⌘/Ctrl + wheel always zooms.
+- Develop: on a photograph, **Space held** is the hand — drag a zoomed picture whatever tool is armed, let go and the
+  tool has the press again. On a clip Space still plays and pauses.
 
 ### Fixed
 

@@ -2226,6 +2226,10 @@ streams like a trackpad and cannot be told apart: Develop's settings › Device 
 **Wheel** says what the wheel does on this device — **Auto** (the guess),
 **Zoom** (every wheel zooms) or **Scroll** (the wheel moves a zoomed picture).
 Whatever it says, **Shift** + wheel moves sideways and **⌘/Ctrl** + wheel zooms.
+On a photograph, **Space held** is the hand: a drag moves a zoomed picture
+whatever tool is armed — a brush, a subject, the dropper — and letting go
+gives the press back to the tool. On a clip Space plays and pauses, and the
+middle button is the hand.
 
 **On a phone the photograph has the screen.** The gallery of rolls already
 trades the masthead for one header line (back to every tool, Develop and its
