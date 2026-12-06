@@ -59,6 +59,12 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
   *From file* and *Quick export (previews)* on Export, *Making-of…*, *Magnified: Smooth / Pixels* in the zoom menu,
   the crop's gestures behind an ⓘ and a shortcut sheet that reads at a glance. Every new, import or copy sheet in
   the suite now asks *Save to* instead of *Keep on*.
+- **Keys and gestures reads at a glance.** Develop's sheet (`H` or `?`) is six groups side by side — Move, Zoom,
+  Compare, Edit, Select and send, Masks and repair — with every key drawn as a key and a few words beside it, where
+  it was one long grey column to scroll. Off a Mac the ⌘ keys read Ctrl. Under a finger it opens on **Gestures**,
+  what a hand does on the glass, with the keys one tap away. The Studio, Recap and Storytelling use the same sheet.
+- Develop: **Z** goes from the fit to 100 % and back, like a double-click, where it went one step closer; ⌘ = and
+  ⌘ − step the zoom.
 - Develop: the picture follows a slider as you drag it on a slower phone or tablet, where it used to wait for the
   drag to end — a step of a slider no longer redraws the whole editor around the picture.
 - Develop: a big roll opened for the first time stays responsive while its thumbnails fill in — they arrive a few at

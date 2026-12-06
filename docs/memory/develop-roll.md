@@ -139,7 +139,7 @@ pure rules are `roll-editor.ts` (tested). Rules a later phase must keep:
   the other cells as they were until each is opened. The as-shot bake skips the open
   picture.
 - **Keys** (`editorKeyAction`): ←/→ step (a held arrow sweeps), `\` holds before
-  until released, `Z` fit ↔ one step closer, ⌘/Ctrl-C/V copy and paste the
+  until released, `Z` fit ↔ 100 % (the double-click's jump, `toggleScale` — lab L4, 2026-12-07; it was one step closer), ⌘/Ctrl-C/V copy and paste the
   develop (⌘C yields to a text selection). A focused field or slider keeps them,
   and an open `alertdialog` keeps every key.
 - **Phone**: stage and strip share the height; the inspector is a

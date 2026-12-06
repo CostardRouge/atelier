@@ -180,6 +180,7 @@ import { usePixelView } from '../../shared/ui/use-pixel-view';
 import { useLocalFlag } from '../../shared/ui/use-local-flag';
 import DevelopShortcuts from '../../shared/develop/DevelopShortcuts';
 import { STAGE_ZOOM_STEP, zoomLabel, type ZoomControls } from '../../shared/ui/stage-zoom';
+import { toggleScale } from '../../shared/develop/stage-double-click';
 import type { RollExport } from '../../shared/develop/roll-types';
 import CropPanel, { type CropApplyVerb } from './CropPanel';
 import { FieldRow, FoldHints } from '../../shared/ui/Inspector';
@@ -249,7 +250,7 @@ import MaskPanel from './MaskPanel';
 import type { BorderApplyVerb } from './BorderSection';
 import { borderLayout, type RollBorder } from '../../shared/develop/border-layout';
 import { zoneFromView } from '../../shared/develop/crop-rect';
-import { visibleWindow } from '../../shared/ui/pan-zoom';
+import { VIEW_ZOOM_STEP, visibleWindow } from '../../shared/ui/pan-zoom';
 import ExportPanel, { type ExportVerb } from './ExportPanel';
 import HdrPreviewSheet from './HdrPreviewSheet';
 import { previewUltraHdr, type HdrPreview } from '../../shared/hdr/hdr-preview';
@@ -2023,7 +2024,10 @@ export default function PictureWorkbench({
             c.setView((v) => (v.zoom > 1 ? CROP_VIEW_FIT : { zoom: STAGE_ZOOM_STEP * STAGE_ZOOM_STEP, x: v.x, y: v.y }));
             return;
           }
+          // The double-click's own jump, from the keyboard (lab L4, 2026-12-06): the fit ↔ 100 %, one meaning
+          // for "zoom in one gesture" — ⌘ = and ⌘ − step it.
           if (pic.view.zoomed) pic.view.zoom.reset();
+          else if (pic.view.zoom.zoomTo) pic.view.zoom.zoomTo(toggleScale(pic.view.zoom.scale, pic.view.onePixel, VIEW_ZOOM_STEP));
           else pic.view.zoom.zoomIn();
           return;
         case 'copy': {

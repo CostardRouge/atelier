@@ -11,19 +11,19 @@ const GROUPS: readonly ShortcutGroup[] = [
   {
     title: 'Playing',
     rows: [
-      { keys: 'Space', what: 'play and pause' },
-      { keys: 'M', what: 'the clip’s sound on or off — the volume is under the speaker' },
-      { keys: 'L', what: 'loop the range instead of stopping on its out point' },
+      { keys: '[Space]', what: 'play and pause' },
+      { keys: '[M]', what: 'the clip’s sound on or off — the volume is under the speaker' },
+      { keys: '[L]', what: 'loop the range instead of stopping on its out point' },
       { keys: 'drag the bar', what: 'scrub — the picture follows' },
     ],
   },
   {
     title: 'Cutting',
     rows: [
-      { keys: 'I / O', what: 'cut in or out at the playhead' },
-      { keys: '⇧I / ⇧O', what: 'a handle back to the clip’s own end' },
+      { keys: '[I] [O]', what: 'cut in or out at the playhead' },
+      { keys: '[⇧] [I] · [⇧] [O]', what: 'a handle back to the clip’s own end' },
       { keys: 'drag a handle', what: 'move the in or out point — only the range previews and exports' },
-      { keys: '← / → on a handle', what: 'a frame — a second with ⇧' },
+      { keys: '[←] [→] on a handle', what: 'a frame — a second with ⇧' },
     ],
   },
   {
@@ -36,8 +36,8 @@ const GROUPS: readonly ShortcutGroup[] = [
   {
     title: 'Working',
     rows: [
-      { keys: '⌘/Ctrl Z', what: 'undo — and ⇧ to put it back' },
-      { keys: '? or H', what: 'this sheet' },
+      { keys: '[⌘] [Z]', what: 'undo — and ⇧ to put it back' },
+      { keys: '[H] [?]', what: 'this sheet' },
     ],
   },
 ];

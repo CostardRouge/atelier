@@ -2245,9 +2245,20 @@ pixel of the picture per pixel of the screen) about the pointer and back —
 with no tool armed and off the before/after divider, whose own double-click
 still puts it back in the middle. **⌘ =**, **⌘ −**, **⌘ 0** and **⌘ 1** (Ctrl
 off a Mac) zoom the picture in, out, to the fit and to 100 % — the page itself
-never zooms — and on the Crop tab they zoom the crop's view. The Crop tab reads
+never zooms — and on the Crop tab they zoom the crop's view. **Z** is the
+double-click's jump from the keyboard: the fit, then 100 %, then the fit. The Crop tab reads
 the hand the same way: two fingers or the middle button move a zoomed view,
 a notch and the pinch zoom it, and the **Wheel** preference holds there too.
+
+**Every key is on one sheet, read at a glance.** `H` or `?` (the ⌨ in the
+stage bar) opens *Keys and gestures*: six groups side by side in the order of
+a pass over a roll — Move, Zoom, Compare, Edit, Select and send, Masks and
+repair — each key drawn as a key, each row a few words, nothing to scroll.
+A group holds at most nine rows; what a button on screen already says is not
+repeated there. Off a Mac the ⌘ caps read Ctrl. Under a finger the sheet opens
+on **Gestures** — what a hand does on the glass — with the keys one tap away,
+for a tablet that has a keyboard. The Studio, Recap and Storytelling say their
+own keys on the same sheet.
 
 **On a phone the photograph has the screen.** The gallery of rolls already
 trades the masthead for one header line (back to every tool, Develop and its

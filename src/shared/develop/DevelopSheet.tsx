@@ -13,6 +13,8 @@ import { fileIdentity } from '../library/assets';
 import { useLocalFlag } from '../ui/use-local-flag';
 import { usePixelView } from '../ui/use-pixel-view';
 import { describeZoomKey, zoomChord, zoomKeyAction } from '../ui/zoom-keys';
+import { VIEW_ZOOM_STEP } from '../ui/pan-zoom';
+import { toggleScale } from './stage-double-click';
 import { isCompareKey } from './roll-editor';
 import type { DevelopSettings } from './develop';
 import { developButtonClass, developLegendClass, developPillClass } from './develop-classes';
@@ -331,6 +333,8 @@ function DevelopSheetBody({
       e.preventDefault();
       if (action.kind === 'pan') v.pan(action.dx, action.dy);
       else if (v.zoomed) v.zoom.reset();
+      // `Z` is the double-click's jump, the fit ↔ 100 % (lab L4, 2026-12-06).
+      else if (v.zoom.zoomTo) v.zoom.zoomTo(toggleScale(v.zoom.scale, v.onePixel, VIEW_ZOOM_STEP));
       else v.zoom.zoomIn();
     };
     window.addEventListener('keydown', onKey);
