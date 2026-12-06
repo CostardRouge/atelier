@@ -109,11 +109,15 @@ const TOUCH_SLOP = 6;
  * nothing to pan, unless the pointer is FREE (the split off, no tool holding
  * it, and a deck to hand it to — then the machine offers it as a swipe,
  * `stage-deck.ts`); once zoomed, only on the divider's own handle. A control
- * over the picture keeps its press.
+ * over the picture keeps its press. An ARMED tool (a brush, a subject's tap,
+ * the dropper) owns the primary press zoomed or not: a stroke or a pick that
+ * also panned the picture under it was the bug of pass B1 — the middle
+ * button and a trackpad's glide are how a zoomed view moves under a tool.
  */
-function wipeClaims(target: EventTarget | null, zoomed: boolean, free: boolean): boolean {
+function wipeClaims(target: EventTarget | null, zoomed: boolean, free: boolean, armed = false): boolean {
   const el = target as Element | null;
   if (el?.closest?.('button')) return false;
+  if (armed) return true;
   // A press on a repair ring is the RING's: the zoom machine listens natively
   // in the capture phase, so the ring's own stopPropagation never reaches it,
   // and a zoomed view panned under every drag of a patch until this said no.
@@ -2043,13 +2047,15 @@ export function useDevelopPicture({
   const free = !compare && !suspended && Boolean(swipe);
   const freeRef = useRef(free);
   freeRef.current = free;
+  const armedRef = useRef(suspended);
+  armedRef.current = suspended;
   const swipeRef = useRef(swipe);
   swipeRef.current = swipe;
   const natural = useMemo(() => (canvasSize ? { width: canvasSize.w, height: canvasSize.h } : null), [canvasSize]);
   const view = usePictureZoom({
     natural,
     resetKey: source,
-    claim: (target) => wipeClaims(target, zoomedRef.current, freeRef.current),
+    claim: (target) => wipeClaims(target, zoomedRef.current, freeRef.current, armedRef.current),
     drag: (start) => {
       if (!freeRef.current) return null;
       const deck = swipeRef.current?.drag(start) ?? null;

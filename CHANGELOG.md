@@ -9,6 +9,11 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 
 ## [Unreleased]
 
+### Fixed
+
+- Develop: zoomed in, a brush stroke, a subject tap or the grey dropper no longer drags the picture along with it —
+  the armed tool owns the press; the middle button and a trackpad's two fingers still move the view.
+
 ## [1.14.0] - 2026-12-06 — Hansa
 
 ### Added
