@@ -1,7 +1,8 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import type { FoldSwitch } from './parked';
 import DevelopFold from './DevelopFold';
 import { autoBands, autoColour, autoTone, describeAutoBands, describeAutoTone, tonePatch, type SourceStats } from './auto-develop';
+import { DEFAULT_DEVELOP } from './develop';
 import { developLinkClass } from './develop-classes';
 import { RangeSlider } from './DevelopSliders';
 import {
@@ -100,6 +101,11 @@ interface MenuVerb {
   glyph: ReactNode;
   hint: string;
   state: AutoState;
+  /**
+   * What the verb held back, said while it is on — *kept dark*, *highlights
+   * kept*: the part of its answer no slider shows.
+   */
+  note?: string | null;
   /** A tool waiting for the picture (Pick grey's dropper). */
   armed?: boolean;
   /** Arms a tool rather than measuring the picture: answers at once. */
@@ -151,7 +157,7 @@ function AutoMenuRow({ verb, echo }: { verb: MenuVerb; echo: string | null }) {
       <span className="flex-none text-muted [&>svg]:w-4 [&>svg]:h-4">{verb.glyph}</span>
       <span className="min-w-0 text-sm text-ink truncate">{verb.label}</span>
       <span className={`ml-auto flex-none font-mono text-2xs whitespace-nowrap ${verb.armed ? 'text-accent-ink' : 'text-muted'}`}>
-        {verb.armed ? 'click the picture' : STATE_WORD[verb.state]}
+        {verb.armed ? 'click the picture' : verb.state === 'on' && verb.note ? verb.note : STATE_WORD[verb.state]}
       </span>
       <SwitchMark state={verb.armed ? 'on' : verb.state} />
       <VerbHairline phase={run.phase} />
@@ -199,6 +205,20 @@ export function DevelopAutoSection({
   const ready = Boolean(stats && stats.total > 0);
   const notRead = 'the picture has not been read yet';
 
+  // What Auto tone HELD BACK on this picture, for its row while the menu is
+  // open and the switch on: the sliders show what it wrote, nothing shows
+  // what it refused to write. Re-solved from the same stats (the answer is a
+  // function of them), keyed on the material alone — never on a slider.
+  const toneOn = auto.state('tone') === 'on';
+  const { base, rawGain, baseCurve, rawWb, rawProfile } = auto.develop;
+  const toneNote = useMemo(() => {
+    if (!open || !toneOn || !stats || stats.total <= 0) return null;
+    const tone = autoTone(stats, { ...DEFAULT_DEVELOP, base, rawGain, baseCurve, rawWb, rawProfile });
+    if (!tone) return null;
+    const kept = [tone.key === 'low' ? 'kept dark' : tone.key === 'high' ? 'kept bright' : null, tone.held ? 'highlights kept' : null].filter(Boolean);
+    return kept.length ? kept.join(' · ') : null;
+  }, [open, toneOn, stats, base, rawGain, baseCurve, rawWb, rawProfile]);
+
   const toggle = (verb: DevelopAutoVerb) => {
     if (auto.turnOff(verb) || !stats) return;
     runAutoVerb(verb, stats, auto);
@@ -215,7 +235,7 @@ export function DevelopAutoSection({
   };
 
   const verbs: MenuVerb[] = [
-    measured('tone', 'Tone', Icons.levels, 'Exposure, contrast, whites and blacks, placed without burning'),
+    { ...measured('tone', 'Tone', Icons.levels, 'Exposure, contrast, whites and blacks, placed without burning'), note: toneNote },
     measured('colour', 'Colour', Icons.whiteBalance, 'Half the cast taken off what is nearly grey'),
     measured('bands', 'Bands', Icons.squeeze, 'Lift the shadows and pull the highlights down where the picture leans'),
   ];

@@ -9,6 +9,11 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 
 ## [Unreleased]
 
+### Added
+
+- Develop: the Auto menu says what Auto tone held back — *kept dark*, *kept bright*, *highlights kept* — beside its
+  switch.
+
 ### Changed
 
 - **Develop's Auto no longer burns or saturates.** Auto tone now moves Exposure, Contrast, Whites and Blacks —

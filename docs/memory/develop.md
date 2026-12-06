@@ -522,6 +522,16 @@ murk. **Decision (his yes to the eight recommendations of
   median < 0.25, snow's > 0.75, a backlit p10 not lowered. Move a constant,
   keep the invariants.
 
+- **What Auto did is said by the SLIDERS, once** (A8): Exposure, Contrast,
+  Whites and Blacks sit right under the Auto bar with their departed dots, so
+  the menu does NOT repeat the values (a fact said twice — `MEMORY.md`, his
+  UX laws). The menu's Tone row says only what no slider shows, while the
+  switch is on: *kept dark* / *kept bright* / *highlights kept*
+  (`MenuVerb.note`, re-solved from the stats when the menu opens, keyed on
+  the material, never on a slider). Keeping the told line until the next edit
+  was planned and NOT built: `useTold` is pass E's to change (errors that
+  stay), and the sliders already hold the answer.
+
 **Driven** in the Develop tool on four generated JPEGs (foliage and sky,
 sunset, night with lamps, snow) through `develop.auto`: foliage contrast +39 ·
 whites +50 · blacks −50 with 0 % clipped and chroma 0.338 → 0.344; each
