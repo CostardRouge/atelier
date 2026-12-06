@@ -19,14 +19,25 @@ export const AUTO_LABEL: Readonly<Record<AutoVerb, string>> = {
 };
 
 const SLOT_WORDS = {
-  tone: 'levels',
+  tone: 'exposure, contrast, whites and blacks',
   balance: 'temperature and tint',
   bands: 'shadows and highlights',
 } as const;
 
 export interface AutoMemory {
+  /**
+   * The develop on screen. A verb's solve runs through what the picture is
+   * developed FROM — a RAW's base, gain and base curve (`auto-develop.ts`).
+   */
+  develop: DevelopSettings;
   /** What a verb's switch shows over the develop on screen. */
   state: (verb: AutoVerb) => AutoState;
+  /**
+   * Whether a verb's answer stands RIGHT NOW — true inside the very tick that
+   * wrote it, where `state` still reads the render before. The one `Auto`
+   * runs tone then bands in one tick, and bands reads what tone left.
+   */
+  holds: (verb: AutoVerb) => boolean;
   /** Write a verb's answer and remember what was there before it. */
   apply: (verb: AutoVerb, answer: SlotValues, told: string) => void;
   /** Put the verb's fields back as they were before it; false when there was nothing to put back. */
@@ -63,24 +74,31 @@ export function useAutoMemory({
   // second write drop the first's memo — tone's switch came up unlit.
   const held = useRef(memos);
   held.current = memos;
+  // The develop as of the last write, for the same reason.
+  const live = useRef(develop);
+  live.current = develop;
 
   const state = useCallback((verb: AutoVerb) => autoState(memos, verb, develop), [memos, develop]);
 
   const apply = useCallback(
     (verb: AutoVerb, answer: SlotValues, told: string) => {
-      const next = recordAuto(held.current, verb, develop, answer);
+      const next = recordAuto(held.current, verb, live.current, answer);
       held.current = next;
+      live.current = { ...live.current, ...answer, auto: stored(next) };
       onPatch({ ...answer, auto: stored(next) });
       onTold(told);
     },
-    [develop, onPatch, onTold],
+    [onPatch, onTold],
   );
+
+  const holds = useCallback((verb: AutoVerb) => autoState(held.current, verb, live.current) === 'on', []);
 
   const turnOff = useCallback(
     (verb: AutoVerb) => {
-      const { memos: next, patch, state: was } = revertAuto(held.current, verb, develop);
+      const { memos: next, patch, state: was } = revertAuto(held.current, verb, live.current);
       if (was === 'off') return false;
       held.current = next;
+      live.current = { ...live.current, ...(patch ?? {}), auto: stored(next) };
       onPatch({ ...(patch ?? {}), auto: stored(next) });
       if (was === 'nothing') {
         onTold(`${AUTO_LABEL[verb]} off · it had changed nothing`);
@@ -92,8 +110,8 @@ export function useAutoMemory({
       );
       return true;
     },
-    [develop, onPatch, onTold],
+    [onPatch, onTold],
   );
 
-  return { state, apply, turnOff };
+  return { develop, state, holds, apply, turnOff };
 }

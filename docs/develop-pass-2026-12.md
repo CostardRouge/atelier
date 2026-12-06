@@ -7,7 +7,7 @@ robust; the whole must be faster, steadier and say more.
 
 Five read-only audits ran in parallel (Auto, the stage under a mouse, gestures,
 performance, the interface). This file is their synthesis: what is wrong, with
-the evidence, then the work as COMMITS in five passes. **Nothing is built.**
+the evidence, then the work as COMMITS in five passes. **Nothing was built when this was written; §3 says what started since.**
 "Verified" means read or run on the tree of 2026-12-06; "suspected" means it
 waits on a profile or on his devices.
 
@@ -257,6 +257,11 @@ Behind a lab each (only the changed part drawn, today's beside it):
 - **L4** the shortcut sheet in six groups.
 
 ## 3. His calls
+
+**Answered 2026-12-06: yes to all eight** («je réponds oui à toutes les
+recommandations»), and the passes started the same day — A in the main
+session, B, C, D (first half) and E as parallel sessions on their own
+branches, the labs L2–L4 drawn apart.
 
 1. **Auto Tone moves sliders instead of Levels** — recommended: yes; it is the
    cure, and the moves become visible where he corrects.

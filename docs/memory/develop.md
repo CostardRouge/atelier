@@ -380,6 +380,7 @@ stage.
 `DevelopAuto.tsx`, drawn by both hosts; `useDevelopPicture` gained `stats`, an
 AS-SHOT read keyed on the source alone. Rules a later phase must keep:
 
+- *(2026-12-06: what Auto tone WRITES and how it is solved changed — next section; the rules below about measuring as shot, the two verbs apart, the dropper and the clamp said out loud stand.)*
 - **Tone and colour never share a click.** A tonal stretch is almost always an
   improvement; a white balance is *exactly wrong* on a sunset, a candle-lit
   room or anything warm on purpose. One "Auto" doing both would make the good
@@ -449,13 +450,91 @@ cast): Auto tone wrote `black 69 · white 155` and NO colour; Auto colour wrote
 temperature −100 (clamped, said) and tint −36; both pressed again changed
 nothing.
 
+## Auto tone writes the luminance sliders, and every answer is CHECKED (2026-12-06)
+
+**His report**: «quand j'applique le mode auto, ça a tendance à saturer et
+brûler … je suis toujours obligé d'ajuster». **Measured** on synthetic scenes
+(`auto-scenes.ts`): Auto tone wrote `levels.rgb`, a stretch of EACH channel
+with a hard clip, from a LUMINANCE percentile — foliage and sky 0 → 43 %
+clipped and +80 % chroma, a sunset 12 → 50 %, snow greyed, a night lifted to
+murk. **Decision (his yes to the eight recommendations of
+`docs/develop-pass-2026-12.md` §3)**, built in `auto-develop.ts`:
+
+- **Tone writes `exposure`, `contrast`, `whites`, `blacks`** — luminance as
+  one ratio, the roll-off of 2026-10-05 applies, no hue moves — and writes
+  `levels: null`, clearing the stretch an older click left. The tone slot owns
+  the five fields; **a memo is compared and put back over the fields IT
+  holds** (`sameSlotValues`, `shapedLike`), so a memo stored before the change
+  (`levels` alone) still reads, lights, and turns off without touching a
+  hand's exposure. Levels are by hand only now.
+- **Solved NUMERICALLY through the develop itself** (`lumThrough` = the
+  exposure then `toneCurve`; `solveSlider` bisects one monotone slider), not
+  by a closed formula: a change of the tone model moves Auto with it. This
+  replaces "the maths is solved against this suite's own model" above — same
+  intent, no formula to keep in step.
+- **The white point is read on the BRIGHTEST CHANNEL** (`SourceStats.peakBins`)
+  and a channel rides the luminance RATIO found at the top of the luminance —
+  never the curve read at the channel's own value (that over-predicted and
+  wrote whites −38 on a flat warm picture).
+- **Exposure moves only into the room the picture has**: brighter no further
+  than its LIGHTS reaching the top (`LIGHTS_CLIP`, a thousandth — nine small
+  lamps were under the white point's 0.3 % and a night went up 1.5 EV when
+  driven), darker by how far its blacks stand off black. That is the whole
+  "key" rule: an underexposed frame has room at the top, a night does not;
+  `AutoTone.key` says *kept dark* / *kept bright*. Only the median's EXCESS
+  past a band around the middle is pulled.
+- **Contrast** opens a flat picture part of the way, fades out as the median
+  leaves the pivot, and stops before either end; **whites/blacks** are placed
+  last. Negative whites and a contrast that an end would have to undo were
+  tried and removed: two sliders pulling against each other read as an Auto
+  that does not know what it wants.
+- **The check** (`guardAuto`): the answer is run through `developStage` over
+  `SourceStats.sample` (≤ 4096 of the picture's pixels) and backed off — ends,
+  then contrast, then exposure — until it burns and crushes no more than
+  `AUTO_CLIP_BUDGET` (0.5 %) BEYOND what the material already showed. A verb
+  backs off its OWN fields only.
+- **Every slider has an Auto cap well inside its range** (`AUTO_*_MAX`): an
+  Auto that pegs a slider is one he has to undo.
+- **Bands read the picture as tone's EXPOSURE left it** when tone holds
+  (`autoBands(stats, tone)`), so a raised frame is not lifted twice — through
+  the exposure ALONE: tone's contrast and blacks darken the low end on
+  purpose and a band that lifted it back would be one verb undoing the other.
+  Held back on a low-key / high-key median. The "+100 at black" pegging is
+  gone (the shadows band has no weight at black; the cap is 50).
+- **A RAW**: the as-shot sample is the 8-bit copy that ALREADY carries the
+  gain (`RawDecoded.bytes`), so `lumThrough` applies no `rawGain` and the
+  check converts the sample back to the sensor's range before `developStage`
+  (which applies it); the base curve rides `toneCurve`, so its contrast is
+  counted. `AutoMemory.develop` hands the material to `runAutoVerb`.
+- **`AutoMemory.holds(verb)`** is the truth INSIDE the tick that wrote: the
+  one Auto runs tone then bands in one tick and `state()` still reads the
+  render before (`live` ref beside `held`).
+- **Auto colour**: half the cast (the geometric middle, through the dropper's
+  solve) of the NEARLY GREY pixels — saturation `(max − min) / max ≤ 0.2`,
+  relative to the pixel, never `/255` (a dark brown ground voted and cooled a
+  sunset when driven) — capped ±30, `refused` under 5 % of grey. Pick grey is
+  still solved whole. Still off the default plan.
+- **Stats for Auto are asked for** (`measureSource(…, …, true)`): the sample
+  and `peakBins` are NOT in what a shot record keeps (`shot-bake.ts`), which
+  feeds the model and would have grown by 12 kB a picture.
+- **The gate is `auto-golden.test.ts`**: per scene, added clipping and gamut
+  edge under the budget, chroma +0.03 at most on a colourful scene, a night's
+  median < 0.25, snow's > 0.75, a backlit p10 not lowered. Move a constant,
+  keep the invariants.
+
+**Driven** in the Develop tool on four generated JPEGs (foliage and sky,
+sunset, night with lamps, snow) through `develop.auto`: foliage contrast +39 ·
+whites +50 · blacks −50 with 0 % clipped and chroma 0.338 → 0.344; each
+switch lit, the memo holding the five fields. NOT seen by him, nor on a RAW
+of his — the taste constants are named for that pass.
+
 ## The Auto verbs are SWITCHES, each taken back alone (2026-10-02)
 
 **Decision (the maintainer, from his lab https://claude.ai/artifact/BQSDJ7VWvuWGTH1t8L3xzv,
 face A, his four questions answered by its recommendations).** After Auto tone
 then Auto colour, only one of them may have helped, and ⌘Z — a stack of whole
 documents — could only take back the LAST. **Why it is cheap**: every verb
-writes its own fields and none is written by two (tone → `levels`, colour and
+writes its own fields and none is written by two (tone → `levels` until 2026-12-06, the four luminance sliders since — section above —, colour and
 Pick grey → `temperature`/`tint`, bands → `shadows`/`highlights`), so a click
 is two small records, its slot before and after, and taking it back is
 `before` on that slot alone. **How it is built**: `auto-slots.ts` (pure,

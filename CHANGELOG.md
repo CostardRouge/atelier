@@ -9,6 +9,19 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 
 ## [Unreleased]
 
+### Changed
+
+- **Develop's Auto no longer burns or saturates.** Auto tone now moves Exposure, Contrast, Whites and Blacks —
+  the sliders you correct with — where it used to stretch Levels, which pushed colours through white and
+  strengthened them. It reads the white point on the brightest colour channel, checks its answer on the picture
+  itself and backs off before more than half a percent of it would burn or crush. A night with its lamps and a
+  snow field keep their character (*kept dark*, *kept bright*). Pictures already developed keep what they have;
+  a new click of Auto gives the new answer and clears the old Levels stretch.
+- Develop: Auto bands reads the picture as Auto tone left it, so a frame Auto raised is not lifted a second time,
+  and it stops well short of the sliders' ends.
+- Develop: Auto colour takes half the cast off what is nearly grey — thirty units at most — and says so when a
+  picture has nothing grey to read a cast on, where it used to neutralise the average of a sunset or a forest.
+
 ## [1.14.0] - 2026-12-06 — Hansa
 
 ### Added

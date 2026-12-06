@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
-  AUTO_GAMMA_MAX,
-  AUTO_GAMMA_MIN,
+  AUTO_BLACKS_MAX,
+  AUTO_COLOUR_MAX,
+  AUTO_CLIP_BUDGET,
+  AUTO_CONTRAST_MAX,
+  AUTO_EXPOSURE_MAX,
+  AUTO_SAMPLE_MAX,
+  AUTO_SHADOWS_MAX,
+  AUTO_WHITES_MAX,
   BRIGHT_LEAN,
   BRIGHT_TARGET,
   DARK_LEAN,
@@ -11,12 +17,13 @@ import {
   autoTone,
   describeAutoBands,
   describeAutoTone,
+  addedClip,
   measureSource,
   percentile,
+  tonePatch,
   whiteBalanceFor,
   type SourceStats,
 } from './auto-develop';
-import { makeLevel } from './curves';
 import { DEFAULT_DEVELOP, developLinear } from './develop';
 import { fromLinear, toLinear } from '../lut/transfer';
 
@@ -97,156 +104,233 @@ describe('measureSource', () => {
   });
 });
 
+describe('measureSource — what Auto alone reads', () => {
+  it('keeps the brightest channel apart from the luminance, and a sample to check on', () => {
+    // A saturated orange: its red is near white, its luminance is mid-grey.
+    const stats = measureSource(field([247, 140, 56], 9000), undefined, true);
+    expect(percentile(stats.peakBins!, stats.total, 0.5)).toBeGreaterThan(0.95);
+    expect(percentile(stats.bins, stats.total, 0.5)).toBeLessThan(0.65);
+    expect(stats.sample!.length % 3).toBe(0);
+    expect(stats.sample!.length / 3).toBeLessThanOrEqual(AUTO_SAMPLE_MAX);
+    expect(Array.from(stats.sample!.subarray(0, 3))).toEqual([247, 140, 56]);
+  });
+
+  it('leaves both out of the stats a shot record keeps', () => {
+    const stats = measureSource(field([128, 128, 128], 100));
+    expect(stats.peakBins).toBeUndefined();
+    expect(stats.sample).toBeUndefined();
+  });
+});
+
 describe('autoTone', () => {
-  it('sets the black and white points to the picture’s own range', () => {
-    const levels = autoTone(measureSource(ramp(60, 190)))!;
-    expect(levels.rgb).not.toBeNull();
-    // Within a bin's width of where the ramp really starts and ends.
-    expect(levels.rgb!.inBlack * 255).toBeGreaterThan(55);
-    expect(levels.rgb!.inBlack * 255).toBeLessThan(70);
-    expect(levels.rgb!.inWhite * 255).toBeGreaterThan(180);
-    expect(levels.rgb!.inWhite * 255).toBeLessThan(196);
-    expect(levels.red).toBeNull();
+  /** A grey of this encoded value through the record, encoded. */
+  const through = (L: number, patch: Partial<typeof DEFAULT_DEVELOP>): number => {
+    const lin = toLinear(L, 'srgb');
+    const [r] = developLinear([lin, lin, lin], { ...DEFAULT_DEVELOP, ...patch });
+    return fromLinear(Math.min(1, r), 'srgb');
+  };
+  const forAuto = (rgba: Uint8ClampedArray) => measureSource(rgba, undefined, true);
+
+  it('writes the four luminance sliders, and no level', () => {
+    const tone = autoTone(forAuto(ramp(60, 190)))!;
+    expect(Object.keys(tone).sort()).toEqual(['blacks', 'contrast', 'exposure', 'held', 'key', 'whites']);
+    expect(Object.keys(tonePatch(tone)).sort()).toEqual(['blacks', 'contrast', 'exposure', 'whites']);
   });
 
-  it('actually delivers the stretch it wrote — the range opens up', () => {
-    const levels = autoTone(measureSource(ramp(60, 190)))!;
-    const f = makeLevel(levels.rgb!);
-    expect(f(60 / 255)).toBeLessThan(0.02);
-    expect(f(190 / 255)).toBeGreaterThan(0.98);
+  it('opens a flat picture: its ends move apart, through the numbers it wrote', () => {
+    const tone = autoTone(forAuto(ramp(60, 190)))!;
+    const patch = tonePatch(tone);
+    expect(tone.contrast).toBeGreaterThan(0);
+    expect(tone.blacks).toBeLessThan(0);
+    expect(tone.whites).toBeGreaterThan(0);
+    expect(through(60 / 255, patch)).toBeLessThan(60 / 255);
+    expect(through(190 / 255, patch)).toBeGreaterThan(190 / 255);
   });
 
-  it('pulls the median PART of the way to the middle, never all of it', () => {
-    // A dark picture: most of it low, a little high.
-    const dark = measureSource(
-      bytes([
-        ...Array.from({ length: 900 }, () => [30, 30, 30] as [number, number, number]),
-        ...Array.from({ length: 100 }, () => [200, 200, 200] as [number, number, number]),
-      ]),
-    );
-    const levels = autoTone(dark)!;
-    const f = makeLevel(levels.rgb!);
-    const median = percentile(dark.bins, dark.total, 0.5);
-    const out = f(median);
-    // Lifted, but not dragged to mid-grey: the picture keeps its character.
-    expect(out).toBeGreaterThan(0.05);
-    expect(out).toBeLessThan(0.5);
-  });
-
-  it('refuses a picture with no range to stretch', () => {
-    expect(autoTone(measureSource(field([128, 128, 128], 500)))).toBeNull();
-    expect(describeAutoTone(null)).toBe('nothing to stretch');
-  });
-
-  it('gives the same answer twice — it SETS, it does not nudge', () => {
-    const stats = measureSource(ramp(60, 190));
-    expect(autoTone(stats)).toEqual(autoTone(stats));
-  });
-
-  it('keeps the gamma inside what a level may hold', () => {
-    // Almost everything at the very bottom: the naive solve wants a huge gamma.
-    const skewed = measureSource(
-      bytes([
-        ...Array.from({ length: 9990 }, () => [2, 2, 2] as [number, number, number]),
-        ...Array.from({ length: 10 }, () => [250, 250, 250] as [number, number, number]),
-      ]),
-    );
-    const levels = autoTone(skewed);
-    if (levels?.rgb) {
-      expect(levels.rgb.gamma).toBeGreaterThanOrEqual(AUTO_GAMMA_MIN);
-      expect(levels.rgb.gamma).toBeLessThanOrEqual(AUTO_GAMMA_MAX);
-      expect(Number.isFinite(levels.rgb.gamma)).toBe(true);
+  it('never pegs a slider — an Auto at the stop is an Auto to undo', () => {
+    for (const rgba of [ramp(60, 190), ramp(100, 140), ramp(5, 90), ramp(170, 250)]) {
+      const tone = autoTone(forAuto(rgba));
+      if (!tone) continue;
+      expect(Math.abs(tone.exposure)).toBeLessThanOrEqual(AUTO_EXPOSURE_MAX);
+      expect(tone.contrast).toBeGreaterThanOrEqual(0);
+      expect(tone.contrast).toBeLessThanOrEqual(AUTO_CONTRAST_MAX);
+      expect(Math.abs(tone.whites)).toBeLessThanOrEqual(AUTO_WHITES_MAX);
+      expect(Math.abs(tone.blacks)).toBeLessThanOrEqual(AUTO_BLACKS_MAX);
     }
   });
 
-  it('bends a high-key picture no further than its own reach — a median at the white point is not a black picture', () => {
-    // A white wall with a thin dark line: the median sits on the white point and
-    // the naive solve asks for a gamma near 0, which crushed the picture.
-    const highKey = measureSource(
-      bytes([
-        ...Array.from({ length: 9600 }, () => [215, 212, 205] as [number, number, number]),
-        ...Array.from({ length: 400 }, () => [40, 38, 35] as [number, number, number]),
-      ]),
-    );
-    const levels = autoTone(highKey);
-    expect(levels?.rgb?.gamma).toBeGreaterThanOrEqual(AUTO_GAMMA_MIN);
-    // Developed through the numbers, the wall stays a bright wall.
-    const wall = developLinear(
-      [toLinear(215 / 255, 'srgb'), toLinear(212 / 255, 'srgb'), toLinear(205 / 255, 'srgb')],
-      { ...DEFAULT_DEVELOP, levels },
-    );
-    expect(fromLinear(wall[1], 'srgb')).toBeGreaterThan(0.6);
+  it('raises an underexposed picture PART of the way, into the room it has at the top', () => {
+    const stats = forAuto(ramp(5, 90));
+    const tone = autoTone(stats)!;
+    expect(tone.exposure).toBeGreaterThan(0.3);
+    const median = percentile(stats.bins, stats.total, 0.5);
+    const out = through(median, tonePatch(tone));
+    expect(out).toBeGreaterThan(median);
+    expect(out).toBeLessThan(0.5);
+    // And the top of the ramp is still under white.
+    expect(through(90 / 255, tonePatch(tone))).toBeLessThan(0.98);
   });
 
-  it('names what it did, in the codes a photographer reads', () => {
-    const levels = autoTone(measureSource(ramp(60, 190)))!;
-    expect(describeAutoTone(levels)).toMatch(/^black \d+ · white \d+/);
+  it('leaves a dark picture whose lights are already at white where it is — a night', () => {
+    const night = forAuto(
+      bytes([
+        ...Array.from({ length: 9000 }, () => [18, 18, 22] as [number, number, number]),
+        ...Array.from({ length: 1000 }, () => [250, 240, 200] as [number, number, number]),
+      ]),
+    );
+    const tone = autoTone(night)!;
+    expect(tone.exposure).toBe(0);
+    expect(tone.key).toBe('low');
+    expect(describeAutoTone(tone)).toContain('kept dark');
+  });
+
+  it('reads a night by a few small lamps: a thousandth of the frame at white is enough', () => {
+    const night = forAuto(
+      bytes([
+        ...Array.from({ length: 9975 }, (_, i) => {
+          const v = 10 + (i % 40);
+          return [v, v, v + 4] as [number, number, number];
+        }),
+        ...Array.from({ length: 25 }, () => [255, 200, 100] as [number, number, number]),
+      ]),
+    );
+    expect(autoTone(night)!.exposure).toBe(0);
+  });
+
+  it('leaves a bright picture whose blacks are already black where it is — a white wall', () => {
+    const highKey = forAuto(
+      bytes([
+        ...Array.from({ length: 9600 }, () => [215, 212, 205] as [number, number, number]),
+        ...Array.from({ length: 400 }, () => [8, 8, 7] as [number, number, number]),
+      ]),
+    );
+    const tone = autoTone(highKey)!;
+    expect(tone.exposure).toBeGreaterThan(-0.2);
+    expect(tone.key).toBe('high');
+    // Developed through the numbers, the wall stays a bright wall.
+    expect(through(212 / 255, tonePatch(tone))).toBeGreaterThan(0.75);
+  });
+
+  it('reads the white point on the BRIGHTEST channel: a colour near white is not pushed through it', () => {
+    // Mid-grey luminance, red at 247: an end placed on luminance has "room".
+    const sky = bytes([
+      ...Array.from({ length: 6000 }, () => [247, 140, 56] as [number, number, number]),
+      ...Array.from({ length: 4000 }, () => [60, 45, 40] as [number, number, number]),
+    ]);
+    const stats = forAuto(sky);
+    const tone = autoTone(stats)!;
+    expect(tone.whites).toBe(0);
+    expect(tone.exposure).toBeLessThanOrEqual(0);
+    expect(addedClip(stats.sample!, DEFAULT_DEVELOP, tonePatch(tone)).white).toBeLessThanOrEqual(AUTO_CLIP_BUDGET);
+  });
+
+  it('backs its answer off when the picture’s own pixels would burn, and says so', () => {
+    // The top percentile sits low, but 2 % of the frame is a bright colour the
+    // percentile did not count: only the check on the pixels can see it.
+    const rgba = bytes([
+      ...Array.from({ length: 9800 }, (_, i) => {
+        const v = 40 + Math.round((110 * i) / 9799);
+        return [v, v, v] as [number, number, number];
+      }),
+      ...Array.from({ length: 200 }, () => [236, 150, 60] as [number, number, number]),
+    ]);
+    const stats = forAuto(rgba);
+    const blind: SourceStats = { ...stats, peakBins: undefined };
+    const tone = autoTone(blind)!;
+    expect(addedClip(stats.sample!, DEFAULT_DEVELOP, tonePatch(tone)).white).toBeLessThanOrEqual(AUTO_CLIP_BUDGET);
+  });
+
+  it('refuses a picture with no range to place', () => {
+    expect(autoTone(forAuto(field([128, 128, 128], 500)))).toBeNull();
+    expect(describeAutoTone(null)).toBe('nothing to place');
+  });
+
+  it('gives the same answer twice — it SETS, it does not nudge', () => {
+    const stats = forAuto(ramp(60, 190));
+    expect(autoTone(stats)).toEqual(autoTone(stats));
+  });
+
+  it('answers without the brightest channel or a sample — stats kept before they existed', () => {
+    const tone = autoTone(measureSource(ramp(60, 190)));
+    expect(tone).not.toBeNull();
+    expect(tone!.held).toBe(false);
+  });
+
+  it('names what it did in the sliders’ own words', () => {
+    const tone = autoTone(forAuto(ramp(60, 190)))!;
+    expect(describeAutoTone(tone)).toMatch(/contrast \+\d+/);
+    expect(describeAutoTone({ exposure: 0.3, contrast: 0, whites: -12, blacks: 0, held: true, key: null })).toBe(
+      'exposure +0.30 · whites −12 · highlights kept',
+    );
+    expect(describeAutoTone({ exposure: 0, contrast: 0, whites: 0, blacks: 0, held: false, key: null })).toBe('already placed');
   });
 });
 
 describe('autoColour', () => {
-  /** The mean of a developed flat field, in linear light. */
+  /** A flat field developed through Auto colour's answer, in linear light. */
   const balanced = (rgb: [number, number, number]) => {
     const stats = measureSource(field(rgb, 64));
     const { temperature, tint } = autoColour(stats);
-    const out = developLinear(
-      [
-        toLinear(rgb[0] / 255, 'srgb'),
-        toLinear(rgb[1] / 255, 'srgb'),
-        toLinear(rgb[2] / 255, 'srgb'),
-      ],
-      { ...DEFAULT_DEVELOP, temperature, tint },
-    );
-    return { out, temperature, tint };
+    const lin: [number, number, number] = [toLinear(rgb[0] / 255, 'srgb'), toLinear(rgb[1] / 255, 'srgb'), toLinear(rgb[2] / 255, 'srgb')];
+    const out = developLinear(lin, { ...DEFAULT_DEVELOP, temperature, tint });
+    return { lin, out, temperature, tint };
   };
+  /** How far red sits from blue, as a ratio's log — 0 when they meet. */
+  const cast = (rgb: readonly number[]) => Math.log(rgb[0] / rgb[2]);
 
-  // A cast WITHIN the sliders' own reach: |t| <= 0.25 means the linear red and
-  // blue means may differ by about 5:3 at most. A stronger cast is the
-  // "past the reach" case below, and it cannot be neutralised at all.
-  it('neutralises a warm cast, and the numbers really land', () => {
-    const { out, temperature } = balanced([170, 160, 145]);
-    expect(temperature).toBeLessThan(0); // cool it down
-    expect(Math.abs(temperature)).toBeLessThan(100); // and it fits
-    expect(out[0]).toBeCloseTo(out[1], 2);
-    expect(out[1]).toBeCloseTo(out[2], 2);
+  it('takes HALF a warm cast off: cooler, and still a little warm', () => {
+    const { lin, out, temperature } = balanced([170, 160, 145]);
+    expect(temperature).toBeLessThan(0);
+    expect(cast(out)).toBeGreaterThan(0);
+    expect(cast(out) / cast(lin)).toBeGreaterThan(0.35);
+    expect(cast(out) / cast(lin)).toBeLessThan(0.65);
   });
 
-  it('neutralises a cool cast the other way', () => {
-    const { out, temperature } = balanced([145, 160, 170]);
+  it('takes half a cool cast off the other way', () => {
+    const { lin, out, temperature } = balanced([145, 160, 170]);
     expect(temperature).toBeGreaterThan(0);
-    expect(Math.abs(temperature)).toBeLessThan(100);
-    expect(out[0]).toBeCloseTo(out[1], 2);
-    expect(out[1]).toBeCloseTo(out[2], 2);
+    expect(cast(out) / cast(lin)).toBeGreaterThan(0.35);
+    expect(cast(out) / cast(lin)).toBeLessThan(0.65);
   });
 
-  it('a cast past the reach is CLAMPED, and says so by not arriving', () => {
-    // 190/160/120 wants far more than -100; it gets -100 and stays warm.
-    const { out, temperature } = balanced([190, 160, 120]);
-    expect(temperature).toBe(-100);
-    expect(out[0]).toBeGreaterThan(out[2]);
-    // And it SAYS so, rather than handing back a picture that is still cast
-    // as though it had been balanced.
-    expect(autoColour(measureSource(field([190, 160, 120], 64))).clamped).toBe(true);
-    expect(autoColour(measureSource(field([170, 160, 145], 64))).clamped).toBe(false);
+  it('stops at its own reach on a strong cast, and says so', () => {
+    const strong = autoColour(measureSource(field([190, 160, 120], 64)));
+    expect(strong.temperature).toBe(-AUTO_COLOUR_MAX);
+    expect(strong.clamped).toBe(true);
+    expect(autoColour(measureSource(field([170, 160, 150], 64))).clamped).toBe(false);
   });
 
   it('leaves a neutral picture alone', () => {
-    expect(autoColour(measureSource(field([140, 140, 140], 64)))).toEqual({
-      temperature: 0,
-      tint: 0,
-      clamped: false,
-    });
+    expect(autoColour(measureSource(field([140, 140, 140], 64)))).toEqual({ temperature: 0, tint: 0, clamped: false });
   });
 
-  it('asks for what it can have on a cast past the sliders’ reach', () => {
-    const { temperature, tint } = balanced([40, 120, 240]);
-    expect(temperature).toBeLessThanOrEqual(100);
-    expect(temperature).toBeGreaterThanOrEqual(-100);
-    expect(tint).toBeLessThanOrEqual(100);
-    expect(tint).toBeGreaterThanOrEqual(-100);
-    // Green is solved against the temperature that was actually KEPT, so the
-    // clamp does not leave the tint aiming at a level red and blue never reach.
-    expect(Number.isFinite(tint)).toBe(true);
+  it('reads the cast on what is NEARLY GREY: a forest and a sky do not vote', () => {
+    // Half foliage, a third sky, and a slightly warm grey road.
+    const scene = bytes([
+      ...Array.from({ length: 5000 }, () => [60, 130, 45] as [number, number, number]),
+      ...Array.from({ length: 3000 }, () => [90, 140, 220] as [number, number, number]),
+      ...Array.from({ length: 2000 }, () => [130, 128, 125] as [number, number, number]),
+    ]);
+    const answer = autoColour(measureSource(scene, undefined, true));
+    // The road's own slight warmth, halved — not the green and blue of the rest.
+    expect(answer).toEqual(autoColour(measureSource(field([130, 128, 125], 64))));
+    expect(Math.abs(answer.temperature)).toBeLessThan(10);
+  });
+
+  it('does not take a dark ground for grey: a few codes apart at that level is a colour', () => {
+    const sunset = bytes([
+      ...Array.from({ length: 5000 }, () => [247, 140, 56] as [number, number, number]),
+      ...Array.from({ length: 5000 }, () => [52, 40, 36] as [number, number, number]),
+    ]);
+    expect(autoColour(measureSource(sunset, undefined, true)).refused).toBe(true);
+  });
+
+  it('refuses a picture with almost nothing grey in it, and writes nothing', () => {
+    const sunset = bytes([
+      ...Array.from({ length: 9800 }, () => [247, 140, 56] as [number, number, number]),
+      ...Array.from({ length: 200 }, () => [130, 128, 126] as [number, number, number]),
+    ]);
+    expect(autoColour(measureSource(sunset, undefined, true))).toEqual({ temperature: 0, tint: 0, clamped: false, refused: true });
   });
 
   it('gives the same answer twice', () => {
@@ -255,26 +339,23 @@ describe('autoColour', () => {
   });
 });
 
-describe('the two verbs stay apart', () => {
+describe('the verbs stay apart', () => {
   it('Auto tone writes no colour and Auto colour writes no tone', () => {
-    const warmFlat = measureSource(ramp(60, 190));
-    const levels = autoTone(warmFlat);
-    // Levels touch only the master channel — nothing that could tint.
-    expect(levels?.red).toBeNull();
-    expect(levels?.green).toBeNull();
-    expect(levels?.blue).toBeNull();
-    // And a colour answer is two numbers, never a level.
+    const warmFlat = measureSource(ramp(60, 190), undefined, true);
+    const patch = tonePatch(autoTone(warmFlat));
+    // Four numbers that act on luminance as one ratio — nothing that could tint.
+    expect(Object.keys(patch).sort()).toEqual(['blacks', 'contrast', 'exposure', 'whites']);
+    const [r, g, b] = developLinear([0.3, 0.2, 0.1], { ...DEFAULT_DEVELOP, ...patch });
+    expect(r / g).toBeCloseTo(0.3 / 0.2, 6);
+    expect(g / b).toBeCloseTo(0.2 / 0.1, 6);
+    // And a colour answer is two numbers, never a tone.
     expect(Object.keys(autoColour(warmFlat)).sort()).toEqual(['clamped', 'temperature', 'tint']);
   });
 
   it('measures the SOURCE, so a second press is the same answer, not a compound', () => {
-    const stats: SourceStats = measureSource(ramp(60, 190));
-    const once = autoTone(stats)!;
-    const twice = autoTone(stats)!;
-    expect(twice).toEqual(once);
-    // And the encoded midpoint the levels produce is stable.
-    const f = makeLevel(once.rgb!);
-    expect(fromLinear(toLinear(f(0.5), 'srgb'), 'srgb')).toBeCloseTo(f(0.5), 9);
+    const stats: SourceStats = measureSource(ramp(60, 190), undefined, true);
+    expect(autoTone(stats)).toEqual(autoTone(stats));
+    expect(autoBands(stats, autoTone(stats))).toEqual(autoBands(stats, autoTone(stats)));
   });
 });
 
@@ -291,9 +372,9 @@ describe('whiteBalanceFor — the dropper and the button share one solve', () =>
     expect(out[1]).toBeCloseTo(out[2], 2);
   });
 
-  it('is what autoColour runs on the picture’s mean', () => {
+  it('is solved WHOLE where Auto colour takes half: the author named the grey', () => {
     const stats = measureSource(field([170, 160, 145], 64));
-    expect(autoColour(stats)).toEqual(whiteBalanceFor(stats.linearMean));
+    expect(Math.abs(whiteBalanceFor(stats.linearMean).temperature)).toBeGreaterThan(Math.abs(autoColour(stats).temperature));
   });
 
   it('answers nothing for a black or unreadable pixel, rather than dividing by it', () => {
@@ -324,18 +405,18 @@ describe('autoBands — the two bands between the ends', () => {
   };
 
   it('leaves a picture that leans neither way alone', () => {
-    expect(autoBands(measureSource(ramp(30, 220)))).toBeNull();
+    expect(autoBands(measureSource(ramp(45, 210)))).toBeNull();
     expect(describeAutoBands(null)).toBe('nothing to recover');
   });
 
   it('lifts the shadows of a dark-leaning picture, and no highlight', () => {
-    const stats = leaning(20, 140);
+    const stats = leaning(32, 140, 0.3);
     const dark = percentile(stats.bins, stats.total, 0.1);
     expect(dark).toBeLessThan(DARK_LEAN);
     const bands = autoBands(stats)!;
     expect(bands.shadows).toBeGreaterThan(0);
     expect(bands.highlights).toBe(0);
-    // Solved against the engine: the 10th percentile moves toward its target,
+    // Solved through the engine: the 10th percentile moves toward its target,
     // part of the way (0.6 of it) — within a slider unit.
     const out = through(dark, { shadows: bands.shadows });
     const aimed = dark + (DARK_TARGET - dark) * 0.6;
@@ -345,7 +426,7 @@ describe('autoBands — the two bands between the ends', () => {
   });
 
   it('pulls the highlights of a bright-leaning picture down, and no shadow', () => {
-    const stats = leaning(236, 120);
+    const stats = leaning(120, 236, 0.7);
     const bright = percentile(stats.bins, stats.total, 0.9);
     expect(bright).toBeGreaterThan(BRIGHT_LEAN);
     const bands = autoBands(stats)!;
@@ -359,27 +440,42 @@ describe('autoBands — the two bands between the ends', () => {
   });
 
   it('writes both on a picture that leans both ways', () => {
-    const bands = autoBands(leaning(8, 245, 0.5))!;
+    const bands = autoBands(leaning(24, 245, 0.5))!;
     expect(bands.shadows).toBeGreaterThan(0);
     expect(bands.highlights).toBeLessThan(0);
   });
 
-  it('says so when the band runs out before its target', () => {
-    // A tenth of the picture crushed to black: the band has no weight at 0
-    // and cannot reach the target, so it is written whole and the clamp said.
-    const bands = autoBands(leaning(0, 128, 0.2))!;
-    expect(bands.shadows).toBe(100);
+  it('stops at Auto’s own reach, and says so — the band has no weight at black', () => {
+    // A fifth of the picture crushed to black: no shadows value lifts it, and
+    // the solve used to peg +100 on any night.
+    const bands = autoBands(leaning(4, 128, 0.2))!;
+    expect(bands.shadows).toBe(AUTO_SHADOWS_MAX);
     expect(bands.clamped).toBe(true);
-    expect(describeAutoBands(bands)).toContain('as far as the band reaches');
+    expect(describeAutoBands(bands)).toContain('as far as Auto goes');
   });
 
-  it('touches no end and no colour — whites, blacks and the levels are the other verbs’', () => {
-    const bands = autoBands(leaning(12, 140))!;
+  it('holds back on a picture that is dark on purpose: a night’s shadows are the night', () => {
+    const night = autoBands(leaning(14, 235, 0.9))!;
+    expect(night.shadows).toBeGreaterThan(0);
+    expect(night.shadows).toBeLessThanOrEqual(AUTO_SHADOWS_MAX / 2);
+  });
+
+  it('reads the picture as Auto tone LEFT it: a frame tone raised is not lifted twice', () => {
+    const stats = measureSource(ramp(25, 110), undefined, true);
+    const tone = autoTone(stats)!;
+    expect(tone.exposure).toBeGreaterThan(0);
+    const alone = autoBands(stats);
+    const after = autoBands(stats, tone);
+    expect(alone!.shadows).toBeGreaterThan(after?.shadows ?? 0);
+  });
+
+  it('touches no end and no colour — exposure, whites and blacks are Auto tone’s', () => {
+    const bands = autoBands(leaning(32, 140, 0.3))!;
     expect(Object.keys(bands).sort()).toEqual(['clamped', 'highlights', 'shadows']);
   });
 
   it('gives the same answer twice — it SETS, it does not nudge', () => {
-    const stats = leaning(20, 140);
+    const stats = leaning(32, 140, 0.3);
     expect(autoBands(stats)).toEqual(autoBands(stats));
   });
 });

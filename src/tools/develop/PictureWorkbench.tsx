@@ -2677,7 +2677,7 @@ export default function PictureWorkbench({
       id: 'develop.auto',
       title: 'Automatic verbs',
       description:
-        'Run the Auto row’s verbs on the open picture, measured on the picture as shot: tone (levels: black point, white point, gamma), colour (white balance), bands (highlights/shadows/whites/blacks), own (the eleven sliders from the model learned from the author’s rolls — only while this device holds one), detail (noise and sharpening from the ISO), level (straighten the horizon), upright (converging verticals). A clip takes tone, colour and bands only. Each is a switch: run on a picture where it is already on, it stays on. Answers what each said.',
+        'Run the Auto row’s verbs on the open picture, measured on the picture as shot: tone (exposure, contrast, whites, blacks — luminance only, backed off before it burns; it clears the levels an older Auto tone wrote), colour (half the cast of the nearly grey pixels, ±30 at most, refused where nothing is grey), bands (shadows and highlights, read after tone’s exposure when tone is on), own (the eleven sliders from the model learned from the author’s rolls — only while this device holds one), detail (noise and sharpening from the ISO), level (straighten the horizon), upright (converging verticals). A clip takes tone, colour and bands only. Each is a switch: run on a picture where it is already on, it stays on. Answers what each said.',
       params: {
         steps: { type: 'strings', description: 'Any of tone, colour, bands, own, detail, level, upright; all of them when absent.', optional: true },
       },

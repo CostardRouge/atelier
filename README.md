@@ -2105,15 +2105,20 @@ The **Auto** section is one bar: **Auto** runs the steps ticked in Settings ›
 Automatic, the bar names the verbs that still hold their answer, and its **▾**
 opens every verb on a line of its own, each with its switch. The verbs
 write numbers from the picture *as shot*, so pressing one twice gives the
-same answer: **Auto tone** stretches the range into Levels (a black point, a
-white point, a gamma — bent by a stop and a half at most, so a snow field
-stays a snow field) and touches no colour; **Auto colour** neutralises the
-average cast as temperature and tint — the wrong answer on a sunset, which is
-why it is its own button, and **Pick grey** asks you for a neutral instead;
-**Auto bands** compresses the ends where the picture leans — a tenth of it
-against black lifts Shadows, a tenth against white pulls Highlights down —
-part of the way, so a picture dark on purpose keeps its character, and says
-when a band runs out before its target. Two more live where their sliders
+same answer: **Auto tone** places the light with Exposure, Contrast, Whites
+and Blacks — luminance only, so no colour moves and no channel is stretched
+against another — reads the white point on the brightest channel, and checks
+its answer on the picture's own pixels, backing off before more than half a
+percent of it would burn or crush; a night whose lamps are already at white
+and a snow field whose blacks are already black keep their key, said as
+*kept dark* / *kept bright*; **Auto colour** takes half the cast off what is
+nearly grey, thirty units at most, and refuses a picture with nothing grey
+in it — still the wrong answer on a candle-lit room, which is why it is its
+own button, and **Pick grey** asks you for a neutral instead and solves it
+whole; **Auto bands** compresses the ends where the picture leans — Shadows
+lifted, Highlights pulled down — part of the way, reading the picture as
+Auto tone's exposure left it, held back on a picture dark or bright on
+purpose, and says when it stops at its own reach. Two more live where their sliders
 are: **Auto detail** (the Detail tab) sets the noise reduction from the ISO
 the file says — nothing under ISO 800 for luminance, each stop above adding
 more and holding the sharpen off the strong edges — and the sharpening from

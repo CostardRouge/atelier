@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import type { FoldSwitch } from './parked';
 import DevelopFold from './DevelopFold';
-import { autoBands, autoColour, autoTone, describeAutoBands, describeAutoTone, type SourceStats } from './auto-develop';
+import { autoBands, autoColour, autoTone, describeAutoBands, describeAutoTone, tonePatch, type SourceStats } from './auto-develop';
 import { developLinkClass } from './develop-classes';
 import { RangeSlider } from './DevelopSliders';
 import {
@@ -23,7 +23,7 @@ import type { AutoMemory } from './use-auto-memory';
 import type { AutoAllVerb } from './use-auto-all';
 
 const AUTO_HINT =
-  'Tone reads where the picture’s light actually sits and writes a black point, a white point and a midtone gamma into Levels — it touches no colour. Colour neutralises the AVERAGE cast, which is the wrong answer on a sunset or a candle-lit room, so it is a second button and never rides along with the first. Pick grey asks you instead: click something in the picture that ought to be neutral and the white balance is solved for that, which beats the average whenever the picture is not an average scene. Bands is the third answer: where a tenth of the picture sits against black it lifts Shadows, where a tenth sits against white it pulls Highlights down — a compression of the ends where Tone is a stretch, so the two stay separate buttons. All of them are measured on the picture as shot, so pressing one twice gives the same answer rather than compounding.';
+  'Tone places the picture’s light with Exposure, Contrast, Whites and Blacks — luminance only, so no colour moves — and checks its answer on the picture’s own pixels: it backs off before anything burns. A picture dark or bright on purpose keeps its key. Colour takes half the cast off what is nearly grey, a little at most — still the wrong answer on a candle-lit room, so it never rides along with Tone. Pick grey asks you instead: click something that ought to be neutral. Bands lifts Shadows where the picture leans dark and pulls Highlights down where it leans bright. All are measured on the picture as shot, so pressing one twice gives the same answer.';
 
 const ALL_HINT =
   'Auto runs the steps ticked in Settings › Automatic — tone, bands and detail until you say otherwise, colour, level and upright when you tick them — each through its own switch, so any one can be taken back alone afterwards. It can also run by itself the first time an untouched photograph opens, if that setting is on.';
@@ -43,7 +43,7 @@ export interface OwnModelVerb {
 }
 
 const LEVELS_HINT =
-  'Where the range is read FROM: everything at or under black becomes black, everything at or over white becomes white, and gamma bends what is between them. Auto tone writes these three; the curve’s own end points do the same thing by hand.';
+  'Where the range is read FROM: everything at or under black becomes black, everything at or over white becomes white, and gamma bends what is between them — on each channel, so a strong stretch also strengthens colour. By hand only: Auto tone moves Exposure, Contrast, Whites and Blacks instead.';
 
 /** The Auto row's three verbs that write the develop, by name — `Auto` runs them through here too. */
 export type DevelopAutoVerb = Extract<AutoVerb, 'tone' | 'colour' | 'bands'>;
@@ -54,23 +54,31 @@ export type DevelopAutoVerb = Extract<AutoVerb, 'tone' | 'colour' | 'bands'>;
  * two can never disagree about what a verb writes.
  */
 export function runAutoVerb(verb: DevelopAutoVerb, stats: SourceStats, auto: AutoMemory): void {
+  const material = auto.develop;
   if (verb === 'tone') {
-    const levels = autoTone(stats);
-    auto.apply('tone', { levels }, levels ? `auto tone · ${describeAutoTone(levels)}` : 'nothing to stretch');
+    // The four sliders — and the levels Auto tone used to write are cleared,
+    // so a picture never carries the old stretch under the new answer.
+    const tone = autoTone(stats, material);
+    auto.apply('tone', { ...tonePatch(tone), levels: null }, tone ? `auto tone · ${describeAutoTone(tone)}` : 'nothing to place');
     return;
   }
   if (verb === 'colour') {
-    const { temperature, tint, clamped } = autoColour(stats);
+    const { temperature, tint, clamped, refused } = autoColour(stats);
     auto.apply(
       'colour',
       { temperature, tint },
-      !temperature && !tint ? 'already neutral' : `auto colour · temperature ${temperature}, tint ${tint}` + (clamped ? ' · as far as the sliders reach' : ''),
+      refused
+        ? 'auto colour · nothing grey to read a cast on'
+        : !temperature && !tint
+          ? 'already neutral'
+          : `auto colour · temperature ${temperature}, tint ${tint}` + (clamped ? ' · as far as Auto goes' : ''),
     );
     return;
   }
   // Nothing to recover still SETS the two bands to zero: a verb that leaves a
-  // stale value where it found no reason for one is a nudge.
-  const bands = autoBands(stats);
+  // stale value where it found no reason for one is a nudge. With Auto tone's
+  // switch on, the bands read the picture as tone left it (`autoBands`).
+  const bands = autoBands(stats, auto.holds('tone') ? autoTone(stats, material) : null, material);
   auto.apply('bands', { highlights: bands?.highlights ?? 0, shadows: bands?.shadows ?? 0 }, bands ? `auto bands · ${describeAutoBands(bands)}` : 'nothing to recover');
 }
 
@@ -159,7 +167,7 @@ function AutoMenuRow({ verb, echo }: { verb: MenuVerb; echo: string | null }) {
  * plan (`all`), its summary names the verbs that still hold their answer, and
  * the ▾ opens every verb as a switch on its own line.
  *
- * Splitting tone from colour is still the whole design: a stretch is almost
+ * Splitting tone from colour is still the whole design: a placement is almost
  * always an improvement, and a white balance is often exactly wrong, so they
  * never share a click. Each is a SWITCH taken back alone (`auto-slots.ts`,
  * `use-auto-memory.ts`). The maths and the reasons are in `auto-develop.ts`.
@@ -207,8 +215,8 @@ export function DevelopAutoSection({
   };
 
   const verbs: MenuVerb[] = [
-    measured('tone', 'Tone', Icons.levels, 'A black point, a white point and a midtone gamma, written into Levels'),
-    measured('colour', 'Colour', Icons.whiteBalance, 'Neutralise the average cast'),
+    measured('tone', 'Tone', Icons.levels, 'Exposure, contrast, whites and blacks, placed without burning'),
+    measured('colour', 'Colour', Icons.whiteBalance, 'Half the cast taken off what is nearly grey'),
     measured('bands', 'Bands', Icons.squeeze, 'Lift the shadows and pull the highlights down where the picture leans'),
   ];
   if (own) {

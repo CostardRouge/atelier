@@ -19,8 +19,8 @@ import { localPref } from '../ui/local-pref';
 export type AutoStep = 'tone' | 'colour' | 'bands' | 'own' | 'detail' | 'level' | 'upright';
 
 export const AUTO_STEPS: readonly { id: AutoStep; label: string; hint: string }[] = [
-  { id: 'tone', label: 'Tone', hint: 'A black point, a white point and a gamma, as levels' },
-  { id: 'colour', label: 'Colour', hint: 'The average cast neutralised — wrong on a sunset, so off by default' },
+  { id: 'tone', label: 'Tone', hint: 'Exposure, contrast, whites and blacks, placed without burning' },
+  { id: 'colour', label: 'Colour', hint: 'Half the cast taken off what is nearly grey — wrong on a candle-lit room, so off by default' },
   { id: 'bands', label: 'Bands', hint: 'Shadows lifted and highlights pulled where the picture leans' },
   // After the three heuristics so its answer, the whole record of his own
   // hand, is what stands where they overlap; before detail, which it never writes.

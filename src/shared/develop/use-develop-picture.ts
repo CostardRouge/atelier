@@ -1667,7 +1667,7 @@ export function useDevelopPicture({
     if (!ctx) return;
     try {
       ctx.drawImage(source.image, 0, 0, source.width, source.height, 0, 0, w, h);
-      setStats(measureSource(ctx.getImageData(0, 0, w, h).data));
+      setStats(measureSource(ctx.getImageData(0, 0, w, h).data, undefined, true));
     } catch {
       // Same as the histogram's: a released frame or an unreadable picture
       // leaves Auto without an answer rather than breaking the panel.

@@ -205,3 +205,50 @@ describe('auto memos kept on the develop', () => {
     expect(developOrNull({ ...s.develop, ...off.patch, auto: off.memos })).toBeNull();
   });
 });
+
+describe('Auto tone writes the luminance sliders (2026-12-06)', () => {
+  const ANSWER: SlotValues = { exposure: 0.3, contrast: 12, whites: 18, blacks: -9, levels: null };
+
+  it('lights on its four sliders, and gives back what a hand had set there', () => {
+    const d = { ...DEFAULT_DEVELOP, exposure: -0.5, contrast: 5 };
+    const s = press({}, 'tone', d, ANSWER);
+    expect(autoState(s.memos, 'tone', s.develop)).toBe('on');
+    const off = revertAuto(s.memos, 'tone', s.develop);
+    expect(off.patch).toEqual({ levels: null, exposure: -0.5, contrast: 5, whites: 0, blacks: 0 });
+  });
+
+  it('reads a hand on any of its sliders as an edit — and bands are still not its own', () => {
+    const s = press({}, 'tone', { ...DEFAULT_DEVELOP }, ANSWER);
+    expect(autoState(s.memos, 'tone', { ...s.develop, whites: 30 })).toBe('edited');
+    expect(autoState(s.memos, 'tone', { ...s.develop, shadows: 30 })).toBe('on');
+  });
+
+  it('clears the levels the old Auto tone wrote, and turning it off returns to before ANY auto', () => {
+    // A picture developed before the change: Auto tone's levels, still on.
+    const old = press({}, 'tone', { ...DEFAULT_DEVELOP }, { levels: TONE });
+    const s = press(old.memos, 'tone', old.develop, ANSWER);
+    expect(s.develop.levels).toBeNull();
+    expect(autoState(s.memos, 'tone', s.develop)).toBe('on');
+    const off = revertAuto(s.memos, 'tone', s.develop);
+    // Not back to the old stretch: back to no levels and no sliders.
+    expect(off.patch).toEqual({ levels: null, exposure: 0, contrast: 0, whites: 0, blacks: 0 });
+  });
+
+  it('a memo kept before the change still reads: its levels alone, a hand on the exposure no edit of it', () => {
+    const old = press({}, 'tone', { ...DEFAULT_DEVELOP }, { levels: TONE });
+    const stored = normaliseAutoMemos(JSON.parse(JSON.stringify(old.memos)))!;
+    expect(Object.keys(stored.tone!.after)).toEqual(['levels']);
+    expect(autoState(stored, 'tone', old.develop)).toBe('on');
+    expect(autoState(stored, 'tone', { ...old.develop, exposure: 0.4 })).toBe('on');
+    // Turned off, it puts its levels back and leaves the hand's exposure alone.
+    expect(revertAuto(stored, 'tone', { ...old.develop, exposure: 0.4 }).patch).toEqual({ levels: null });
+  });
+
+  it('round-trips the new record through a stored develop, the exposure kept to its step', () => {
+    const s = press({}, 'tone', { ...DEFAULT_DEVELOP }, ANSWER);
+    const back = normaliseDevelop(JSON.parse(JSON.stringify({ ...s.develop, auto: s.memos })));
+    expect(back.auto?.tone?.after).toEqual(ANSWER);
+    expect(autoState(back.auto!, 'tone', back)).toBe('on');
+  });
+});
+

@@ -9,6 +9,12 @@
  * the click and after it — and taking it back is putting `before` on those
  * fields alone, never touching another verb's.
  *
+ * Auto tone's fields changed on 2026-12-06: it wrote `levels` (a per-channel
+ * stretch, which burned and saturated) and now writes the four luminance
+ * sliders, clearing the levels it used to own. A memo stored before that
+ * holds `levels` alone, and stays readable: a record is compared and put
+ * back over the fields IT holds, never over the slot's whole list.
+ *
  * The state is READ from the develop's values, never stored as a word: a
  * switch is on while its fields still hold what it wrote, off once they hold
  * what was there before (or once it was turned off), edited when anything
@@ -36,13 +42,17 @@ export const AUTO_SLOT: Readonly<Record<AutoVerb, AutoSlot>> = {
 
 /** The fields each slot owns — the whole of what its verb writes. */
 export const SLOT_FIELDS = {
-  tone: ['levels'],
+  tone: ['levels', 'exposure', 'contrast', 'whites', 'blacks'],
   balance: ['temperature', 'tint'],
   bands: ['shadows', 'highlights'],
 } as const satisfies Readonly<Record<AutoSlot, readonly (keyof DevelopSettings)[]>>;
 
 /** A slot's fields, as a verb wrote them or as they were before it. */
-export type SlotValues = Partial<Pick<DevelopSettings, 'levels' | 'temperature' | 'tint' | 'shadows' | 'highlights'>>;
+export type SlotValues = Partial<
+  Pick<DevelopSettings, 'levels' | 'exposure' | 'contrast' | 'whites' | 'blacks' | 'temperature' | 'tint' | 'shadows' | 'highlights'>
+>;
+
+type SlotKey = keyof SlotValues;
 
 /** One click: which verb, and its slot's fields before and after it. */
 export interface AutoMemo {
@@ -66,16 +76,36 @@ export type AutoState = 'off' | 'on' | 'nothing' | 'edited';
 
 /** A slot's fields read off a develop — levels copied, so a memo never aliases the draft. */
 export function slotValues(develop: DevelopSettings, slot: AutoSlot): SlotValues {
-  if (slot === 'tone') return { levels: cloneLevels(develop.levels) };
+  if (slot === 'tone') {
+    return { levels: cloneLevels(develop.levels), exposure: develop.exposure, contrast: develop.contrast, whites: develop.whites, blacks: develop.blacks };
+  }
   if (slot === 'balance') return { temperature: develop.temperature, tint: develop.tint };
   return { shadows: develop.shadows, highlights: develop.highlights };
 }
 
-/** Whether two records of a slot say the same thing. Absent levels and neutral levels are one. */
+/**
+ * Whether two records of a slot say the same thing, over the fields BOTH
+ * hold: a memo from before Auto tone wrote sliders holds `levels` alone, and
+ * a hand on the exposure is no edit of that answer. Absent levels and neutral
+ * levels are one.
+ */
 export function sameSlotValues(slot: AutoSlot, a: SlotValues, b: SlotValues): boolean {
-  if (slot === 'tone') return sameLevels(a.levels, b.levels);
-  const keys = SLOT_FIELDS[slot];
-  return keys.every((k) => (a[k] ?? 0) === (b[k] ?? 0));
+  return (SLOT_FIELDS[slot] as readonly SlotKey[]).every((k) => {
+    if (!(k in a) || !(k in b)) return true;
+    if (k === 'levels') return sameLevels(a.levels, b.levels);
+    return (a[k] ?? 0) === (b[k] ?? 0);
+  });
+}
+
+/** The fields of `values` that `like` holds, levels copied — a record cut to another's shape. */
+function shapedLike(slot: AutoSlot, values: SlotValues, like: SlotValues): SlotValues {
+  const out: SlotValues = {};
+  for (const k of SLOT_FIELDS[slot] as readonly SlotKey[]) {
+    if (!(k in like) || !(k in values)) continue;
+    if (k === 'levels') out.levels = cloneLevels(values.levels);
+    else out[k] = values[k] ?? 0;
+  }
+  return out;
 }
 
 /**
@@ -137,15 +167,12 @@ export function autoState(memos: AutoMemos, verb: AutoVerb, develop: DevelopSett
  */
 export function recordAuto(memos: AutoMemos, verb: AutoVerb, develop: DevelopSettings, answer: SlotValues): AutoMemos {
   const slot = AUTO_SLOT[verb];
-  const before = inheritedBefore(memos[slot], slotValues(develop, slot), (a, b) => sameSlotValues(slot, a, b));
-  const after = slot === 'tone' ? { levels: cloneLevels(answer.levels) } : pickSlot(slot, answer);
-  return { ...memos, [slot]: { verb, before, after } };
-}
-
-function pickSlot(slot: Exclude<AutoSlot, 'tone'>, values: SlotValues): SlotValues {
-  const out: SlotValues = {};
-  for (const k of SLOT_FIELDS[slot]) out[k] = values[k] ?? 0;
-  return out;
+  const now = slotValues(develop, slot);
+  const inherited = inheritedBefore(memos[slot], now, (a, b) => sameSlotValues(slot, a, b));
+  // The fields the ANSWER writes, as they are now — and, under them, what an
+  // earlier click still holding the slot had found there (its own fields).
+  const before = { ...shapedLike(slot, now, answer), ...shapedLike(slot, inherited, answer) };
+  return { ...memos, [slot]: { verb, before, after: shapedLike(slot, answer, answer) } };
 }
 
 /**
@@ -167,7 +194,7 @@ export function revertAuto(
     delete rest[slot];
     return { memos: rest, patch: null, state };
   }
-  const patch = slot === 'tone' ? { levels: cloneLevels(memo.before.levels) } : pickSlot(slot, memo.before);
+  const patch = shapedLike(slot, memo.before, memo.before);
   // The memo is KEPT, marked: an undo of the turn-off brings `after` back and
   // must light the switch again.
   return { memos: { ...memos, [slot]: { ...memo, off: true } }, patch, state };
@@ -178,15 +205,22 @@ export function revertAuto(
 const AUTO_VERBS: readonly AutoVerb[] = ['tone', 'colour', 'pick', 'bands'];
 const AUTO_SLOTS: readonly AutoSlot[] = ['tone', 'balance', 'bands'];
 
-/** A slot's record read back safely: levels through their reader, a number clamped to a slider's range. */
+/** A slot's record read back safely, over the fields it holds: levels through their reader, a number clamped to its slider's range. */
 function readSlotValues(slot: AutoSlot, raw: unknown): SlotValues | null {
   if (!raw || typeof raw !== 'object') return null;
   const src = raw as Record<string, unknown>;
-  if (slot === 'tone') return { levels: levelsOrNull(src.levels) };
   const out: SlotValues = {};
-  for (const k of SLOT_FIELDS[slot]) {
+  for (const k of SLOT_FIELDS[slot] as readonly SlotKey[]) {
+    if (k === 'levels') {
+      // Tone's record always says its levels: none is a value too.
+      out.levels = levelsOrNull(src.levels);
+      continue;
+    }
+    // A slider tone did not hold (a memo from before 2026-12-06) stays absent.
+    if (slot === 'tone' && !(k in src)) continue;
     const v = src[k];
-    out[k] = typeof v === 'number' && Number.isFinite(v) ? Math.max(-100, Math.min(100, v)) : 0;
+    const reach = k === 'exposure' ? 3 : 100;
+    out[k] = typeof v === 'number' && Number.isFinite(v) ? Math.max(-reach, Math.min(reach, v)) : 0;
   }
   return out;
 }
@@ -216,7 +250,7 @@ export function normaliseAutoMemos(raw: unknown): AutoMemos | null {
 }
 
 function cloneSlotValues(slot: AutoSlot, v: SlotValues): SlotValues {
-  return slot === 'tone' ? { levels: cloneLevels(v.levels) } : { ...v };
+  return slot === 'tone' ? { ...v, levels: cloneLevels(v.levels) } : { ...v };
 }
 
 /** A deep copy, so a stored develop and a draft never share a memo's levels; null when there are none. */
