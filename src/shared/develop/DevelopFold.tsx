@@ -1,6 +1,7 @@
 import { useRef, type ReactNode } from 'react';
 import { InspectorSection } from '../ui/Inspector';
 import IconButton from '../ui/IconButton';
+import OverflowMenu from '../ui/OverflowMenu';
 import { Icons } from '../ui/icons';
 import type { AnchorRect } from '../ui/menu-anchor';
 import { LONG_PRESS_MS } from '../ui/press-intent';
@@ -29,6 +30,10 @@ import { pointRect, useParkedOpener } from './ParkedMenu';
  *   its whole body. Inside a `ParkedProvider` it has a MENU too (Reset ·
  *   Hide · Show only, `ParkedMenu.tsx`): its ⋯ while open, a right-click on
  *   its band, or its eye held under a finger.
+ * - **A section is reset from its ⋯ — one idiom** (pass E, E7): a fold
+ *   outside the parked menu (Presence, Detail's sections) takes `onReset`
+ *   and draws the same ⋯ with *Reset <title>*, so no section carries an
+ *   inline «Reset» link of its own.
  */
 export default function DevelopFold({
   id,
@@ -40,6 +45,7 @@ export default function DevelopFold({
   actions,
   switched,
   dimOff = false,
+  onReset,
   children,
 }: {
   id: string;
@@ -53,6 +59,8 @@ export default function DevelopFold({
   switched?: FoldSwitch;
   /** Fade the whole body while switched off — a fold that is ONE block (the curve, the wheels). */
   dimOff?: boolean;
+  /** Puts what the fold holds back to as shot, from its ⋯ — given only while it holds something. */
+  onReset?: () => void;
   children: ReactNode;
 }) {
   const off = switched?.state === 'off';
@@ -88,6 +96,11 @@ export default function DevelopFold({
             <IconButton size="sm" variant="ghost" label={`Actions for ${title}`} onClick={(e) => onMenu(rectOf(e.currentTarget))}>
               {Icons.more}
             </IconButton>
+          </>
+        ) : onReset ? (
+          <>
+            {actions}
+            <OverflowMenu label={`Actions for ${title}`} items={[{ id: 'reset', label: `Reset ${title}`, onSelect: onReset }]} />
           </>
         ) : (
           actions

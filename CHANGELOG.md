@@ -10,6 +10,9 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 ## [Unreleased]
 
 ### Changed
+- Develop resets a section from its ⋯ only (Levels, the mixers, Detail's sections), the B&W mix's Reset keeps
+  the picture black and white, and a slider's dot is always its hide switch — Presence and Detail sliders
+  switch off too.
 
 - **A click no longer moves a slider.** Under a mouse every slider now drags from where its value is, as a finger
   already did — Shift held while dragging for fine steps — and a click to focus or to aim a double-click changes

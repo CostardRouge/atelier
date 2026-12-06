@@ -94,7 +94,8 @@ export default function DevelopMixer({
             onChange={(v) => onMono(withMonoValue(mono, band, v))}
           />
         ))}
-        {mixed && (
+        {/* With a switch the reset is the fold's ⋯ (pass E, E7). */}
+        {!switched && mixed && (
           <button type="button" className={`${developLinkClass} self-start`} onClick={() => onMono(straightMono())}>
             Reset mix
           </button>
@@ -134,9 +135,11 @@ export default function DevelopMixer({
               Reset {CHANNEL_LABELS[channel].toLowerCase()}
             </button>
           )}
-          <button type="button" className={developLinkClass} onClick={() => onChange(null)}>
-            Reset mixer
-          </button>
+          {!switched && (
+            <button type="button" className={developLinkClass} onClick={() => onChange(null)}>
+              Reset mixer
+            </button>
+          )}
         </span>
       )}
     </DevelopFold>

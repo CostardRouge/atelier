@@ -20,7 +20,7 @@ import { DEFAULT_WATERMARK, readWatermark, type Watermark } from './watermark';
 import { ALL_META, readMetaChoice, type MetaChoice } from '../exif/meta-groups';
 import { isDefaultKeystone, keystoneOrNull, type Keystone } from '../render/geometry';
 import { isDefaultLens, lensOrNull, type LensCorrection } from '../render/lens';
-import { detailOrNull, isDefaultDetail, type DetailSettings } from '../render/detail';
+import { detailOrNull, holdsDetail, type DetailSettings } from '../render/detail';
 import { isDefaultPostVignette, postVignetteOrNull, type PostCropVignette } from '../render/post-vignette';
 import { readPatches, type Patch } from '../render/repair';
 import { readLayers, type AdjustLayer } from './layer';
@@ -1151,7 +1151,8 @@ export function pictureEdits(p: RollPicture): PictureEdit[] {
   if (p.border) out.push('border');
   if (!isDefaultKeystone(p.keystone)) out.push('perspective');
   if (!isDefaultLens(p.lens)) out.push('lens');
-  if (!isDefaultDetail(p.detail)) out.push('detail');
+  // A value switched off is still work, as for the develop (`slider-peek.md` §7).
+  if (holdsDetail(p.detail)) out.push('detail');
   if (!isDefaultPostVignette(p.vignette)) out.push('vignette');
   if ((p.repair ?? []).length > 0) out.push('repair');
   if ((p.layers ?? []).length > 0) out.push('layers');

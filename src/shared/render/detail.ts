@@ -72,9 +72,34 @@ export interface DetailSettings {
   texture: number;
   clarity: number;
   dehaze: number;
+  /**
+   * Values switched OFF, waiting to come back (`docs/slider-peek.md` §7 —
+   * hiding is an edit, built by PARKING the value; pass E, E7 brought it to
+   * Presence and Detail). The live field is at its default while its value
+   * waits here, so every reader (the passes, the export, a preview) draws
+   * what is seen with no change. Absent when nothing is switched off.
+   */
+  parked?: Partial<Record<DetailKey, number>>;
 }
 
-export const DEFAULT_DETAIL: Readonly<DetailSettings> = Object.freeze({
+/** The fields of a detail record a slider sets. */
+export type DetailKey = Exclude<keyof DetailSettings, 'parked'>;
+
+/** Every field, in the record's order. */
+export const DETAIL_KEYS: readonly DetailKey[] = [
+  'luminance',
+  'colour',
+  'defringe',
+  'sharpen',
+  'sharpenRadius',
+  'sharpenDetail',
+  'sharpenMasking',
+  'texture',
+  'clarity',
+  'dehaze',
+];
+
+export const DEFAULT_DETAIL: Readonly<Omit<DetailSettings, 'parked'>> = Object.freeze({
   luminance: 0,
   colour: 0,
   defringe: 0,
@@ -121,7 +146,10 @@ export function isDefaultDetail(d: DetailSettings | null | undefined): boolean {
 export function sameDetail(a: DetailSettings | null | undefined, b: DetailSettings | null | undefined): boolean {
   const x = { ...DEFAULT_DETAIL, ...(a ?? {}) };
   const y = { ...DEFAULT_DETAIL, ...(b ?? {}) };
+  const px = x.parked ?? {};
+  const py = y.parked ?? {};
   return (
+    DETAIL_KEYS.every((k) => px[k] === py[k]) &&
     x.luminance === y.luminance &&
     x.colour === y.colour &&
     x.defringe === y.defringe &&
@@ -156,13 +184,84 @@ export function normaliseDetail(raw: unknown): DetailSettings {
     texture: clamp(num(src.texture, 0), r.texture.min, r.texture.max),
     clarity: clamp(num(src.clarity, 0), r.clarity.min, r.clarity.max),
     dehaze: clamp(num(src.dehaze, 0), r.dehaze.min, r.dehaze.max),
+    ...readParked(src.parked),
   };
+}
+
+/** A stored `parked` read back: numbers in range that differ from the default, or nothing. */
+function readParked(raw: unknown): { parked?: Partial<Record<DetailKey, number>> } {
+  if (!raw || typeof raw !== 'object') return {};
+  const src = raw as Record<string, unknown>;
+  const out: Partial<Record<DetailKey, number>> = {};
+  for (const k of DETAIL_KEYS) {
+    const v = src[k];
+    if (typeof v !== 'number' || !Number.isFinite(v)) continue;
+    const c = clamp(v, DETAIL_RANGES[k].min, DETAIL_RANGES[k].max);
+    if (c !== DEFAULT_DETAIL[k]) out[k] = c;
+  }
+  return Object.keys(out).length > 0 ? { parked: out } : {};
+}
+
+/** The record holds work — drawn, or switched off and waiting. What decides it is STORED. */
+export function holdsDetail(d: DetailSettings | null | undefined): boolean {
+  return !isDefaultDetail(d) || DETAIL_KEYS.some((k) => isDetailParked(d, k));
+}
+
+/** The record as stored: null when it holds nothing (`holdsDetail`). */
+export function storedDetail(d: DetailSettings): DetailSettings | null {
+  return holdsDetail(d) ? d : null;
 }
 
 export function detailOrNull(raw: unknown): DetailSettings | null {
   if (raw === null || raw === undefined) return null;
-  const d = normaliseDetail(raw);
-  return isDefaultDetail(d) ? null : d;
+  return storedDetail(normaliseDetail(raw));
+}
+
+// --- switching a field off: PARKING its value (`docs/slider-peek.md` §7) ----
+
+/**
+ * The field is switched off: a value waits while the live one is at its
+ * default. A live value that departs wins — a stale parked value under it is
+ * not "off".
+ */
+export function isDetailParked(d: DetailSettings | null | undefined, key: DetailKey): boolean {
+  const waiting = d?.parked?.[key];
+  return waiting !== undefined && waiting !== DEFAULT_DETAIL[key] && d![key] === DEFAULT_DETAIL[key];
+}
+
+/** What the slider shows: the waiting value while off, else the live one. */
+export function shownDetail(d: DetailSettings | null | undefined, key: DetailKey): number {
+  if (!d) return DEFAULT_DETAIL[key];
+  return isDetailParked(d, key) ? d.parked![key]! : d[key];
+}
+
+function withParked(d: DetailSettings, parked: Partial<Record<DetailKey, number>>): DetailSettings {
+  const { parked: _drop, ...rest } = d;
+  void _drop;
+  return Object.keys(parked).length > 0 ? { ...rest, parked } : rest;
+}
+
+/** A value written by a hand: live, and no longer waiting. */
+export function writeDetail(d: DetailSettings | null | undefined, key: DetailKey, value: number): DetailSettings {
+  const base: DetailSettings = d ? { ...d } : { ...DEFAULT_DETAIL };
+  const { [key]: _gone, ...parked } = base.parked ?? {};
+  void _gone;
+  return withParked({ ...base, [key]: value }, parked);
+}
+
+/** Switch one field off (its value parked, the live one at default) or back on. */
+export function toggleDetail(d: DetailSettings | null | undefined, key: DetailKey): DetailSettings {
+  const base: DetailSettings = d ? { ...d } : { ...DEFAULT_DETAIL };
+  if (isDetailParked(base, key)) return writeDetail(base, key, base.parked![key]!);
+  if (base[key] === DEFAULT_DETAIL[key]) return base;
+  return withParked({ ...base, [key]: DEFAULT_DETAIL[key] }, { ...(base.parked ?? {}), [key]: base[key] });
+}
+
+/** These fields back at their default, waiting values thrown away too. */
+export function resetDetail(d: DetailSettings | null | undefined, keys: readonly DetailKey[]): DetailSettings {
+  let out: DetailSettings = d ? { ...d } : { ...DEFAULT_DETAIL };
+  for (const k of keys) out = writeDetail(out, k, DEFAULT_DETAIL[k]);
+  return out;
 }
 
 /** `denoise 40 · colour 60 · defringe 30 · sharpen 50 @ 1.2 px`, or an empty string. */

@@ -96,6 +96,11 @@ export interface SliderBarProps {
   toggle?: { off: boolean; onToggle: () => void };
   /** Opens the bar's menu, hung from the rect given. */
   onMenu?: (rect: AnchorRect) => void;
+  /**
+   * Draw the departed dot when there is no `toggle` (default). Develop says
+   * `false`: there a dot is ALWAYS the hide-switch, never a mark (pass E, E7).
+   */
+  dot?: boolean;
 }
 
 type Gesture =
@@ -125,6 +130,7 @@ export default function SliderBar({
   after,
   toggle,
   onMenu,
+  dot = true,
 }: SliderBarProps) {
   const off = Boolean(toggle?.off);
   // The switch held still opens the menu, and its click then switches nothing.
@@ -411,7 +417,7 @@ export default function SliderBar({
       <span ref={rowRef} className={`relative flex items-center h-full gap-1.5 pr-2.5 pointer-events-none ${toggle ? 'pl-7' : 'pl-3'}`}>
         {/* In the bar's own left padding, so every name starts at the same x
             whether or not its row can depart from a default. */}
-        {departed && !toggle && <span aria-hidden="true" className="absolute left-1 top-1/2 -translate-y-1/2 w-1.5 h-1.5 rounded-full bg-accent" />}
+        {departed && !toggle && dot && <span aria-hidden="true" className="absolute left-1 top-1/2 -translate-y-1/2 w-1.5 h-1.5 rounded-full bg-accent" />}
         {/* The switch: its slot is the bar's whole height, so a finger finds
             it, and a press on it never reaches the bar. */}
         {departed && toggle && (

@@ -9,6 +9,13 @@ import {
   defringeAt,
   describeDetail,
   detailOrNull,
+  holdsDetail,
+  isDetailParked,
+  resetDetail,
+  shownDetail,
+  storedDetail,
+  toggleDetail,
+  writeDetail,
   detailTerms,
   fromYcc,
   isDefaultDetail,
@@ -218,5 +225,56 @@ describe('sharpen detail and masking', () => {
     expect(describeDetail({ ...DEFAULT_DETAIL, sharpen: 40, sharpenMasking: 30 })).toBe('sharpen 40 @ 1 px, masking 30');
     expect(sameDetail({ ...DEFAULT_DETAIL, sharpenMasking: 1 }, DEFAULT_DETAIL)).toBe(false);
     expect(isDefaultDetail({ ...DEFAULT_DETAIL, sharpenMasking: 50, sharpenDetail: 0 })).toBe(true);
+  });
+});
+
+describe('switching a detail field off parks its value (pass E, E7)', () => {
+  const sharp = { ...DEFAULT_DETAIL, sharpen: 60, texture: 20 };
+
+  it('parks the value and leaves the live field at its default, so every reader draws what is seen', () => {
+    const off = toggleDetail(sharp, 'sharpen');
+    expect(off.sharpen).toBe(0);
+    expect(off.parked).toEqual({ sharpen: 60 });
+    expect(isDetailParked(off, 'sharpen')).toBe(true);
+    expect(shownDetail(off, 'sharpen')).toBe(60);
+    expect(describeDetail(off)).toBe('texture +20');
+  });
+
+  it('brings it back on a second switch, and a hand writing it brings it back at the new value', () => {
+    const off = toggleDetail(sharp, 'sharpen');
+    expect(toggleDetail(off, 'sharpen')).toEqual(sharp);
+    const moved = writeDetail(off, 'sharpen', 30);
+    expect(moved.sharpen).toBe(30);
+    expect(moved.parked).toBeUndefined();
+  });
+
+  it('parks a field whose default is not zero', () => {
+    const wide = { ...DEFAULT_DETAIL, sharpen: 40, sharpenRadius: 2 };
+    const off = toggleDetail(wide, 'sharpenRadius');
+    expect(off.sharpenRadius).toBe(DEFAULT_DETAIL.sharpenRadius);
+    expect(shownDetail(off, 'sharpenRadius')).toBe(2);
+  });
+
+  it('keeps a record whose only work is switched off, and reads it back', () => {
+    const off = toggleDetail({ ...DEFAULT_DETAIL, dehaze: 35 }, 'dehaze');
+    expect(isDefaultDetail(off)).toBe(true);
+    expect(holdsDetail(off)).toBe(true);
+    expect(storedDetail(off)).toBe(off);
+    expect(detailOrNull(JSON.parse(JSON.stringify(off)))).toEqual(off);
+    expect(sameDetail(off, { ...DEFAULT_DETAIL })).toBe(false);
+  });
+
+  it('resets a section, waiting values included, and drops a record left with nothing', () => {
+    const off = toggleDetail(sharp, 'sharpen');
+    const back = resetDetail(off, ['sharpen', 'sharpenRadius', 'sharpenDetail', 'sharpenMasking']);
+    expect(back.parked).toBeUndefined();
+    expect(back.sharpen).toBe(0);
+    expect(storedDetail(resetDetail(back, ['texture']))).toBeNull();
+  });
+
+  it('never counts a live value as switched off, even with a stale waiting one under it', () => {
+    const stale = { ...DEFAULT_DETAIL, sharpen: 50, parked: { sharpen: 60 } };
+    expect(isDetailParked(stale, 'sharpen')).toBe(false);
+    expect(shownDetail(stale, 'sharpen')).toBe(50);
   });
 });

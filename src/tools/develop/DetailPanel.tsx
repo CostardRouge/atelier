@@ -4,7 +4,18 @@ import { RangeSlider } from '../../shared/develop/DevelopSliders';
 import type { AutoState } from '../../shared/develop/auto-slots';
 import type { DetailFacts } from '../../shared/develop/auto-detail';
 import { developLinkClass } from '../../shared/develop/develop-classes';
-import { DEFAULT_DETAIL, DETAIL_RANGES, describeDetail, isDefaultDetail, type DetailSettings } from '../../shared/render/detail';
+import {
+  DEFAULT_DETAIL,
+  DETAIL_RANGES,
+  isDetailParked,
+  resetDetail,
+  shownDetail,
+  storedDetail,
+  toggleDetail,
+  writeDetail,
+  type DetailKey,
+  type DetailSettings,
+} from '../../shared/render/detail';
 import { FieldRow } from '../../shared/ui/Inspector';
 
 const AUTO_HINT =
@@ -36,18 +47,12 @@ const SHARPEN_HINT =
 const SCALE_NOTE =
   'A radius is a number of pixels of the FILE. The stage shows the picture at a fraction of its density and scales the kernels to match, which is a fair preview and not the truth: judge detail in the loupe, at one pixel per pixel.';
 
-type Key = keyof DetailSettings;
+type Key = DetailKey;
 
-/** The keys this TAB owns — presence shares the record and is drawn on the Adjust tab. */
-const DETAIL_TAB_KEYS: readonly Key[] = [
-  'luminance',
-  'colour',
-  'defringe',
-  'sharpen',
-  'sharpenRadius',
-  'sharpenDetail',
-  'sharpenMasking',
-];
+/** Something in these fields is drawn or switched off — what a section's ⋯ › Reset is offered for. */
+const holds = (d: DetailSettings | null, keys: readonly Key[]) =>
+  Boolean(d) && keys.some((k) => d![k] !== DEFAULT_DETAIL[k] || isDetailParked(d, k));
+
 
 const PRESENCE_HINT =
   'Texture is local contrast at a small scale — pores, bark, fabric — and smooths them below zero. Clarity is the same at a large scale, on the midtones only, so shapes and clouds gain body while the ends are spared. Dehaze reads the haze from the darkest channel around each place and takes it out (or adds one below zero); a bright sky darkens with it, as haze removal does. All three look around the pixel, so their scale is a share of the picture — the stage and the file see the same thing.';
@@ -70,24 +75,24 @@ export function PresencePanel({
   value: DetailSettings | null;
   onChange: (detail: DetailSettings | null) => void;
 }) {
-  const detail: DetailSettings = value ?? { ...DEFAULT_DETAIL };
+  const keys = PRESENCE.map((p) => p.key);
   return (
     <DevelopFold
       id="presence"
       title="Presence"
       info={<p>{PRESENCE_HINT}</p>}
-      marked={PRESENCE.some(({ key }) => detail[key] !== 0)}
+      marked={holds(value, keys)}
+      onReset={holds(value, keys) ? () => onChange(storedDetail(resetDetail(value, keys))) : undefined}
     >
       {PRESENCE.map(({ key, label }) => (
         <RangeSlider
           key={key}
           label={label}
-          value={detail[key]}
+          value={shownDetail(value, key)}
           range={{ ...DETAIL_RANGES[key], unit: '' }}
-          onChange={(v) => {
-            const next: DetailSettings = { ...detail, [key]: v };
-            onChange(isDefaultDetail(next) ? null : next);
-          }}
+          onChange={(v) => onChange(storedDetail(writeDetail(value, key, v)))}
+          // The dot is a switch here too (E7): hiding parks the value.
+          toggle={{ off: isDetailParked(value, key), onToggle: () => onChange(storedDetail(toggleDetail(value, key))) }}
         />
       ))}
     </DevelopFold>
@@ -118,25 +123,26 @@ export default function DetailPanel({
   /** Auto detail from the ISO and the material; omitted, the tab is the sliders alone. */
   auto?: AutoDetailVerb;
 }) {
-  const detail: DetailSettings = value ?? { ...DEFAULT_DETAIL };
-  const write = (key: Key, v: number) => {
-    const next: DetailSettings = { ...detail, [key]: v };
-    // Stored as null the moment it does nothing — a radius alone is not an operation.
-    onChange(isDefaultDetail(next) ? null : next);
+  // Stored as null the moment it holds nothing — a radius alone is not an
+  // operation, and a value switched off is still work (`storedDetail`).
+  const write = (key: Key, v: number) => onChange(storedDetail(writeDetail(value, key, v)));
+  const reset = (keys: readonly Key[]) => (holds(value, keys) ? () => onChange(storedDetail(resetDetail(value, keys))) : undefined);
+  const slider = (key: Key, label: string, back = 0) => {
+    const shown = shownDetail(value, key);
+    return (
+      <RangeSlider
+        key={key}
+        label={label}
+        value={shown}
+        range={{ ...DETAIL_RANGES[key], unit: key === 'sharpenRadius' ? ' px' : '' }}
+        reset={back}
+        printed={key === 'sharpenRadius' ? `${shown.toFixed(1)} px` : undefined}
+        onChange={(v) => write(key, v)}
+        // The dot is a switch on this tab too (E7): hiding parks the value.
+        toggle={{ off: isDetailParked(value, key), onToggle: () => onChange(storedDetail(toggleDetail(value, key))) }}
+      />
+    );
   };
-  const tabOnly: DetailSettings = { ...detail, texture: 0, clarity: 0, dehaze: 0 };
-  const tabTouched = !isDefaultDetail(tabOnly);
-  const slider = (key: Key, label: string, reset = 0) => (
-    <RangeSlider
-      key={key}
-      label={label}
-      value={detail[key]}
-      range={{ ...DETAIL_RANGES[key], unit: key === 'sharpenRadius' ? ' px' : '' }}
-      reset={reset}
-      printed={key === 'sharpenRadius' ? `${detail[key].toFixed(1)} px` : undefined}
-      onChange={(v) => write(key, v)}
-    />
-  );
 
   return (
     <>
@@ -166,15 +172,22 @@ export default function DetailPanel({
             <p>{SCALE_NOTE}</p>
           </>
         }
-        marked={detail.luminance !== 0 || detail.colour !== 0}
+        marked={holds(value, ['luminance', 'colour'])}
+        onReset={reset(['luminance', 'colour'])}
       >
         {NOISE.map((k) => slider(k.key, k.label))}
       </DevelopFold>
       {/* One slider: the same header, no fold. */}
-      <DevelopFold id="fringing" title="Fringing" info={<p>{FRINGE_HINT}</p>} foldable={false}>
+      <DevelopFold id="fringing" title="Fringing" info={<p>{FRINGE_HINT}</p>} foldable={false} onReset={reset(['defringe'])}>
         {slider('defringe', 'Defringe')}
       </DevelopFold>
-      <DevelopFold id="sharpen" title="Sharpen" info={<p>{SHARPEN_HINT}</p>} marked={detail.sharpen !== 0}>
+      <DevelopFold
+        id="sharpen"
+        title="Sharpen"
+        info={<p>{SHARPEN_HINT}</p>}
+        marked={holds(value, ['sharpen'])}
+        onReset={reset(['sharpen', 'sharpenRadius', 'sharpenDetail', 'sharpenMasking'])}
+      >
         {slider('sharpen', 'Amount')}
         {slider('sharpenRadius', 'Radius', DEFAULT_DETAIL.sharpenRadius)}
         {slider('sharpenDetail', 'Detail', DEFAULT_DETAIL.sharpenDetail)}
@@ -191,27 +204,6 @@ export default function DetailPanel({
           </button>
         )}
       </DevelopFold>
-      {tabTouched && (
-        <div className="flex items-center gap-2">
-          <span className="font-mono text-3xs text-faint truncate" title={describeDetail(tabOnly)}>
-            {describeDetail(tabOnly)}
-          </span>
-          <span className="flex-1" />
-          <button
-            type="button"
-            className={developLinkClass}
-            // This tab's keys only: texture, clarity and dehaze belong to the
-            // Adjust tab and a Reset here must not reach them.
-            onClick={() => {
-              const next: DetailSettings = { ...detail };
-              for (const k of DETAIL_TAB_KEYS) next[k] = DEFAULT_DETAIL[k];
-              onChange(isDefaultDetail(next) ? null : next);
-            }}
-          >
-            Reset
-          </button>
-        </div>
-      )}
     </>
   );
 }

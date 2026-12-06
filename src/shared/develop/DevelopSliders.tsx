@@ -144,6 +144,8 @@ export function RangeSlider({
       onChange={onChange}
       toggle={toggle}
       onMenu={onMenu}
+      // A dot in Develop is the hide-switch, drawn only where it switches.
+      dot={false}
     />
   );
 }

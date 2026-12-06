@@ -2175,7 +2175,9 @@ the picture on screen back to as shot — its look and its layers included —
 one ⌘Z away. **A setting can be switched off without losing it**: the dot
 beside a set slider's name is a switch — a click takes that setting off the
 picture and greys its bar, which keeps its number, struck through, until a
-second click puts it back; moving the bar brings it back at the new value. The
+second click puts it back; moving the bar brings it back at the new value —
+in Develop a dot is always that switch, never a mere mark, and Presence and
+the Detail tab's sliders switch the same way. The
 eye in a section's header (Light, Tone, Colour, White balance, Levels, Curve,
 the mixer, Colour grading) does the same for everything set in it. Switching
 off is an edit like any other: saved on the roll, taken back by ⌘Z, carried by
@@ -2183,7 +2185,9 @@ off is an edit like any other: saved on the roll, taken back by ⌘Z, carried by
 the correction's summary ends with what is off (`vibrance, curve off`), and a
 preset keeps only what is on. A **right-click** on a set slider or on a
 section's header — its **⋯**, the menu key or Shift+F10, or under a finger
-the dot or the eye **held** — opens its menu: **Reset**, **Hide** / **Show**,
+the dot or the eye **held** — opens its menu: **Reset** (a section's only
+reset: Levels, the mixer, the B&W mix — which stays black and white — and
+Detail's sections have no link of their own under the sliders), **Hide** / **Show**,
 **Show only** (everything else set goes off; while nothing has been switched
 since, the same line reads **Show the others again** and puts back exactly
 what was there, one Show only at a time), and **Invert hidden** once

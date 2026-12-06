@@ -308,6 +308,7 @@ export default function LayersPanel({
                     value={layer.opacity}
                     onChange={(opacity) => onPatch(layer.id, { opacity })}
                     format={(v) => `${Math.round(v * 100)} %`}
+                    dot={false}
                   />
                 </div>
               </li>
