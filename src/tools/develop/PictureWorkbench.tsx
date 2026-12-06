@@ -242,6 +242,7 @@ import type { RepairRing, RingGesture, RingPart, SpotRing } from '../../shared/d
 import LayersPanel from './LayersPanel';
 import { takesPointer } from './kind-palette';
 import { useLayerThumbs } from './use-layer-thumbs';
+import { withSteadyProps } from '../../shared/ui/steady-host';
 import LayerDetail, { type LayerTab } from './LayerDetail';
 import type { PaletteKind } from './kind-palette';
 import MaskPanel from './MaskPanel';
@@ -329,7 +330,7 @@ export interface LookApplyVerb {
  * crop stage (hidden), because its paint is keyed on the picture, not on the
  * canvas element — a remounted canvas would come back blank.
  */
-export default function PictureWorkbench({
+function PictureWorkbench({
   picture: entry,
   file,
   stack,
@@ -3600,3 +3601,7 @@ function MaskViewGlyph({ view }: { view: MaskView }) {
     </svg>
   );
 }
+
+// Rendered when what it is handed changes, not on every render of the roll editor above it — a
+// thumbnail landing in the band rendered all of it (performance.md Rule 10).
+export default withSteadyProps(PictureWorkbench);

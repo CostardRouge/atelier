@@ -15,6 +15,8 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
   drag to end — a step of a slider no longer redraws the whole editor around the picture.
 - Develop: a big roll opened for the first time stays responsive while its thumbnails fill in — they arrive a few at
   a time instead of redrawing the editor for each one.
+- Develop: the editing panel redraws once per slider step instead of twice, and no longer at all while the filmstrip
+  scrolls or fills in, so both stay smoother on a phone.
 - Develop: the making-of preview plays without redrawing its whole sheet on every frame, so it stays smooth on a
   phone.
 - The suite opens faster: the first download every page waits for is less than half its size (1.1 MB → 481 kB), the

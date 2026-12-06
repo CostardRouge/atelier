@@ -111,7 +111,9 @@ function instrument() {
       const stack = [root.current];
       while (stack.length && !fiber) {
         const f = stack.pop();
-        const name = typeof f.type === 'function' ? f.type.displayName || f.type.name : typeof f.type === 'object' && f.type ? f.type.type?.name || f.type.render?.name : null;
+        // The component's OWN fiber, the one holding its hooks: a memo's outer fiber (whose props
+        // change with its host's every render) is skipped for the function inside it.
+        const name = typeof f.type === 'function' ? f.type.name : typeof f.type === 'object' && f.type ? f.type.render?.name : null;
         if (name === t.name) fiber = f;
         if (f.sibling) stack.push(f.sibling);
         if (f.child) stack.push(f.child);
@@ -604,7 +606,8 @@ const DEV_BUDGET = {
    * the bar — at least one GPU paint for every two moves (18 paints for 65 moves before).
    */
   editorPerMove: 0.2,
-  workbenchPerMove: 3,
+  /** 2.06 at ×4 until D3: an equal reset from an effect rendered it a second time per step. */
+  workbenchPerMove: 1.5,
   paintsPerMove: 0.5,
   p95: 70 * Math.max(k, 0.25),
   longMs: 400 * k,
@@ -617,6 +620,8 @@ const DEV_BUDGET = {
    * baked as-shot pair renders nothing since D6 (17 before, ~4 after, at ×4).
    */
   openRendersPerS: 8,
+  /** Renders of the workbench while the band scrolls: none since D3 (as many as the editor's, ~18, before). */
+  scrollWorkbench: 2,
   /** The longest task while a cold roll of 300 opens, and when a roll of 300 is saved. */
   openTask: 400 * k,
   saveTask: 150 * k,
@@ -807,6 +812,7 @@ const SCENARIOS = {
         ['longest task while opening (ms)', open.longMaxMs, DEV_BUDGET.openTask],
         ['editor renders/s while opening', open.rootRendersPerS, DEV_BUDGET.openRendersPerS],
         ['scroll frame p95 (ms)', scroll.p95, DEV_BUDGET.p95],
+        ['workbench renders while scrolling', scroll.renders.PictureWorkbench, DEV_BUDGET.scrollWorkbench],
       ],
     };
   },
