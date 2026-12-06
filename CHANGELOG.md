@@ -9,6 +9,11 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 
 ## [Unreleased]
 
+### Fixed
+
+- Develop: a pinch that starts while a mask is being painted no longer paints with both fingers — the stroke is taken
+  back and the pinch zooms. Escape mid-stroke takes it back too.
+
 ## [1.14.0] - 2026-12-06 — Hansa
 
 ### Added
