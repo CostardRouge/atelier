@@ -305,7 +305,7 @@ export default function LookScene({
               with a finger. */}
           <div
             data-wipe-handle
-            className="absolute w-7 -ml-3.5 cursor-col-resize group"
+            className="absolute w-7 -ml-3.5 pointer-coarse:w-11 pointer-coarse:-ml-[22px] cursor-col-resize group"
             style={{
               left: rect.x + splitX * rect.width,
               top: Math.max(0, rect.y),

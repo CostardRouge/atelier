@@ -1,4 +1,5 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useDrag } from '../../shared/ui/use-drag';
 import { rulerFraction, rulerIndex, rulerKey, rulerTicks } from './roll-ruler';
 
 export interface RollRulerProps {
@@ -20,7 +21,9 @@ export interface RollRulerProps {
  * accent. A finger dragged along it says which picture it is over (the count
  * and the mark follow) and opens that picture when it lifts — opening on
  * every move would decode a picture per tick. The whole 34 px block is the
- * target, so the ticks can stay a hairline. Arrows, Home and End step it.
+ * target (44 px under a finger, reaching past it), so the ticks can stay a
+ * hairline. One finger: `useDrag`'s, a second one ignored, and a press the
+ * browser takes back for a vertical scroll, or Escape, opens nothing. Arrows, Home and End step it.
  * A hairline FRAME over the ticks says which pictures the band has on screen
  * (his C+, 2026-10-21) — drawn only, never grabbed, and no words for it.
  */
@@ -33,21 +36,21 @@ export default function RollRuler({ count, at, filterLabel, inView, onPick }: Ro
     const box = ref.current?.getBoundingClientRect();
     return box ? rulerIndex(clientX - box.left, box.width, count) : -1;
   };
+  const drag = useDrag({
+    onStart: ({ x }) => setOver(indexAt(x)),
+    onMove: ({ x }) => setOver(indexAt(x)),
+    onEnd: ({ reason, x }) => {
+      setOver(null);
+      // The browser's cancel is its scroll taking the finger: nothing opens.
+      if (reason === 'cancel') return;
+      const landed = indexAt(x);
+      if (landed >= 0 && landed !== at) onPick(landed);
+    },
+    onCancel: () => setOver(null),
+  });
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if (count <= 0 || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    setOver(indexAt(e.clientX));
-  };
-  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
-    if (over === null || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
-    const next = indexAt(e.clientX);
-    if (next !== over) setOver(next);
-  };
-  const onPointerUp = (e: PointerEvent<HTMLDivElement>) => {
-    if (over === null) return;
-    const landed = indexAt(e.clientX);
-    setOver(null);
-    if (landed >= 0 && landed !== at) onPick(landed);
+    drag.begin(e);
   };
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const next = rulerKey(e.key, at, count);
@@ -71,12 +74,9 @@ export default function RollRuler({ count, at, filterLabel, inView, onPick }: Ro
       aria-valuenow={shown >= 0 ? shown + 1 : 1}
       aria-valuetext={`Picture ${shown >= 0 ? shown + 1 : '–'} of ${count}${filterLabel ? `, ${filterLabel}` : ''}`}
       onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onPointerCancel={() => setOver(null)}
       onKeyDown={onKeyDown}
       // The ruler writes X only: a vertical swipe stays the page's.
-      className="flex-1 min-w-0 h-[2.125rem] flex flex-col justify-center gap-[3px] px-1 cursor-ew-resize select-none touch-pan-y rounded-control outline-none focus-visible:ring-2 focus-visible:ring-accent"
+      className="relative pointer-coarse:z-10 flex-1 min-w-0 h-[2.125rem] pointer-coarse:before:absolute pointer-coarse:before:inset-x-0 pointer-coarse:before:-inset-y-[5px] pointer-coarse:before:content-[''] flex flex-col justify-center gap-[3px] px-1 cursor-ew-resize select-none touch-pan-y rounded-control outline-none focus-visible:ring-2 focus-visible:ring-accent"
     >
       <span className="font-mono text-3xs tracking-[0.1em] uppercase text-muted tabular-nums whitespace-nowrap truncate" aria-hidden="true">
         <span className={over !== null ? 'text-accent-ink' : 'text-ink'}>{shown >= 0 ? String(shown + 1).padStart(2, '0') : '–'}</span>

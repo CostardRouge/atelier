@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_DEVELOP } from './develop';
 import { createRollPicture, type RollPicture } from './roll-types';
 import {
+  DOUBLE_TAP_MS,
+  DOUBLE_TAP_PX,
+  isDoubleTap,
   ASPECT_CEILING,
   ASPECT_FLOOR,
   STRIP_METRICS,
@@ -370,5 +373,16 @@ describe('↑ / ↓ across the rows (rowStep)', () => {
     expect(rowStep(cells, 'i', 1, all)).toBeNull();
     expect(rowStep(cells.slice(0, 5), 'c', 1, all)).toBeNull();
     expect(rowStep(cells, 'nope', 1, all)).toBeNull();
+  });
+});
+
+describe('isDoubleTap', () => {
+  it('pairs two taps close in time and place', () => {
+    expect(isDoubleTap({ t: 0, x: 10, y: 10 }, { t: DOUBLE_TAP_MS, x: 10 + DOUBLE_TAP_PX, y: 10 })).toBe(true);
+  });
+  it('refuses a first tap, a slow second and a far one', () => {
+    expect(isDoubleTap(null, { t: 0, x: 0, y: 0 })).toBe(false);
+    expect(isDoubleTap({ t: 0, x: 0, y: 0 }, { t: DOUBLE_TAP_MS + 1, x: 0, y: 0 })).toBe(false);
+    expect(isDoubleTap({ t: 0, x: 0, y: 0 }, { t: 100, x: DOUBLE_TAP_PX + 1, y: 0 })).toBe(false);
   });
 });

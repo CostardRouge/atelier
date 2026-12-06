@@ -27,6 +27,9 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 - Develop's layers and Recap's slides and slide pictures can be reordered with a finger: a layer by its grip, a
   slide or a picture by holding it still a moment (a swipe still scrolls the strip). The others make room as you
   drag, and Escape puts it back.
+- Under a finger, small targets are grabbed on 44 px: a repair patch's ring (and a wobbling tap on it stays a tap),
+  the before/after divider, the band's grip (now folded by a double tap on a phone or tablet too), the roll's ruler
+  and the Library's ✕, which is now shown instead of being an invisible tap target.
 
 ## [1.14.0] - 2026-12-06 — Hansa
 
