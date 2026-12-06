@@ -3703,7 +3703,8 @@ picture kept in the middle and a zoom, never a crop, so a change of format or of
 cell keeps what you framed. In the *Background* tab the whole clip or picture is
 shown with the page's shape on it — drag it, pull a corner to zoom; a cell's
 picture has its zoom in *Pictures*. Or **double-click** the background or a cell
-on the stage: drag moves it, the wheel or a pinch zooms, and the rest of a
+on the stage: drag moves it, the wheel or a pinch zooms it about the point
+under your hand (a mouse's notch at least ×1.15, as in Develop), and the rest of a
 cell's picture shows faintly around it. **Enter** or *Done* keeps the framing;
 **Escape** gives the picture back as it was. While it frames, the arrows move
 the picture (a bigger step with Shift), `+` and `−` zoom, `[` and `]` turn it

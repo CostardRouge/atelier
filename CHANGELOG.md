@@ -24,6 +24,8 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 
 - Develop's Crop tab: a trackpad's two-finger glide and the middle button move a zoomed view instead of zooming it, as
   on the Develop tab; a mouse's notch and the pinch still zoom, and the **Wheel** preference applies.
+- Recap: framing a picture or the background, the wheel and the pinch zoom about the point under the pointer or the
+  fingers instead of the middle, on the same curve as Develop, and Safari no longer zooms the page under the pinch.
 
 ### Fixed
 

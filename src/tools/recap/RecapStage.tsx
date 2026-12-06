@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Pointer
 import type { RecapDoc } from '../../shared/recap/recap-doc';
 import { hitTest, type Box, type Hit, type RecapLayout } from '../../shared/recap/recap-layout';
 import type { FilmPlan } from '../../shared/recap/recap-motion';
-import { DEFAULT_FRAME, MAX_ZOOM, panFrame, rotateFrame, sourceRect, zoomFrame, type Frame } from '../../shared/recap/recap-frame';
+import { DEFAULT_FRAME, MAX_ZOOM, panFrame, rotateFrame, sourceRect, zoomFrame, zoomFrameAbout, type Frame } from '../../shared/recap/recap-frame';
 import type { Drawable, PaintSources } from '../../shared/recap/recap-paint';
 import { paintFilm } from '../../shared/recap/recap-opener-paint';
 import type { DeviceAliases, ResolvedRecap } from '../../shared/recap/recap-slots';
@@ -12,6 +12,7 @@ import type { SignaturePaint } from '../../shared/signature/signature-paint';
 import { Icons } from '../../shared/ui/icons';
 import { PRESS_LOOK } from '../../shared/ui/press';
 import useEditorKeys from '../../shared/ui/use-editor-keys';
+import { useZoomGestures } from '../../shared/ui/use-zoom-gestures';
 import type { PlayClock } from '../../shared/media/play-clock';
 import { useClockPaint } from '../../shared/media/use-play-clock';
 
@@ -200,52 +201,65 @@ export default function RecapStage(props: Props) {
   useEffect(() => {
     if (framing && !frameBox) onFraming(null);
   }, [framing, frameBox, onFraming]);
-  const pointers = useRef(new Map<number, { x: number; y: number }>());
-  const gesture = useRef<{ frame: Frame; x: number; y: number; dist: number } | null>(null);
-  const frameDown = (e: ReactPointerEvent) => {
-    if (!canvas.current) return;
-    e.preventDefault();
-    canvas.current.setPointerCapture(e.pointerId);
-    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    const pts = [...pointers.current.values()];
-    const cx = pts.reduce((a, p) => a + p.x, 0) / pts.length;
-    const cy = pts.reduce((a, p) => a + p.y, 0) / pts.length;
-    const dist = pts.length > 1 ? Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) : 0;
-    gesture.current = { frame: frameNow(), x: cx, y: cy, dist };
+  // The hand on a framing is the suite's one reading (`use-zoom-gestures.ts`,
+  // pass B8): a drag moves the picture, the wheel and a pinch zoom it ABOUT
+  // the pointer or the fingers (`zoomFrameAbout`) on the one wheel curve, a
+  // mouse's notch floored, and Safari's own page pinch is refused on the
+  // canvas. Every write goes through `latestFrame`, so two moves before a
+  // render never start from the same frame.
+  const latestFrame = useRef<Frame>(DEFAULT_FRAME);
+  latestFrame.current = frameNow();
+  const frameRef = useRef({ framing, frameSrc, frameBox, scale, onFrame });
+  frameRef.current = { framing, frameSrc, frameBox, scale, onFrame };
+  const writeFrame = (f: Frame) => {
+    const r = frameRef.current;
+    latestFrame.current = f;
+    r.onFrame(r.framing, f);
   };
-  const frameMove = (e: ReactPointerEvent) => {
-    const g0 = gesture.current;
-    if (!g0 || !pointers.current.has(e.pointerId) || !frameSrc || !frameBox) return;
-    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    const pts = [...pointers.current.values()];
-    const cx = pts.reduce((a, p) => a + p.x, 0) / pts.length;
-    const cy = pts.reduce((a, p) => a + p.y, 0) / pts.length;
-    let f = g0.frame;
-    if (pts.length > 1 && g0.dist > 0) f = zoomFrame(f, (f.zoom * Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y)) / g0.dist);
-    onFrame(framing, panFrame(f, (cx - g0.x) / scale, (cy - g0.y) / scale, frameSrc.width, frameSrc.height, frameBox.w, frameBox.h));
+  /** A client point in the framed box's units, from its centre. */
+  const boxPoint = (x: number, y: number) => {
+    const { frameBox: fb, scale: k } = frameRef.current;
+    const rect = canvas.current?.getBoundingClientRect();
+    if (!fb || !rect) return { x: 0, y: 0 };
+    return { x: (x - rect.left) / k - fb.x - fb.w / 2, y: (y - rect.top) / k - fb.y - fb.h / 2 };
   };
-  const frameUp = (e: ReactPointerEvent) => {
-    pointers.current.delete(e.pointerId);
-    // The finger left on the glass carries on from where the pinch stopped.
-    const rest = [...pointers.current.values()];
-    gesture.current = rest.length ? { frame: frameNow(), x: rest[0].x, y: rest[0].y, dist: 0 } : null;
-  };
-  // The wheel zooms (non-passive, so the page does not scroll under it).
-  const frameRef = useRef({ framing, frameNow, onFrame });
-  frameRef.current = { framing, frameNow, onFrame };
+  useZoomGestures({
+    ref: canvas,
+    enabled: Boolean(framing),
+    // What is framed, by value: a new Selection object for the same picture keeps the machine (and a drag in flight).
+    active: framing ? `${framing.kind}:${'id' in framing ? framing.id : ''}` : null,
+    target: {
+      scaleAt: () => latestFrame.current.zoom,
+      zoomTo: (zoom, at) => {
+        const { frameSrc: src, frameBox: fb } = frameRef.current;
+        if (!src || !fb) return;
+        writeFrame(zoomFrameAbout(latestFrame.current, zoom, boxPoint(at.x, at.y), src.width, src.height, fb.w, fb.h));
+      },
+      panBy: (dx, dy) => {
+        const { frameSrc: src, frameBox: fb, scale: k } = frameRef.current;
+        if (!src || !fb) return;
+        writeFrame(panFrame(latestFrame.current, dx / k, dy / k, src.width, src.height, fb.w, fb.h));
+      },
+      // A drag anywhere on the canvas moves the picture being framed.
+      drag: () => 'pan',
+    },
+  });
+  // Shift + wheel TURNS the picture (half a degree an event) — read before
+  // the machine, whose shift-wheel would pan sideways: a capture listener on
+  // the canvas runs first at its target and keeps the event to itself.
   useEffect(() => {
     const c = canvas.current;
     if (!c || !framing) return;
-    const wheel = (e: WheelEvent) => {
+    const turn = (e: WheelEvent) => {
+      if (!e.shiftKey || e.ctrlKey || e.metaKey) return;
       e.preventDefault();
-      const r = frameRef.current;
-      const f = r.frameNow();
-      // Shift turns it (a tenth of a degree a notch's step), the plain wheel zooms.
-      if (e.shiftKey) r.onFrame(r.framing, rotateFrame(f, (f.rotate ?? 0) + Math.sign(e.deltaY || e.deltaX) * 0.5));
-      else r.onFrame(r.framing, zoomFrame(f, f.zoom * Math.exp(-e.deltaY * 0.0015)));
+      e.stopImmediatePropagation();
+      const f = latestFrame.current;
+      writeFrame(rotateFrame(f, (f.rotate ?? 0) + Math.sign(e.deltaY || e.deltaX) * 0.5));
     };
-    c.addEventListener('wheel', wheel, { passive: false });
-    return () => c.removeEventListener('wheel', wheel);
+    c.addEventListener('wheel', turn, { passive: false, capture: true });
+    return () => c.removeEventListener('wheel', turn, { capture: true });
+    // `writeFrame` reads only refs.
   }, [framing]);
   // The ghost: the whole picture, faint, around the window a cell shows.
   const ghostRef = useRef<HTMLCanvasElement>(null);
@@ -330,14 +344,12 @@ export default function RecapStage(props: Props) {
           role="img"
           aria-label={`${doc.title}, page ${page + 1} of ${layout.pages.length}`}
           className={`block w-full h-full touch-none select-none shadow-paper ${framing ? 'cursor-move' : 'cursor-pointer'}`}
-          onPointerDown={framing ? frameDown : onPointerDown}
-          onPointerMove={framing ? frameMove : onPointerMove}
-          onPointerUp={framing ? frameUp : onPointerUp}
-          onPointerCancel={(e) => {
+          onPointerDown={framing ? undefined : onPointerDown}
+          onPointerMove={framing ? undefined : onPointerMove}
+          onPointerUp={framing ? undefined : onPointerUp}
+          onPointerCancel={() => {
             drag.current = null;
             setGhost(null);
-            pointers.current.delete(e.pointerId);
-            gesture.current = null;
           }}
           onDoubleClick={(e) => {
             if (framing) return;
