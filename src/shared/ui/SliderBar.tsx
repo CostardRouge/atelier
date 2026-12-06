@@ -58,6 +58,7 @@ import {
   type SliderRange,
 } from './slider-gesture';
 import { edgeGap, edgeLeft, edgePaint, type PieceBox } from './slider-edge';
+import { holdGesture } from '../history/gesture-hold';
 
 export interface SliderBarProps {
   /** The name drawn inside the bar, at its left. */
@@ -147,6 +148,8 @@ export default function SliderBar({
   // Escape's "keep what was there" included.
   const typedOpen = useRef(false);
   const [dragging, setDragging] = useState(false);
+  // One drag, one undo step, however long the hand pauses (`gesture-hold.ts`).
+  useEffect(() => (dragging ? holdGesture() : undefined), [dragging]);
   // The keyboard's focus, drawn as a ring INSIDE the bar. Never the press's:
   // a press focuses the hidden input from script, after a `pointerdown` whose
   // mouse events were cancelled, and Chrome counts that as `:focus-visible`.

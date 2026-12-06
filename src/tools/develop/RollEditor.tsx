@@ -44,6 +44,7 @@ import {
 } from '../../shared/develop/roll-editor';
 import {
   availabilityText,
+  captureSiblings,
   pictureDay,
   splitByRoll,
   summarizeAvailability,
@@ -137,7 +138,8 @@ import { useAssetLibrary } from '../../shared/library/AssetLibraryContext';
 import { fileBaseName, type Asset } from '../../shared/library/assets';
 import { hashedMediaRefs, mediaOrigin } from '../../shared/projects/media-identity';
 import type { SavedMediaRef } from '../../shared/projects/project-types';
-import { dropDirectoryHandles, filesFromDataTransfer } from '../../shared/sources/file-sources';
+import type { PersistedDirectoryHandle } from '../../shared/sources/file-sources';
+import DropZone from '../../shared/ui/DropZone';
 import { useWinnowConnection } from '../../shared/sources/winnow/use-connection';
 import { usePublishMediaActions, type MediaActions, type MediaView } from '../../shared/sources/media-scope';
 import Button, { buttonClass } from '../../shared/ui/Button';
@@ -718,9 +720,10 @@ export default function RollEditor({ roll, pictureId, onBack, onChange, onOpenPi
    * roll already holds are simply found again (their bytes are now in hand),
    * the others are added.
    */
-  async function takeLocal(photos: readonly File[]) {
+  async function takeLocal(photos: readonly File[], skipped = 0) {
+    const left = skipped > 0 ? `${skipped} skipped — not photographs or clips` : '';
     if (photos.length === 0) {
-      setNotice('no photographs or clips in what was given');
+      setNotice(left || 'no photographs or clips in what was given');
       return;
     }
     setAdding(true);
@@ -732,7 +735,7 @@ export default function RollEditor({ roll, pictureId, onBack, onChange, onOpenPi
       );
       if (fresh.length) update((r) => addPictures(r, fresh));
       setNotice(
-        [found ? `found ${found} again` : '', fresh.length ? `added ${fresh.length}` : ''].filter(Boolean).join(' · ') ||
+        [found ? `found ${found} again` : '', fresh.length ? `added ${fresh.length}` : '', left].filter(Boolean).join(' · ') ||
           'nothing new',
       );
     } finally {
@@ -745,20 +748,11 @@ export default function RollEditor({ roll, pictureId, onBack, onChange, onOpenPi
     if (photos) await takeLocal(photos);
   }
 
-  const [dropping, setDropping] = useState(false);
-  const onDragOver = (e: React.DragEvent) => {
-    if (!e.dataTransfer.types.includes('Files')) return;
-    e.preventDefault();
-    if (!dropping) setDropping(true);
-  };
-  const onDrop = (e: React.DragEvent) => {
-    if (!e.dataTransfer.types.includes('Files')) return;
-    e.preventDefault();
-    setDropping(false);
-    // Both started INSIDE the event: a DataTransfer is emptied once it returns.
-    const handles = dropDirectoryHandles(e.dataTransfer);
-    const listed = filesFromDataTransfer(e.dataTransfer);
-    void Promise.all([listed, handles]).then(([dropped, folderHandles]) => takeLocal(folders.accept(dropped, folderHandles)));
+  /** A drop on the roll (`DropZone`, folders walked): the pictures in it, the sidecars kept beside them, the rest counted. */
+  const onDropFiles = (dropped: File[], { handles }: { handles: PersistedDirectoryHandle[] }) => {
+    const photos = folders.accept(dropped, handles);
+    const skipped = dropped.length - photos.length - captureSiblings(dropped).length;
+    void takeLocal(photos, Math.max(0, skipped));
   };
 
   /** Pictures off the roll — one, or the selection; what was done to them goes with them, the files stay. */
@@ -2854,24 +2848,12 @@ export default function RollEditor({ roll, pictureId, onBack, onChange, onOpenPi
   ];
 
   return (
-    <div
-      className="relative flex flex-col flex-1 min-h-0 gap-2"
-      onDragOver={onDragOver}
-      onDragLeave={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropping(false);
-      }}
-      onDrop={onDrop}
+    <DropZone
+      className="flex flex-col flex-1 min-h-0 gap-2"
+      folders
+      onFiles={onDropFiles}
+      overlay="Drop photographs, clips or their folder: pictures already on the roll are found again, the others are added."
     >
-      {dropping && (
-        <div
-          className="absolute inset-0 z-30 grid place-items-center rounded-paper-lg border-2 border-dashed border-accent bg-[rgba(20,18,15,0.55)] pointer-events-none"
-          aria-hidden="true"
-        >
-          <p className="m-0 max-w-[28rem] px-6 text-center text-sm text-on-media">
-            Drop photographs, clips or their folder: pictures already on the roll are found again, the others are added.
-          </p>
-        </div>
-      )}
       {/* On a phone the bar must hold ONE row — back, name, history, Add — or
           it wraps to two and the photograph pays ~50px for it: the back is its
           chevron, the name one step smaller, and Add is its glyph (the menu
@@ -3251,7 +3233,7 @@ export default function RollEditor({ roll, pictureId, onBack, onChange, onOpenPi
           }}
         />
       )}
-    </div>
+    </DropZone>
   );
 }
 

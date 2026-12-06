@@ -108,6 +108,35 @@ describe('undo and redo', () => {
   });
 });
 
+describe('a held gesture', () => {
+  it('stays one step however long the hand pauses', () => {
+    let h = seal(record(newHistory(doc('a')), doc('b'), { now: 1_000, label: 'p' }));
+    // The drag starts on a sealed present: its first edit is a step of its own.
+    h = record(h, doc('c'), { now: 2_000, label: 'p', hold: true });
+    h = record(h, doc('d'), { now: 2_000 + COALESCE_MS * 4, label: 'p', hold: true });
+    h = record(h, doc('e'), { now: 2_000 + COALESCE_MS * 9, label: 'p', hold: true });
+    expect(h.present).toEqual(doc('e'));
+    expect(h.past).toEqual([doc('a'), doc('b')]);
+  });
+
+  it('two quick gestures, each sealed, are two steps', () => {
+    let h = newHistory(doc('a'));
+    h = record(h, doc('b'), { now: 1_000, label: 'p', hold: true });
+    h = record(h, doc('c'), { now: 1_050, label: 'p', hold: true });
+    h = seal(h);
+    h = record(h, doc('d'), { now: 1_100, label: 'p', hold: true });
+    h = seal(h);
+    expect(h.past).toEqual([doc('a'), doc('c')]);
+    expect(undo(h).present).toEqual(doc('c'));
+  });
+
+  it('never merges across a label, held or not', () => {
+    let h = record(newHistory(doc('a')), doc('b'), { now: 1_000, label: 'p', hold: true });
+    h = record(h, doc('c'), { now: 1_010, label: 'q', hold: true });
+    expect(h.past).toEqual([doc('a'), doc('b')]);
+  });
+});
+
 describe('seal', () => {
   it('closes the open step', () => {
     let h = record(newHistory(doc('a')), doc('b'), { now: 1_000, label: 'trip' });

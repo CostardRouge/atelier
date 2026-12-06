@@ -72,6 +72,12 @@ export interface RecordOptions {
   label?: string | null;
   limit?: number;
   coalesceMs?: number;
+  /**
+   * A GESTURE is held open (`gesture-hold.ts`): the edit merges into the open
+   * step under the same label however long the hand paused — a drag stopped
+   * for a second is still one step. A sealed present still starts a new one.
+   */
+  hold?: boolean;
 }
 
 /**
@@ -90,7 +96,7 @@ export function record<T>(history: HistoryState<T>, next: T, options: RecordOpti
 
   // `at` is -Infinity on a sealed present, so the subtraction is Infinity and
   // the test fails without a second branch for it.
-  if (label === history.label && options.now - history.at <= coalesceMs) {
+  if (label === history.label && (options.now - history.at <= coalesceMs || (options.hold === true && history.at !== SEALED))) {
     return { ...history, present: next, future: [], at: options.now };
   }
 
@@ -131,7 +137,9 @@ export function redo<T>(history: HistoryState<T>): HistoryState<T> {
 /**
  * Close the current step, so the next edit starts a new one whatever the clock
  * says. What a caller reaches for when a gesture ends at a moment only it knows
- * about — a media switched under the editor, a sheet closed.
+ * about — a media switched under the editor, a sheet closed — and what every
+ * drag does at its start and its end (`gesture-hold.ts`, `use-history.tsx`):
+ * time alone cut a paused drag in two and merged two quick drags into one.
  */
 export function seal<T>(history: HistoryState<T>): HistoryState<T> {
   return history.at === SEALED ? history : { ...history, at: SEALED };

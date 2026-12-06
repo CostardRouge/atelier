@@ -1,4 +1,4 @@
-import { useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
+import { useRef, useState, type KeyboardEvent } from 'react';
 import SectionLegend from '../../shared/ui/SectionLegend';
 import Button from '../../shared/ui/Button';
 import IconButton from '../../shared/ui/IconButton';
@@ -13,12 +13,12 @@ import { kindLabel, type PaletteKind } from './kind-palette';
 import MaskThumb from './MaskThumb';
 import type { LayerThumb } from './use-layer-thumbs';
 import { focusOnMount } from '../../shared/ui/focus';
+import { useListReorder } from '../../shared/ui/use-list-reorder';
+import { movedTo } from '../../shared/ui/list-reorder';
 
 const HINT =
   'A layer is an ordinary develop that applies only where its mask says. Linear is a straight edge with a soft transition — a darkened sky; radial is an ellipse — a face lifted out of its surround, or a vignette drawn on purpose; shade is the shape a Trips shade draws — an edge, a corner, a band or a pool of light picked on a grid, with its core and its falloff; brightness picks a band of tone wherever it falls in the frame; colour picks the colours you tap, wherever they are; painted is drawn by hand on the picture; subject is found by a model from a point you tap. A layer’s mask can be COMBINED with further ones — added, subtracted or intersected — in the layer’s own mask panel. Everything on the Develop tab works inside a layer, so a local exposure, a local white balance and a local curve are the same controls you already know. Layers apply on top of the picture as you see it, after its own develop and its look, so what a slider does here is what you are looking at.';
 
-/** The drag's own type, so a layer dragged in the list is never a picture dropped on a cell. */
-const LAYER_DRAG = 'application/x-atelier-layer';
 /** How many change chips a row shows before it says how many more. */
 const MAX_CHIPS = 3;
 
@@ -84,8 +84,16 @@ export default function LayersPanel({
   onPatch: (id: string, patch: Partial<Omit<AdjustLayer, 'id'>>) => void;
 }) {
   const full = layers.length >= MAX_LAYERS;
-  // Top of the stack first, the way a layer list has always read.
-  const rows = [...layers].reverse();
+  // The grip is the suite's one reorder (`use-list-reorder.ts`): a finger, a
+  // pen and a mouse alike, where HTML5 drag never started under a finger.
+  // Its index counts the list as drawn — top first — and the stack's counts
+  // bottom to top.
+  const reorder = useListReorder<HTMLUListElement>((id, to) => onMoveTo(id, layers.length - 1 - to));
+  // Top of the stack first, the way a layer list has always read; while a row
+  // is held, drawn where a drop would put it.
+  const topFirst = [...layers].reverse();
+  const held = reorder.held;
+  const rows = held ? movedTo(topFirst, (l) => l.id, held.key, held.to) : topFirst;
   // ONE way to add a layer: the palette of kinds (`kind-palette.ts`), where a
   // grid of eight `+ Kind` buttons used to be.
   const addRef = useRef<HTMLButtonElement>(null);
@@ -95,19 +103,6 @@ export default function LayersPanel({
   const rowRefs = useRef(new Map<string, HTMLLIElement>());
   const typeRow = { current: typeFor ? rowRefs.current.get(typeFor) ?? null : null };
   const [renaming, setRenaming] = useState<string | null>(null);
-  const [dragId, setDragId] = useState<string | null>(null);
-  const [dropOn, setDropOn] = useState<string | null>(null);
-
-  const drop = (targetId: string) => {
-    const moving = dragId;
-    setDragId(null);
-    setDropOn(null);
-    if (!moving || moving === targetId) return;
-    // The list is top first: dropped ON a row, the layer goes just ABOVE it
-    // in the stack.
-    const rest = layers.filter((l) => l.id !== moving);
-    onMoveTo(moving, rest.findIndex((l) => l.id === targetId) + 1);
-  };
   /** ⌥↑ / ⌥↓ move the focused row — the keyboard's twin of the drag. */
   const moveKeys = (id: string) => (e: KeyboardEvent) => {
     if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
@@ -170,7 +165,7 @@ export default function LayersPanel({
           No layers yet. <b className="font-medium text-ink-soft">+ Layer</b> picks where a change goes: a subject you tap, a sky, an edge.
         </p>
       ) : (
-        <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+        <ul ref={reorder.listRef} className="m-0 flex list-none flex-col gap-1.5 p-0">
           {rows.map((layer) => {
             const selected = layer.id === selectedId;
             const name = rowName(layer);
@@ -179,20 +174,10 @@ export default function LayersPanel({
             return (
               <li
                 key={layer.id}
+                data-reorder-row={layer.id}
                 ref={(el) => {
                   if (el) rowRefs.current.set(layer.id, el);
                   else rowRefs.current.delete(layer.id);
-                }}
-                onDragOver={(e: DragEvent) => {
-                  if (!dragId || !e.dataTransfer.types.includes(LAYER_DRAG)) return;
-                  e.preventDefault();
-                  e.dataTransfer.dropEffect = 'move';
-                  if (dropOn !== layer.id) setDropOn(layer.id);
-                }}
-                onDrop={(e: DragEvent) => {
-                  if (!dragId) return;
-                  e.preventDefault();
-                  drop(layer.id);
                 }}
                 onClick={(e) => {
                   // The row opens its layer — except where a control was hit.
@@ -201,26 +186,17 @@ export default function LayersPanel({
                 }}
                 className={`grid grid-cols-[18px_26px_64px_minmax(0,1fr)_28px] items-center gap-x-1.5 gap-y-1 rounded-paper border pl-0.5 pr-1 py-1.5 cursor-pointer ${
                   selected ? 'border-accent bg-surface-raised shadow-[inset_3px_0_0_var(--color-accent)]' : 'border-line hover:border-line-strong'
-                } ${dragId === layer.id ? 'opacity-40' : ''} ${dropOn === layer.id && dragId !== layer.id ? 'shadow-[0_-3px_0_var(--color-accent)]' : ''}`}
+                } ${held?.key === layer.id ? 'relative z-10 shadow-[0_6px_18px_rgb(0_0_0/0.18)]' : ''}`}
               >
                 <button
                   type="button"
-                  draggable
                   aria-label={`Drag ${name} to reorder — or ⌥↑ / ⌥↓`}
                   title="Drag to reorder · ⌥↑ / ⌥↓"
                   onKeyDown={moveKeys(layer.id)}
-                  onDragStart={(e) => {
-                    e.dataTransfer.effectAllowed = 'move';
-                    e.dataTransfer.setData(LAYER_DRAG, layer.id);
-                    const row = rowRefs.current.get(layer.id);
-                    if (row) e.dataTransfer.setDragImage(row, 12, 12);
-                    setDragId(layer.id);
-                  }}
-                  onDragEnd={() => {
-                    setDragId(null);
-                    setDropOn(null);
-                  }}
-                  className="row-span-2 grid h-8 w-[18px] place-items-center border-0 bg-transparent p-0 text-faint cursor-grab hover:text-ink-soft [&>svg]:h-4 [&>svg]:w-4"
+                  {...reorder.grip(layer.id, topFirst.indexOf(layer))}
+                  className={`row-span-2 grid h-8 w-[18px] pointer-coarse:h-11 place-items-center border-0 bg-transparent p-0 text-faint hover:text-ink-soft [&>svg]:h-4 [&>svg]:w-4 ${
+                    held?.key === layer.id ? 'cursor-grabbing' : 'cursor-grab'
+                  }`}
                 >
                   {Icons.grip}
                 </button>

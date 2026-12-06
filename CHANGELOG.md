@@ -52,6 +52,28 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
   Firefox's wheel (counted in lines) zooms at the same speed as the others.
 - Develop: zoomed in, a brush stroke, a subject tap or the grey dropper no longer drags the picture along with it —
   the armed tool owns the press; the middle button and a trackpad's two fingers still move the view.
+- Develop: a pinch that starts while a mask is being painted no longer paints with both fingers — the stroke is taken
+  back and the pinch zooms. Escape mid-stroke takes it back too.
+- Develop's tone curve under a finger: a second finger no longer makes the point jump, a swipe up or down over the
+  curve scrolls the panel instead of adding points (a point is added by a tap), and a point is dropped by dragging it
+  off the square or holding it still. Arrow keys nudge the point in focus, Delete drops it; Escape mid-drag puts the
+  curve back.
+- Develop's colour-grading wheels: the puck moves with the hand from where it is instead of jumping to the press,
+  Shift moves it finely, a second finger is ignored and Escape mid-drag puts the colour back.
+- Undo counts a drag as ONE step however long you pause during it, and two quick drags as two — it used to cut steps
+  by time alone. In every editor, for sliders, the curve, the wheels and the brush.
+- A file dropped where nothing takes files no longer makes the browser open it and leave the app: it is refused, and
+  « Not here » says so. Develop's roll and the galleries' *New* tiles say how many of the dropped files they skipped
+  («1 skipped — not a .roll.json file»), and a tile no longer flickers while a file crosses it.
+- Develop's layers and Recap's slides and slide pictures can be reordered with a finger: a layer by its grip, a
+  slide or a picture by holding it still a moment (a swipe still scrolls the strip). The others make room as you
+  drag, and Escape puts it back.
+- Under a finger, small targets are grabbed on 44 px: a repair patch's ring (and a wobbling tap on it stays a tap),
+  the before/after divider, the band's grip (now folded by a double tap on a phone or tablet too), the roll's ruler
+  and the Library's ✕, which is now shown instead of being an invisible tap target.
+- The Studio's and Telemetry Overlay's stage: a title or a gauge follows the one finger that took it — a second finger
+  no longer steals the drag — and Escape puts it (or the compare divider) back. Compare A/B's divider now follows a
+  finger dragged across the picture; it only followed a hovering mouse before.
 
 ## [1.14.0] - 2026-12-06 — Hansa
 

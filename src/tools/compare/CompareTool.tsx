@@ -8,6 +8,7 @@ import { useVideoTransport } from '../../shared/media/use-video-transport';
 import { clamp01, insetForSplit, reconcilePair } from './compare';
 import { Icons } from '../../shared/ui/icons';
 import StageFrame from '../../shared/ui/StageFrame';
+import { useDrag } from '../../shared/ui/use-drag';
 
 /** Asset kinds the compare tool understands (video+telemetry stands in for video). */
 const COMPARE_KINDS = ['photo', 'video'] as const;
@@ -97,13 +98,29 @@ export default function CompareTool() {
     if (stage && wipe) wipe.style.left = `${x * stage.clientWidth}px`;
   }
 
-  function handlePointerMove(e: React.PointerEvent) {
-    if (!hasBoth) return;
+  function placeAt(clientX: number) {
     const stage = stageRef.current;
     if (!stage) return;
     const r = stage.getBoundingClientRect();
-    placeWipe((e.clientX - r.left) / r.width);
+    placeWipe((clientX - r.left) / r.width);
   }
+
+  // A mouse (or a hovering pen) leads the divider without a press. A finger
+  // never hovers: it presses, and the divider follows THAT finger
+  // (`useDrag`) until it lifts — the stage keeps a vertical swipe for the
+  // page (`touch-pan-y`), a second finger is ignored, Escape puts it back.
+  function handlePointerMove(e: React.PointerEvent) {
+    if (!hasBoth || e.pointerType === 'touch') return;
+    placeAt(e.clientX);
+  }
+  const wipeDrag = useDrag({
+    value: () => splitRef.current,
+    onStart: ({ x }) => placeAt(x),
+    onMove: ({ x }) => placeAt(x),
+    onCancel: ({ start }) => {
+      if (start !== undefined) placeWipe(start);
+    },
+  });
 
   // Re-seed the divider after the sources/layout settle.
   useEffect(() => {
@@ -245,8 +262,11 @@ export default function CompareTool() {
       {/* Stage. */}
       <StageFrame
         ref={stageRef}
-        className={`flex-1 min-h-0 max-[820px]:min-h-[260px] ${hasBoth ? 'cursor-ew-resize' : ''}`}
+        className={`flex-1 min-h-0 max-[820px]:min-h-[260px] ${hasBoth ? 'cursor-ew-resize touch-pan-y' : ''}`}
         onPointerMove={handlePointerMove}
+        onPointerDown={(e) => {
+          if (hasBoth && e.pointerType === 'touch') wipeDrag.begin(e);
+        }}
       >
         {aSide ? (
           <>

@@ -1706,7 +1706,10 @@ function AssetRow({
       <button
         type="button"
         onClick={onRemove}
-        className="flex-none w-5 h-5 grid place-items-center rounded text-faint opacity-0 group-hover:opacity-100 hover:text-accent transition-opacity"
+        // Hover-only under a mouse; under a finger, where nothing hovers, it
+        // is shown and grabbed on 44 px (`frontend.md`) — it used to be a
+        // tappable but invisible 20 px target.
+        className="flex-none w-5 h-5 pointer-coarse:w-11 pointer-coarse:h-11 pointer-coarse:-mr-1.5 grid place-items-center rounded text-faint opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100 hover:text-accent transition-opacity"
         aria-label={`Remove ${asset.baseName}`}
         title="Remove from library"
       >

@@ -9,6 +9,10 @@ import {
   moveCurvePoint,
   pointAt,
   grabRadiusFor,
+  isOffSquare,
+  NUDGE,
+  nudgeCurvePoint,
+  OFF_SQUARE,
   removeCurvePoint,
 } from './curve-edit';
 import { makeCurve, normaliseCurve, type Curve } from './curves';
@@ -203,5 +207,43 @@ describe('grabRadiusFor', () => {
     const x = 0.5 + 15 / 200;
     expect(pointAt(three, x, 0.5)).toBe(-1);
     expect(pointAt(three, x, 0.5, grabRadiusFor(200, true))).toBe(1);
+  });
+});
+
+describe('isOffSquare', () => {
+  it('a point pushed against an edge stays', () => {
+    expect(isOffSquare(0, 0.5)).toBe(false);
+    expect(isOffSquare(1 + OFF_SQUARE * 0.9, 0.5)).toBe(false);
+    expect(isOffSquare(0.5, -OFF_SQUARE * 0.9)).toBe(false);
+  });
+
+  it('a point dragged well out is dropped, on every side', () => {
+    expect(isOffSquare(-OFF_SQUARE - 0.01, 0.5)).toBe(true);
+    expect(isOffSquare(1 + OFF_SQUARE + 0.01, 0.5)).toBe(true);
+    expect(isOffSquare(0.5, -OFF_SQUARE - 0.01)).toBe(true);
+    expect(isOffSquare(0.5, 1 + OFF_SQUARE + 0.01)).toBe(true);
+  });
+});
+
+describe('nudgeCurvePoint', () => {
+  it('moves a point by one level, ten with Shift', () => {
+    expect(nudgeCurvePoint(three, 1, 'ArrowUp')?.[1].y).toBeCloseTo(0.5 + NUDGE);
+    expect(nudgeCurvePoint(three, 1, 'ArrowLeft', true)?.[1].x).toBeCloseTo(0.5 - 10 * NUDGE);
+  });
+
+  it('obeys the drag’s rules: an end stays in the box, a point never passes its neighbour', () => {
+    expect(nudgeCurvePoint(three, 0, 'ArrowDown')?.[0].y).toBe(0);
+    const tight: Curve = [
+      { x: 0, y: 0 },
+      { x: 0.5, y: 0.5 },
+      { x: 0.502, y: 0.6 },
+      { x: 1, y: 1 },
+    ];
+    expect(nudgeCurvePoint(tight, 1, 'ArrowRight', true)![1].x).toBeLessThan(0.502);
+  });
+
+  it('answers null for another key or no point', () => {
+    expect(nudgeCurvePoint(three, 1, 'Enter')).toBeNull();
+    expect(nudgeCurvePoint(three, 9, 'ArrowUp')).toBeNull();
   });
 });

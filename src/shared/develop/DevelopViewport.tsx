@@ -55,8 +55,12 @@ export interface SpotRing {
 
 /** Pixels a pointer may wander before a press on a ring is a drag rather than a tap. */
 const RING_SLOP = 3;
+/** The same under a finger, which never presses still: a tap that wobbles is still a tap. */
+const RING_SLOP_TOUCH = 8;
 /** A ring's hit disc is never smaller than this, in screen pixels: a 3 px ring is not a target. */
 const RING_HIT = 11;
+/** Under a finger, a 44 px disc (`frontend.md`, every target grabbed on 44 px). */
+const RING_HIT_COARSE = 22;
 
 /** How a light stroke is drawn on the picture — the fixed `on-media` ink, never a theme colour that goes near-black at night. */
 const RING_INK = 'rgba(251,248,241,0.92)';
@@ -254,9 +258,10 @@ export default function DevelopViewport({
   // Under a finger the picture itself is held for its before (`hold-before.ts`):
   // the pill is a mouse's way in and only takes room over a phone's photograph.
   const coarse = useCoarsePointer();
+  const ringHit = coarse ? RING_HIT_COARSE : RING_HIT;
   // The ring under the hand: which pointer, where it pressed, whether it has
   // travelled past the slop. One at a time — a second finger is the pinch's.
-  const ringDrag = useRef<{ pointerId: number; x: number; y: number; travelled: boolean } | null>(null);
+  const ringDrag = useRef<{ pointerId: number; x: number; y: number; travelled: boolean; slop: number } | null>(null);
   const ringMoved = useRef<string | null>(null);
   // The ring being MOVED, once the press has travelled past the slop: its
   // cursor turns from the `−` a click would mean to a closed hand, and back
@@ -272,7 +277,7 @@ export default function DevelopViewport({
     if (ringDrag.current) return;
     const at = picture.pointAt(e.clientX, e.clientY, true);
     if (!at) return;
-    ringDrag.current = { pointerId: e.pointerId, x: e.clientX, y: e.clientY, travelled: false };
+    ringDrag.current = { pointerId: e.pointerId, x: e.clientX, y: e.clientY, travelled: false, slop: e.pointerType === 'mouse' ? RING_SLOP : RING_SLOP_TOUCH };
     ringMoved.current = ring.id;
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
@@ -285,7 +290,7 @@ export default function DevelopViewport({
     const d = ringDrag.current;
     if (!d || d.pointerId !== e.pointerId || !onRing) return;
     e.stopPropagation();
-    if (!d.travelled && Math.hypot(e.clientX - d.x, e.clientY - d.y) <= RING_SLOP) return;
+    if (!d.travelled && Math.hypot(e.clientX - d.x, e.clientY - d.y) <= d.slop) return;
     if (!d.travelled) setMoving(ringMoved.current);
     d.travelled = true;
     const at = picture.pointAt(e.clientX, e.clientY, true);
@@ -506,7 +511,7 @@ export default function DevelopViewport({
       {picture.comparing && (
         <div
           data-wipe-handle
-          className="absolute w-7 -ml-3.5 cursor-col-resize group"
+          className="absolute w-7 -ml-3.5 pointer-coarse:w-11 pointer-coarse:-ml-[22px] cursor-col-resize group"
           style={{ left: divider.x, top: divider.top, height: Math.max(0, divider.bottom - divider.top) }}
           title="Drag to compare with the picture as shot — the middle and the edges hold the line (⌥ drags past them); double-click for the middle"
           aria-hidden="true"
@@ -658,7 +663,7 @@ export default function DevelopViewport({
                   <circle
                     cx={at.x}
                     cy={at.y}
-                    r={Math.max(r, RING_HIT)}
+                    r={Math.max(r, ringHit)}
                     fill="rgba(251,248,241,0.001)"
                     style={{ pointerEvents: 'all', cursor: 'pointer' }}
                     // Its own press: reaching the stage would place a second
@@ -703,7 +708,7 @@ export default function DevelopViewport({
                     <circle
                       cx={from.x}
                       cy={from.y}
-                      r={Math.max(r, RING_HIT)}
+                      r={Math.max(r, ringHit)}
                       fill="rgba(251,248,241,0.001)"
                       {...ringHandlers(ring, 'source')}
                     >
@@ -726,7 +731,7 @@ export default function DevelopViewport({
                     className="opacity-0 transition-opacity group-hover:opacity-100"
                   />
                 )}
-                <circle cx={at.x} cy={at.y} r={Math.max(r, RING_HIT)} fill="rgba(251,248,241,0.001)" {...ringHandlers(ring, 'patch')}>
+                <circle cx={at.x} cy={at.y} r={Math.max(r, ringHit)} fill="rgba(251,248,241,0.001)" {...ringHandlers(ring, 'patch')}>
                   {onRing && <title>Click to take this patch off · drag to move it</title>}
                 </circle>
               </g>

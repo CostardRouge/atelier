@@ -751,3 +751,26 @@ export function rowStep(
   }
   return null;
 }
+
+/** Two taps on the band's grip closer than this, in ms, are one double tap: the fold. */
+export const DOUBLE_TAP_MS = 320;
+/** …and nearer than this, in CSS px — a finger never lands twice on the same pixel. */
+export const DOUBLE_TAP_PX = 24;
+
+/** A tap: a press that let go without travelling, where and when it let go. */
+export interface Tap {
+  t: number;
+  x: number;
+  y: number;
+}
+
+/**
+ * Whether `next` makes a double tap with `prev`. The grip reads its own taps
+ * rather than `dblclick`, which a phone's browser fires late or not at all on
+ * an element that claims every touch (`touch-none`).
+ */
+export function isDoubleTap(prev: Tap | null, next: Tap): boolean {
+  if (!prev) return false;
+  const dt = next.t - prev.t;
+  return dt >= 0 && dt <= DOUBLE_TAP_MS && Math.hypot(next.x - prev.x, next.y - prev.y) <= DOUBLE_TAP_PX;
+}

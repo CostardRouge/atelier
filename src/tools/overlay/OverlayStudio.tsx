@@ -440,9 +440,6 @@ export default function OverlayStudio() {
                 ref={canvasRef}
                 className="block w-auto h-auto max-w-full max-h-full object-contain bg-frame touch-none cursor-grab"
                 onPointerDown={stage.onPointerDown}
-                onPointerMove={stage.onPointerMove}
-                onPointerUp={stage.onPointerUp}
-                onPointerCancel={stage.onPointerUp}
               />
             ) : (
               <div className="w-full aspect-video flex items-center justify-center bg-surface border border-line rounded-paper text-muted text-center p-4 font-mono text-sm">

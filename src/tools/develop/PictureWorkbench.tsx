@@ -699,6 +699,11 @@ export default function PictureWorkbench({
   brushRef.current = brush;
   // The picture's own sampler, read at the tap: the hook is made further down.
   const sampleColourRef = useRef<((point: readonly [number, number], layerId: string) => [number, number, number] | null) | null>(null);
+  // The layers as the press found them: what a stroke TAKEN BACK (a pinch
+  // starting, Escape) puts back.
+  const layersRef = useRef(layersDraft);
+  layersRef.current = layersDraft;
+  const layersAtPress = useRef<AdjustLayer[] | null>(null);
   const layerPaint = useMemo(() => {
     if (!paintId) return null;
     // Every write goes to the ONE mask open in the panel, through the pure
@@ -713,6 +718,7 @@ export default function PictureWorkbench({
       );
     return {
       onStart: (point: [number, number], mods?: { alt: boolean }) => {
+        layersAtPress.current = layersRef.current;
         if (paintKind === 'subject') {
           // A tap ADDS a region or takes one OUT (`tapSubject`), ⌥ flipping
           // the mode for this tap; a tap on a pin takes that pin off — the
@@ -771,6 +777,13 @@ export default function PictureWorkbench({
       },
       onEnd: () => {
         strokeRef.current = null;
+        layersAtPress.current = null;
+      },
+      onCancel: () => {
+        strokeRef.current = null;
+        const before = layersAtPress.current;
+        layersAtPress.current = null;
+        if (before) setLayersDraft(before);
       },
       gesture: paintKind === 'brush' || paintKind === 'shade' ? ('drag' as const) : ('tap' as const),
     };
@@ -828,6 +841,14 @@ export default function PictureWorkbench({
             },
             onEnd: () => {
               liveRepairRef.current = null;
+            },
+            // Taken back (a pinch starting, Escape): the patch just placed goes.
+            onCancel: () => {
+              const live = liveRepairRef.current;
+              liveRepairRef.current = null;
+              if (!live) return;
+              setRepairDraft((list) => list.filter((p) => p.id !== live.id));
+              setSelectedPatchId((id) => (id === live.id ? null : id));
             },
             gesture: 'drag' as const,
           }

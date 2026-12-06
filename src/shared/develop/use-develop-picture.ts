@@ -98,6 +98,7 @@ import { createReadoutStore, type ReadoutStore } from './readout-store';
 import type { DeckHands } from './stage-deck';
 import { HOLD_BEFORE_MS, holdArms, holdBroken } from './hold-before';
 import { stageDoubleClick, toggleScale } from './stage-double-click';
+import { useDrag } from '../ui/use-drag';
 
 /** How close to the frame's side the divider's handle may be held, in px. */
 const HANDLE_INSET = 14;
@@ -849,6 +850,12 @@ export function useDevelopPicture({
     onStart: (point: [number, number], mods?: { alt: boolean }) => void;
     onMove: (point: [number, number]) => void;
     onEnd: () => void;
+    /**
+     * The stroke is TAKEN BACK: a second finger came down (a pinch starting
+     * over it) or Escape was pressed mid-stroke. The host puts the mask back
+     * as it was at `onStart`; without it the stroke merely ends.
+     */
+    onCancel?: () => void;
     /**
      * What the gesture IS, for the caption: a painted mask is dragged, a
      * subject is tapped. Offering a drag for something you tap is offering the
@@ -2386,9 +2393,32 @@ export function useDevelopPicture({
     [],
   );
 
-  const painting = useRef(false);
   /** The last press's kind: a double-click from a finger does not zoom (`stage-double-click.ts`). */
   const lastPress = useRef('');
+  // A stroke follows ONE pointer (`use-drag.ts`): another finger is a pinch
+  // starting, and the stroke is taken back rather than painted with both
+  // hands (`docs/develop-pass-2026-12.md` C2). Its moves are read on the
+  // window, so a hand that strays over the edge and comes back carries on the
+  // same stroke, which is what every editor does.
+  const paintHand = useRef(paint);
+  paintHand.current = paint;
+  const pointAtRef = useRef(pointAt);
+  pointAtRef.current = pointAt;
+  const stroke = useDrag({
+    secondPointer: 'yield',
+    onMove: ({ x, y }) => {
+      const at = pointAtRef.current(x, y);
+      if (at) paintHand.current?.onMove(at);
+    },
+    // A cancelled stroke (the browser's) still ENDS: leaving it open would
+    // have the next press continue a stroke the author thought was finished.
+    onEnd: () => paintHand.current?.onEnd(),
+    onCancel: () => {
+      const p = paintHand.current;
+      if (p?.onCancel) p.onCancel();
+      else p?.onEnd();
+    },
+  });
   // The divider's detents (`wipe-detents.ts`, his D2): the middle and the
   // edges hold the line while the hand is within reach, measured across the
   // picture as drawn; ⌥ drags past them. The ticks show only while a drag
@@ -2445,13 +2475,7 @@ export function useDevelopPicture({
       // outside the frame starts nothing.
       if (paint && !(e.target as Element | null)?.closest?.('button')) {
         const at = pointAt(e.clientX, e.clientY);
-        if (at) {
-          painting.current = true;
-          try {
-            e.currentTarget.setPointerCapture(e.pointerId);
-          } catch {
-            /* not a live pointer */
-          }
+        if (at && stroke.begin(e)) {
           paint.onStart(at, { alt: e.altKey });
           return;
         }
@@ -2479,14 +2503,8 @@ export function useDevelopPicture({
         if (h.on) return;
         if (holdBroken(e.clientX - h.x, e.clientY - h.y)) endHold();
       }
-      if (painting.current && paint) {
-        const at = pointAt(e.clientX, e.clientY);
-        // A pointer that leaves the picture mid-stroke does NOT end it: a hand
-        // that strays over the edge and comes back should carry on the same
-        // stroke, which is what every editor does.
-        if (at) paint.onMove(at);
-        return;
-      }
+      // The stroke's moves are the window's (`stroke` above).
+      if (stroke.active()) return;
       const d = dragging.current;
       if (!d) return;
       if (!d.live && Math.abs(e.clientX - d.startX) > TOUCH_SLOP) d.live = true;
@@ -2495,11 +2513,8 @@ export function useDevelopPicture({
     onPointerUp: (e) => {
       if (e.pointerType === 'touch') fingers.current = Math.max(0, fingers.current - 1);
       const held = hold.current?.id === e.pointerId && endHold();
-      if (painting.current) {
-        painting.current = false;
-        paint?.onEnd();
-        return;
-      }
+      // The stroke ends on the window's lift.
+      if (stroke.active()) return;
       // A finger that never travelled was a tap: it places the divider —
       // unless it was holding the before.
       if (dragging.current && !dragging.current.live && !held) wipeFrom(e, false);
@@ -2509,12 +2524,6 @@ export function useDevelopPicture({
     onPointerCancel: (e) => {
       if (e.pointerType === 'touch') fingers.current = Math.max(0, fingers.current - 1);
       if (hold.current?.id === e.pointerId) endHold();
-      if (painting.current) {
-        painting.current = false;
-        // A cancelled stroke still ENDS: leaving it open would have the next
-        // press continue a stroke the author thought was finished.
-        paint?.onEnd();
-      }
       if (dragging.current) endWipe();
       dragging.current = null;
     },

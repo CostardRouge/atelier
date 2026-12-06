@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EDGE_STEP, EDGE_ZONE, dropIndex, edgeScrollStep } from './list-reorder';
+import { EDGE_STEP, EDGE_ZONE, dropIndex, edgeScrollStep, gridDropIndex, movedTo, type ItemBox } from './list-reorder';
 
 /** Rows 30 px tall, drawn from y = 0: middles 15, 45, 75, 105. */
 const MIDS = [15, 45, 75, 105];
@@ -66,5 +66,43 @@ describe('edgeScrollStep', () => {
   it('refuses a box with no height and a pointer it cannot place', () => {
     expect(edgeScrollStep(100, 100, 100)).toBe(0);
     expect(edgeScrollStep(Number.NaN, top, bottom)).toBe(0);
+  });
+});
+
+describe('gridDropIndex', () => {
+  /** Three columns of 40 px cells, two rows: 0 1 2 / 3 4 5. */
+  const box = (i: number): ItemBox => {
+    const c = i % 3;
+    const r = Math.floor(i / 3);
+    return { left: c * 40, right: c * 40 + 40, top: r * 40, bottom: r * 40 + 40 };
+  };
+  const BOXES = [0, 1, 2, 3, 4, 5].map(box);
+
+  it('stays put while the pointer is on the held cell', () => {
+    expect(gridDropIndex(BOXES, 4, 60, 60)).toBe(4);
+  });
+
+  it('reads the row first, then the middle of each cell on it', () => {
+    // Held 4, the pointer on cell 0's right half: before 1, after 0.
+    expect(gridDropIndex(BOXES, 4, 25, 10)).toBe(1);
+    expect(gridDropIndex(BOXES, 4, 15, 10)).toBe(0);
+    // Held 0, the pointer past cell 5's middle: after every other.
+    expect(gridDropIndex(BOXES, 0, 110, 60)).toBe(5);
+  });
+
+  it('past the last row is after all of them', () => {
+    expect(gridDropIndex(BOXES, 1, 0, 500)).toBe(5);
+  });
+});
+
+describe('movedTo', () => {
+  const id = (s: string) => s;
+  it('takes the item out and puts it back at the landing', () => {
+    expect(movedTo(['a', 'b', 'c', 'd'], id, 'a', 2)).toEqual(['b', 'c', 'a', 'd']);
+    expect(movedTo(['a', 'b', 'c', 'd'], id, 'd', 0)).toEqual(['d', 'a', 'b', 'c']);
+  });
+  it('clamps the landing and leaves an unknown key alone', () => {
+    expect(movedTo(['a', 'b'], id, 'a', 9)).toEqual(['b', 'a']);
+    expect(movedTo(['a', 'b'], id, 'z', 0)).toEqual(['a', 'b']);
   });
 });
