@@ -538,6 +538,34 @@ whites +50 · blacks −50 with 0 % clipped and chroma 0.338 → 0.344; each
 switch lit, the memo holding the five fields. NOT seen by him, nor on a RAW
 of his — the taste constants are named for that pass.
 
+## Auto's Amount is ONE dose in the ▾ menu, riding each memo (2026-12-07, lab L1)
+
+**His verdict** on lab L1 (https://claude.ai/artifact/PP5oUnCrijAE1vtfqUmEfp):
+the recommendations, but the slider in the **▾ menu** (face B's place) «comme
+ça, on n'encombre pas l'interface» — so the bar's summary says the Amount when
+it is not 100 % (`Tone · Bands · 60 %`), face B's one fault. Rules taken as
+recommended: default **100 %** (the new Auto is held back already), range
+**0 → 150 %** in 5 % steps, **one** Amount for every lit verb, **per picture**
+in its memos, the last one chosen is this DEVICE's next click
+(`autoAmountPref`), and *Auto on each* uses it (all paths go through
+`runAutoVerb`).
+- **The dose rides the memo** (`AutoMemo.dose {amount, values, held}`,
+  `auto-amount.ts` pure): `after` stays Auto's whole answer, `values` what
+  the fields hold; the state reads `heldValues(memo)`, so a dosed verb is ON.
+  At 0 % the fields equal `before`, which `switchState` would call `nothing`
+  — `memoState` turns that back to `on` while a dose is held, or the Amount
+  row would vanish under the hand.
+- **Only `on` verbs move**: one a hand moved (`edited`), off, or that changed
+  nothing is left. My own, Detail, Level, Upright are separate switches and
+  are not dosed; Pick grey writes at 100 % (a click of the author's).
+- **Past 100 %** `doseAt` brings the share down in 5 % steps until
+  `withinClipBudget` (Auto's 0.5 %, the picture's other Auto fields around)
+  passes, never under 100 %; the dose says `held`, the Tone row says
+  *highlights kept*. The white balance is not checked.
+**Driven** in the panel on a generated JPEG: 50 % halves exposure and the
+ends, 130 %, double-click back to 100 %, Tone lit throughout, one undo step per
+drag. NOT seen by him; no agent command sets the Amount yet.
+
 ## The Auto verbs are SWITCHES, each taken back alone (2026-10-02)
 
 **Decision (the maintainer, from his lab https://claude.ai/artifact/BQSDJ7VWvuWGTH1t8L3xzv,

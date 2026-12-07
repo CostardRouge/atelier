@@ -9,6 +9,13 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 
 ## [Unreleased]
 
+### Added
+
+- Develop: Auto has an **Amount**, at the top of its ▾ menu while a verb is lit — from 0 % (the picture before
+  Auto) to 150 %, 100 % being Auto's own answer. It moves every lit verb's sliders together, keeps their switches
+  on, and past 100 % holds back before anything burns. Your last Amount is the next Auto's on this device, *Auto on
+  each* included; the bar says it when it is not 100 %.
+
 ## [1.15.0] - 2026-12-07 — Ivory
 
 ### Added

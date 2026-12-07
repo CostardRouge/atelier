@@ -323,6 +323,28 @@ export function addedClip(sample: Uint8Array, material: DevelopSettings, patch: 
   return { white: white / n, black: black / n };
 }
 
+/**
+ * Whether Auto's fields, with `patch` over them, stay inside the clip budget
+ * beyond what the picture as shot already clips — the check an Amount past
+ * 100 % is held back by (`auto-amount.ts`). The picture's other Auto fields
+ * are applied around it, as `guardAuto` applies Auto tone's under bands.
+ */
+export function withinClipBudget(sample: Uint8Array | undefined, develop: DevelopSettings, patch: AutoPatch): boolean {
+  if (!sample || sample.length < 3) return true;
+  const around: AutoPatch = {
+    exposure: develop.exposure,
+    contrast: develop.contrast,
+    whites: develop.whites,
+    blacks: develop.blacks,
+    shadows: develop.shadows,
+    highlights: develop.highlights,
+  };
+  // A field the patch leaves out (undefined) keeps the picture's own.
+  for (const [k, v] of Object.entries(patch)) if (typeof v === 'number') around[k as keyof AutoPatch] = v;
+  const { white, black } = addedClip(sample, materialOf(develop), around);
+  return white <= AUTO_CLIP_BUDGET && black <= AUTO_CLIP_BUDGET;
+}
+
 /** A value brought a step back toward 0: three tenths of it, and the last few units at once. */
 function eased(v: number): number {
   return Math.abs(v) <= 4 ? 0 : whole(v * 0.7);

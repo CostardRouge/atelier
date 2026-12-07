@@ -2120,7 +2120,11 @@ own button, and the **grey picker** of White balance (**W**) asks you for a neut
 whole; **Auto bands** compresses the ends where the picture leans — Shadows
 lifted, Highlights pulled down — part of the way, reading the picture as
 Auto tone's exposure left it, held back on a picture dark or bright on
-purpose, and says when it stops at its own reach. Two more live where their sliders
+purpose, and says when it stops at its own reach. While a verb is lit, the
+**Amount** at the top of the ▾ menu doses them all at once — 0 % is the picture
+before Auto, 100 % Auto's answer, up to 150 %, held back past 100 % before
+anything burns — the bar says it when it is not 100 %, and the last one chosen
+is the next click's on this device. Two more live where their sliders
 are: **Auto detail** (the Detail tab) sets the noise reduction from the ISO
 the file says — nothing under ISO 800 for luminance, each stop above adding
 more and holding the sharpen off the strong edges — and the sharpening from

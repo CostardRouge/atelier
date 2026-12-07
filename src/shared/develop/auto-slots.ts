@@ -61,6 +61,26 @@ export interface AutoMemo {
   after: SlotValues;
   /** Turned off (`SwitchMemo.off`). */
   off?: boolean;
+  /**
+   * The Amount it is DOSED at (lab L1, 2026-12-07): what its fields hold is
+   * `values`, between `before` (0) and `after` (1, Auto's answer) and a little
+   * past it. Absent, the memo is at 100 % and its fields hold `after`.
+   */
+  dose?: AutoDose;
+}
+
+/** A memo's Amount and the values it wrote at it (`auto-amount.ts`). */
+export interface AutoDose {
+  /** 0 → 1.5, as the slider says it. */
+  amount: number;
+  values: SlotValues;
+  /** Past 100 % the answer would have burned: it was held back to less than `amount`. */
+  held?: boolean;
+}
+
+/** What a memo's fields hold while it is on: its dosed values, or Auto's answer. */
+export function heldValues(memo: AutoMemo): SlotValues {
+  return memo.dose?.values ?? memo.after;
 }
 
 /** At most one memo per slot: a newer verb of the slot replaces the older. */
@@ -147,7 +167,17 @@ function inheritedBefore<T>(held: SwitchMemo<T> | undefined, now: T, same: (a: T
 
 function memoState(memo: AutoMemo, develop: DevelopSettings): AutoState {
   const slot = AUTO_SLOT[memo.verb];
-  return switchState(memo, slotValues(develop, slot), (a, b) => sameSlotValues(slot, a, b));
+  const same = (a: SlotValues, b: SlotValues) => sameSlotValues(slot, a, b);
+  // A dosed memo is on while its fields hold what it wrote AT its Amount —
+  // at 0 % too, where they hold `before` again: the verb is still lit, its
+  // Amount turned down, and the Amount must not vanish under the hand.
+  const state = switchState({ before: memo.before, after: heldValues(memo), off: memo.off }, slotValues(develop, slot), same);
+  return state === 'nothing' && memo.dose && !same(memo.before, memo.after) ? 'on' : state;
+}
+
+/** What a memo's switch shows over this develop, whatever its verb. */
+export function slotMemoState(memo: AutoMemo, develop: DevelopSettings): AutoState {
+  return memoState(memo, develop);
 }
 
 /** What a verb's switch shows over this develop. Off whenever its slot's memo is another verb's. */
@@ -165,14 +195,23 @@ export function autoState(memos: AutoMemos, verb: AutoVerb, develop: DevelopSett
  * before ANY auto of the slot — Pick grey after Auto colour gives back the
  * white balance the author had, never Auto colour's.
  */
-export function recordAuto(memos: AutoMemos, verb: AutoVerb, develop: DevelopSettings, answer: SlotValues): AutoMemos {
+export function recordAuto(
+  memos: AutoMemos,
+  verb: AutoVerb,
+  develop: DevelopSettings,
+  answer: SlotValues,
+  dosed?: (before: SlotValues, after: SlotValues) => AutoDose | undefined,
+): AutoMemos {
   const slot = AUTO_SLOT[verb];
   const now = slotValues(develop, slot);
-  const inherited = inheritedBefore(memos[slot], now, (a, b) => sameSlotValues(slot, a, b));
+  const held = memos[slot];
+  const inherited = inheritedBefore(held && { before: held.before, after: heldValues(held), off: held.off }, now, (a, b) => sameSlotValues(slot, a, b));
   // The fields the ANSWER writes, as they are now — and, under them, what an
   // earlier click still holding the slot had found there (its own fields).
   const before = { ...shapedLike(slot, now, answer), ...shapedLike(slot, inherited, answer) };
-  return { ...memos, [slot]: { verb, before, after: shapedLike(slot, answer, answer) } };
+  const after = shapedLike(slot, answer, answer);
+  const dose = dosed?.(before, after);
+  return { ...memos, [slot]: dose ? { verb, before, after, dose } : { verb, before, after } };
 }
 
 /**
@@ -225,6 +264,16 @@ function readSlotValues(slot: AutoSlot, raw: unknown): SlotValues | null {
   return out;
 }
 
+/** A stored dose read back: an Amount in 0 → 1.5 and readable values, or none (100 %). */
+function readDose(slot: AutoSlot, raw: unknown): AutoDose | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const src = raw as Record<string, unknown>;
+  const amount = typeof src.amount === 'number' && Number.isFinite(src.amount) ? Math.max(0, Math.min(1.5, src.amount)) : null;
+  const values = readSlotValues(slot, src.values);
+  if (amount === null || !values) return null;
+  return src.held === true ? { amount, values, held: true } : { amount, values };
+}
+
 /**
  * The memos a stored develop carries, read back safely; null when there are
  * none. A memo whose verb is not its slot's, or whose records are unreadable,
@@ -244,7 +293,10 @@ export function normaliseAutoMemos(raw: unknown): AutoMemos | null {
     const before = readSlotValues(slot, memo.before);
     const after = readSlotValues(slot, memo.after);
     if (!before || !after) continue;
-    out[slot] = memo.off === true ? { verb, before, after, off: true } : { verb, before, after };
+    const read: AutoMemo = memo.off === true ? { verb, before, after, off: true } : { verb, before, after };
+    const dose = readDose(slot, memo.dose);
+    if (dose) read.dose = dose;
+    out[slot] = read;
   }
   return Object.keys(out).length > 0 ? out : null;
 }
@@ -261,6 +313,7 @@ export function cloneAutoMemos(memos: AutoMemos | null | undefined): AutoMemos |
     const m = memos[slot];
     if (!m) continue;
     out[slot] = { ...m, before: cloneSlotValues(slot, m.before), after: cloneSlotValues(slot, m.after) };
+    if (m.dose) out[slot].dose = { ...m.dose, values: cloneSlotValues(slot, m.dose.values) };
   }
   return Object.keys(out).length > 0 ? out : null;
 }
@@ -275,7 +328,10 @@ export function sameAutoMemos(a: AutoMemos | null | undefined, b: AutoMemos | nu
       x.verb === y.verb &&
       Boolean(x.off) === Boolean(y.off) &&
       sameSlotValues(slot, x.before, y.before) &&
-      sameSlotValues(slot, x.after, y.after)
+      sameSlotValues(slot, x.after, y.after) &&
+      (x.dose?.amount ?? 1) === (y.dose?.amount ?? 1) &&
+      Boolean(x.dose?.held) === Boolean(y.dose?.held) &&
+      sameSlotValues(slot, heldValues(x), heldValues(y))
     );
   });
 }

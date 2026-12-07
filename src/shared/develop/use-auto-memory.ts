@@ -1,11 +1,14 @@
 import { useCallback, useRef } from 'react';
+import { amountOf, amountText, setAmount as doseMemos, type DoseCheck } from './auto-amount';
 import {
   autoState,
+  heldValues,
   recordAuto,
   revertAuto,
   AUTO_SLOT,
   type AutoMemos,
   type AutoState,
+  type AutoDose,
   type AutoVerb,
   type SlotValues,
 } from './auto-slots';
@@ -38,8 +41,16 @@ export interface AutoMemory {
    * runs tone then bands in one tick, and bands reads what tone left.
    */
   holds: (verb: AutoVerb) => boolean;
-  /** Write a verb's answer and remember what was there before it. */
-  apply: (verb: AutoVerb, answer: SlotValues, told: string) => void;
+  /**
+   * Write a verb's answer and remember what was there before it. `dose`, when
+   * given, says what the answer is written at (`auto-amount.ts`): the memo
+   * keeps Auto's whole answer and the fields get the dosed one.
+   */
+  apply: (verb: AutoVerb, answer: SlotValues, told: string, dose?: (before: SlotValues, after: SlotValues) => AutoDose | undefined) => void;
+  /** The Amount the lit verbs are at; null while none is lit. */
+  amount: number | null;
+  /** Every lit verb at `amount`, in one write (one history step); `check` holds a dose past 100 % inside the clip budget. */
+  setAmount: (amount: number, check?: DoseCheck) => void;
   /** Put the verb's fields back as they were before it; false when there was nothing to put back. */
   turnOff: (verb: AutoVerb) => boolean;
 }
@@ -81,14 +92,29 @@ export function useAutoMemory({
   const state = useCallback((verb: AutoVerb) => autoState(memos, verb, develop), [memos, develop]);
 
   const apply = useCallback(
-    (verb: AutoVerb, answer: SlotValues, told: string) => {
-      const next = recordAuto(held.current, verb, live.current, answer);
+    (verb: AutoVerb, answer: SlotValues, told: string, dose?: (before: SlotValues, after: SlotValues) => AutoDose | undefined) => {
+      const next = recordAuto(held.current, verb, live.current, answer, dose);
+      const memo = next[AUTO_SLOT[verb]];
+      const written = memo ? heldValues(memo) : answer;
       held.current = next;
-      live.current = { ...live.current, ...answer, auto: stored(next) };
-      onPatch({ ...answer, auto: stored(next) });
-      onTold(told);
+      live.current = { ...live.current, ...written, auto: stored(next) };
+      onPatch({ ...written, auto: stored(next) });
+      onTold(memo?.dose ? `${told} · at ${amountText(memo.dose.amount)}${memo.dose.held ? ' · highlights kept' : ''}` : told);
     },
     [onPatch, onTold],
+  );
+
+  const amount = amountOf(memos, develop);
+
+  const setAmount = useCallback(
+    (to: number, check?: DoseCheck) => {
+      const { memos: next, patch } = doseMemos(held.current, live.current, to, check);
+      if (Object.keys(patch).length === 0) return;
+      held.current = next;
+      live.current = { ...live.current, ...patch, auto: stored(next) };
+      onPatch({ ...patch, auto: stored(next) });
+    },
+    [onPatch],
   );
 
   const holds = useCallback((verb: AutoVerb) => autoState(held.current, verb, live.current) === 'on', []);
@@ -113,5 +139,5 @@ export function useAutoMemory({
     [onPatch, onTold],
   );
 
-  return { develop, state, holds, apply, turnOff };
+  return { develop, state, holds, apply, amount, setAmount, turnOff };
 }

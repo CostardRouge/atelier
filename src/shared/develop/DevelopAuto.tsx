@@ -1,7 +1,9 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import type { FoldSwitch } from './parked';
 import DevelopFold from './DevelopFold';
-import { autoBands, autoColour, autoTone, describeAutoBands, describeAutoTone, tonePatch, type SourceStats } from './auto-develop';
+import { autoBands, autoColour, autoTone, describeAutoBands, describeAutoTone, tonePatch, withinClipBudget, type SourceStats } from './auto-develop';
+import { AUTO_AMOUNT_DEFAULT, AUTO_AMOUNT_MAX, amountText, autoAmountPref, doseAt, doseHeld, type DoseCheck } from './auto-amount';
+import { useLocalPref } from '../ui/local-pref';
 import { DEFAULT_DEVELOP } from './develop';
 import { developLinkClass } from './develop-classes';
 import { RangeSlider } from './DevelopSliders';
@@ -13,7 +15,7 @@ import {
   type LevelChannel,
   type Levels,
 } from './curves';
-import type { AutoState, AutoVerb } from './auto-slots';
+import { AUTO_SLOT, type AutoState, type AutoVerb } from './auto-slots';
 import AutoSwitch, { AUTO_SWITCH_TITLE } from './AutoSwitch';
 import { Icons } from '../ui/icons';
 import { AnchoredPopover } from '../ui/OverflowMenu';
@@ -28,6 +30,9 @@ const AUTO_HINT =
 
 const ALL_HINT =
   'Auto runs the steps ticked in Settings › Automatic — tone, bands and detail until you say otherwise, colour, level and upright when you tick them — each through its own switch, so any one can be taken back alone afterwards. It can also run by itself the first time an untouched photograph opens, if that setting is on.';
+
+const AMOUNT_HINT =
+  'How much of Auto’s answer the lit verbs keep — 0 % is the picture before Auto, 100 % Auto’s own answer, up to 150 %. Past 100 % the answer is checked on the picture again and held back before it burns. Your last Amount is the next click’s on this device. It sits at the top of the ▾ menu while a verb is lit; a double-click puts it back to 100 %.';
 
 const SWITCH_HINT =
   'Each one is a switch: a second click puts back what its own sliders held before it, and leaves the others alone. Lit, it still holds its answer; dashed, it found nothing to change; half-lit, you moved its sliders since. Colour and the grey picker of White balance share the same two sliders — the newer replaces the older, and turning Colour off gives back the balance from before either.';
@@ -56,11 +61,15 @@ export type DevelopAutoVerb = Extract<AutoVerb, 'tone' | 'colour' | 'bands'>;
  */
 export function runAutoVerb(verb: DevelopAutoVerb, stats: SourceStats, auto: AutoMemory): void {
   const material = auto.develop;
+  // At this device's Amount (`auto-amount.ts`): the last one chosen, 100 % until then.
+  const amount = autoAmountPref.get();
+  const check = clipCheck(stats, material);
+  const dose = (before: Parameters<typeof doseAt>[1], after: Parameters<typeof doseAt>[2]) => doseAt(AUTO_SLOT[verb], before, after, amount, check);
   if (verb === 'tone') {
     // The four sliders — and the levels Auto tone used to write are cleared,
     // so a picture never carries the old stretch under the new answer.
     const tone = autoTone(stats, material);
-    auto.apply('tone', { ...tonePatch(tone), levels: null }, tone ? `auto tone · ${describeAutoTone(tone)}` : 'nothing to place');
+    auto.apply('tone', { ...tonePatch(tone), levels: null }, tone ? `auto tone · ${describeAutoTone(tone)}` : 'nothing to place', dose);
     return;
   }
   if (verb === 'colour') {
@@ -73,6 +82,7 @@ export function runAutoVerb(verb: DevelopAutoVerb, stats: SourceStats, auto: Aut
         : !temperature && !tint
           ? 'already neutral'
           : `auto colour · temperature ${temperature}, tint ${tint}` + (clamped ? ' · as far as Auto goes' : ''),
+      dose,
     );
     return;
   }
@@ -80,7 +90,20 @@ export function runAutoVerb(verb: DevelopAutoVerb, stats: SourceStats, auto: Aut
   // stale value where it found no reason for one is a nudge. With Auto tone's
   // switch on, the bands read the picture as tone left it (`autoBands`).
   const bands = autoBands(stats, auto.holds('tone') ? autoTone(stats, material) : null, material);
-  auto.apply('bands', { highlights: bands?.highlights ?? 0, shadows: bands?.shadows ?? 0 }, bands ? `auto bands · ${describeAutoBands(bands)}` : 'nothing to recover');
+  auto.apply('bands', { highlights: bands?.highlights ?? 0, shadows: bands?.shadows ?? 0 }, bands ? `auto bands · ${describeAutoBands(bands)}` : 'nothing to recover', dose);
+}
+
+/**
+ * The check an Amount past 100 % is held back by: the dosed fields of tone
+ * and bands run over the picture's own sample, inside Auto's clip budget.
+ * The white balance is not a matter of clipping, and passes.
+ */
+export function clipCheck(stats: SourceStats | null, develop: AutoMemory['develop']): DoseCheck {
+  return (slot, values) => {
+    if (slot === 'balance') return true;
+    const { exposure, contrast, whites, blacks, shadows, highlights } = values;
+    return withinClipBudget(stats?.sample, develop, { exposure, contrast, whites, blacks, shadows, highlights });
+  };
 }
 
 /** What a verb's row says beside its switch, by state. */
@@ -205,14 +228,23 @@ export function DevelopAutoSection({
   // what it refused to write. Re-solved from the same stats (the answer is a
   // function of them), keyed on the material alone — never on a slider.
   const toneOn = auto.state('tone') === 'on';
+  const toneHeld = doseHeld(auto.develop.auto, 'tone', auto.develop);
   const { base, rawGain, baseCurve, rawWb, rawProfile } = auto.develop;
   const toneNote = useMemo(() => {
     if (!open || !toneOn || !stats || stats.total <= 0) return null;
     const tone = autoTone(stats, { ...DEFAULT_DEVELOP, base, rawGain, baseCurve, rawWb, rawProfile });
     if (!tone) return null;
-    const kept = [tone.key === 'low' ? 'kept dark' : tone.key === 'high' ? 'kept bright' : null, tone.held ? 'highlights kept' : null].filter(Boolean);
+    const kept = [tone.key === 'low' ? 'kept dark' : tone.key === 'high' ? 'kept bright' : null, tone.held || toneHeld ? 'highlights kept' : null].filter(Boolean);
     return kept.length ? kept.join(' · ') : null;
-  }, [open, toneOn, stats, base, rawGain, baseCurve, rawWb, rawProfile]);
+  }, [open, toneOn, toneHeld, stats, base, rawGain, baseCurve, rawWb, rawProfile]);
+
+  // The Amount (lab L1): shown while a verb that writes the develop is lit.
+  const [, setDeviceAmount] = useLocalPref(autoAmountPref, AUTO_AMOUNT_DEFAULT);
+  const dose = (to: number) => {
+    auto.setAmount(to, clipCheck(stats, auto.develop));
+    // The last Amount chosen is the next click's, on this device.
+    setDeviceAmount(to);
+  };
 
   const toggle = (verb: DevelopAutoVerb) => {
     if (auto.turnOff(verb) || !stats) return;
@@ -250,7 +282,10 @@ export function DevelopAutoSection({
   // White balance, one thing in one place (`DevelopWhiteBalance.tsx`). Its
   // answer still lands in the `pick` slot of the memory, so Colour and it
   // keep replacing each other.
-  const summary = verbs.filter((v) => v.state !== 'off').map((v) => v.short).join(' · ');
+  const lit = verbs.filter((v) => v.state !== 'off').map((v) => v.short);
+  // Off 100 %, the bar says the Amount too: the menu is not the only place it reads (lab L1, face B's fault).
+  if (auto.amount !== null && auto.amount !== 1) lit.push(amountText(auto.amount));
+  const summary = lit.join(' · ');
   const summaryText = summary && <span className="ml-auto min-w-0 truncate font-mono text-2xs font-normal text-muted">{summary}</span>;
 
   return (
@@ -265,6 +300,7 @@ export function DevelopAutoSection({
           <p>{AUTO_HINT}</p>
           {own && <p>{OWN_HINT}</p>}
           <p>{SWITCH_HINT}</p>
+          <p>{AMOUNT_HINT}</p>
         </>
       }
       foldable={false}
@@ -319,6 +355,18 @@ export function DevelopAutoSection({
           label="The Auto verbs"
           className="w-[min(20rem,calc(100vw-2rem))] p-1.5"
         >
+          {auto.amount !== null && (
+            <div className="px-1 pt-0.5 pb-1.5 mb-1 border-b border-line">
+              <RangeSlider
+                label="Amount"
+                value={Math.round(auto.amount * 100)}
+                range={{ min: 0, max: Math.round(AUTO_AMOUNT_MAX * 100), step: 5, unit: '%' }}
+                reset={100}
+                printed={amountText(auto.amount)}
+                onChange={(v) => dose(v / 100)}
+              />
+            </div>
+          )}
           {verbs.map((verb) => (
             <AutoMenuRow key={verb.id} verb={verb} echo={echo} />
           ))}
