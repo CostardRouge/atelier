@@ -96,6 +96,30 @@ export function identityCube(): CubeLut {
  */
 export const sampleLut = sampleTrilinear;
 
+/**
+ * Where a NEW layer goes: at the end of the stack, or in the place of the
+ * layer it `replaces` — how *Start from › Look* swaps the picture's look for
+ * another without moving it in the order (lab L2, 2026-12-07). A replaced id
+ * that is no longer there appends, as if nothing was named.
+ */
+export function placeLayer(layers: readonly LutLayer[], layer: LutLayer, replaces?: string | null): LutLayer[] {
+  const at = replaces ? layers.findIndex((l) => l.id === replaces) : -1;
+  return at < 0 ? [...layers, layer] : layers.map((l, i) => (i === at ? layer : l));
+}
+
+/**
+ * The look a picture STARTS from, as the Start from line names and doses it:
+ * the first layer of the stack — with several, the rest are in *Look layers*.
+ */
+export function startLook(layers: readonly LutLayer[]): LutLayer | null {
+  return layers[0] ?? null;
+}
+
+/** A stack in a few words, for a folded band: its looks in order, then the output transform when there is one. */
+export function stackSummary(layers: readonly LutLayer[], output: string | null): string {
+  return [...layers.map((l) => l.name), ...(output ? [output] : [])].join(' · ');
+}
+
 /** The layers that actually affect the image — a look this device cannot resolve is not one. */
 export function activeLayers(layers: readonly LutLayer[]): LutLayer[] {
   return layers.filter((l) => l.enabled && l.intensity > 0 && !l.missing);

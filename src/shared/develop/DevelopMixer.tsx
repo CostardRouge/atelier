@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { FoldSwitch } from './parked';
 import DevelopFold from './DevelopFold';
 import Segmented from '../ui/Segmented';
+import { ToggleField } from '../ui/Inspector';
 import { developLinkClass } from './develop-classes';
 import { RangeSlider } from './DevelopSliders';
 import {
@@ -64,26 +65,22 @@ export default function DevelopMixer({
     setChannelState(c);
   };
   const used = (c: MixerChannel) => Boolean(value?.[c].some((v) => v !== 0));
-  // Lightroom's Treatment, at the head of the one section it changes: in
-  // black and white the same eight bands become eight LIGHTS in grey.
+  // Lightroom's Treatment, ON THE BAND of the one section it changes (lab L2,
+  // 2026-12-07): a switch one can see and press with the fold shut, where the
+  // Colour · B&W choice used to appear only once the fold was open. In black
+  // and white the same eight bands become eight LIGHTS in grey.
   const treatment = (
-    <Segmented
-      fill
-      size="sm"
-      label="Treatment"
-      value={mono ? 'mono' : 'colour'}
-      onChange={(t) => onMono(t === 'mono' ? straightMono() : null)}
-      options={[
-        { id: 'colour', label: 'Colour', title: 'Colour (V)' },
-        { id: 'mono', label: 'B&W', title: 'Black and white (V)' },
-      ]}
-    />
+    <span className="flex-none inline-flex items-center gap-1.5" title="Black and white (V)">
+      <span aria-hidden="true" className={`text-xs select-none ${mono ? 'text-ink' : 'text-ink-soft'}`}>
+        B&amp;W
+      </span>
+      <ToggleField label="Black and white" checked={Boolean(mono)} onChange={(on) => onMono(on ? straightMono() : null)} />
+    </span>
   );
   if (mono) {
     const mixed = mono.mix.some((v) => v !== 0);
     return (
-      <DevelopFold id="mixer" title="B&W mix" info={<p>{MONO_HINT}</p>} marked switched={switched} dimOff defaultOpen={false}>
-        {treatment}
+      <DevelopFold id="mixer" title="B&W mix" info={<p>{MONO_HINT}</p>} marked switched={switched} dimOff defaultOpen={false} aside={treatment}>
         {MIXER_BANDS.map((band, i) => (
           <RangeSlider
             key={band}
@@ -104,8 +101,16 @@ export default function DevelopMixer({
     );
   }
   return (
-    <DevelopFold id="mixer" title="Colour mixer" info={<p>{HINT}</p>} marked={!isDefaultMixer(value)} switched={switched} dimOff defaultOpen={false}>
-      {treatment}
+    <DevelopFold
+      id="mixer"
+      title="Colour mixer"
+      info={<p>{HINT}</p>}
+      marked={!isDefaultMixer(value)}
+      switched={switched}
+      dimOff
+      defaultOpen={false}
+      aside={treatment}
+    >
       <Segmented
         fill
         size="sm"

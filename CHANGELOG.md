@@ -59,6 +59,15 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
   *From file* and *Quick export (previews)* on Export, *Making-of…*, *Magnified: Smooth / Pixels* in the zoom menu,
   the crop's gestures behind an ⓘ and a shortcut sheet that reads at a glance. Every new, import or copy sheet in
   the suite now asks *Save to* instead of *Keep on*.
+- **Develop's Adjust tab follows a pass over a picture.** Right under Auto, a new **Start from** line holds your
+  presets and the picture's look — they were at the very bottom of the column — with the look's strength as a bar
+  beside them; choosing another look replaces it. Then one **White balance** (kelvin on a RAW, temperature and tint
+  elsewhere), Light, Tone, and **Presence** with five bars: Texture, Clarity, Dehaze, Vibrance, Saturation. The
+  Colour section is gone, and the mixer, curve, levels, grading, vignette, the look's layers and the camera profile
+  wait folded below, each saying what it holds. The Develop sheet of Trips and the Studio takes the same order.
+- Develop: the **grey picker** is in White balance, beside the sliders it sets, and **W** arms it; it is no longer
+  in Auto's menu. On a RAW, what it finds reads as an *Offset* under the tint, with its reset.
+- Develop: **B&W** is a switch on the mixer's header, there whether the section is open or folded.
 - **Keys and gestures reads at a glance.** Develop's sheet (`H` or `?`) is six groups side by side — Move, Zoom,
   Compare, Edit, Select and send, Masks and repair — with every key drawn as a key and a few words beside it, where
   it was one long grey column to scroll. Off a Mac the ⌘ keys read Ctrl. Under a finger it opens on **Gestures**,

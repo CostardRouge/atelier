@@ -21,6 +21,7 @@ import {
   MAX_LAYER_INTENSITY,
   composeLutStack,
   identityCube,
+  placeLayer,
   reorderLayer,
   type LutLayer,
 } from './lut-stack';
@@ -95,9 +96,10 @@ export interface LutStack {
   /**
    * A built-in look as a new layer. `intensity` is how strongly it lands —
    * the gallery's scene passes what the author judged it at, everything else
-   * takes the authored 1.
+   * takes the authored 1. `replaces` is the id of a layer it takes the place
+   * of (`placeLayer`) — the three adders below take it too.
    */
-  addBuiltin: (builtinId: string, intensity?: number) => Promise<void>;
+  addBuiltin: (builtinId: string, intensity?: number, replaces?: string | null) => Promise<void>;
   /**
    * Upload a `.cube` from disk. It lands in the VAULT as a look of the
    * personal pack and the layer stores a reference — an upload has not
@@ -105,13 +107,13 @@ export interface LutStack {
    */
   addCustom: () => Promise<void>;
   /** A film stock as a new layer at the end of the stack — generated, nothing to fetch. */
-  addFilm: (stockId: FilmStockId, intensity?: number) => void;
+  addFilm: (stockId: FilmStockId, intensity?: number, replaces?: string | null) => void;
   /**
    * A purchased look from the vault (`pack-vault.ts`). The layer stores the
    * REFERENCE, never the lattice, and is added even when this device does not
    * hold the bytes — it then says so rather than grading.
    */
-  addPackLook: (ref: PackRef, name?: string, intensity?: number) => Promise<void>;
+  addPackLook: (ref: PackRef, name?: string, intensity?: number, replaces?: string | null) => Promise<void>;
   /** Re-dial a film layer: its cube is regenerated (cached by settings), its name says where it stands. */
   setFilm: (id: string, settings: FilmSettings) => void;
   remove: (id: string) => void;
@@ -255,22 +257,25 @@ export function useLutStack(): LutStack {
     setDevelopState(next ?? DEFAULT_DEVELOP);
   }, []);
 
-  const addBuiltin = useCallback(async (builtinId: string, intensity = 1) => {
+  const addBuiltin = useCallback(async (builtinId: string, intensity = 1, replaces: string | null = null) => {
     setError(null);
     setBusy(true);
     try {
       const { lut, name } = await loadBuiltinLut(builtinId);
-      setLayers((prev) => [
-        ...prev,
-        {
-          id: uid(),
-          source: `builtin:${builtinId}`,
-          name,
-          lut,
-          intensity: layerIntensity(intensity),
-          enabled: true,
-        },
-      ]);
+      setLayers((prev) =>
+        placeLayer(
+          prev,
+          {
+            id: uid(),
+            source: `builtin:${builtinId}`,
+            name,
+            lut,
+            intensity: layerIntensity(intensity),
+            enabled: true,
+          },
+          replaces,
+        ),
+      );
     } catch (e) {
       setError((e as Error).message || 'Could not load that look.');
     } finally {
@@ -307,11 +312,11 @@ export function useLutStack(): LutStack {
     }
   }, []);
 
-  const addFilm = useCallback((stockId: FilmStockId, intensity = 1) => {
+  const addFilm = useCallback((stockId: FilmStockId, intensity = 1, replaces: string | null = null) => {
     setError(null);
     const { layer, text } = newFilmLayer(uid(), stockId);
     setCustomText((prev) => ({ ...prev, [layer.id]: text }));
-    setLayers((prev) => [...prev, { ...layer, intensity: layerIntensity(intensity) }]);
+    setLayers((prev) => placeLayer(prev, { ...layer, intensity: layerIntensity(intensity) }, replaces));
     // A stock brings its own grain and halation — half of what a stock IS, and
     // the half the cube cannot carry. Only where the grade carries none yet:
     // a texture the author already dialled is theirs, and a second stock must
@@ -319,7 +324,7 @@ export function useLutStack(): LutStack {
     setTexture((prev) => prev ?? textureOf(stockId));
   }, []);
 
-  const addPackLook = useCallback(async (ref: PackRef, name?: string, intensity = 1) => {
+  const addPackLook = useCallback(async (ref: PackRef, name?: string, intensity = 1, replaces: string | null = null) => {
     setError(null);
     setBusy(true);
     try {
@@ -328,18 +333,21 @@ export function useLutStack(): LutStack {
       const text = writePackRef(ref);
       const label = name || packLookName(ref) || 'Pack look';
       setCustomText((prev) => ({ ...prev, [id]: text }));
-      setLayers((prev) => [
-        ...prev,
-        {
-          id,
-          source: PACK_SOURCE,
-          name: label,
-          lut: lut ?? identityCube(),
-          intensity: layerIntensity(intensity),
-          enabled: true,
-          ...(lut ? {} : { missing: missingLookReason(ref) }),
-        },
-      ]);
+      setLayers((prev) =>
+        placeLayer(
+          prev,
+          {
+            id,
+            source: PACK_SOURCE,
+            name: label,
+            lut: lut ?? identityCube(),
+            intensity: layerIntensity(intensity),
+            enabled: true,
+            ...(lut ? {} : { missing: missingLookReason(ref) }),
+          },
+          replaces,
+        ),
+      );
     } finally {
       setBusy(false);
     }

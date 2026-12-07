@@ -384,3 +384,15 @@ describe('workbenchTabsFor', () => {
     expect(workbenchTabsFor(true).map((t) => t.id)).toEqual(CLIP_TABS);
   });
 });
+
+describe('W — the grey picker of White balance', () => {
+  it('arms it from any tab, never while typing, never with a chord', () => {
+    expect(editorKeyAction(press({ key: 'w' }))).toBe('grey');
+    expect(editorKeyAction(press({ key: 'W' }))).toBe('grey');
+    expect(editorKeyAction(press({ key: 'w', layersTab: true }))).toBe('grey');
+    expect(editorKeyAction(press({ key: 'w', targetTypes: true }))).toBeNull();
+    expect(editorKeyAction(press({ key: 'w', metaKey: true }))).toBeNull();
+    expect(editorKeyAction(press({ key: 'W', shiftKey: true }))).toBeNull();
+    expect(editorKeyAction(press({ key: 'w', repeat: true }))).toBeNull();
+  });
+});

@@ -24,8 +24,8 @@ import { GROUP_TITLES, groupKeys, isLive, park, parkableTitle, type DevelopGroup
 /** As shot, a section (`g:`) or a slider (`k:`). */
 export type SplitBefore = 'shot' | `g:${DevelopGroupId}` | `k:${DevelopKey}`;
 
-/** The sections the left side can go without — every fold of numbers but the RAW's white balance. */
-const BEFORE_GROUPS: readonly DevelopGroupId[] = ['light', 'tone', 'colour', 'curve', 'levels', 'mixer', 'mono', 'grading'];
+/** The sections the left side can go without — every fold of numbers but the white balance, a RAW's kelvin being the decode's (its Temperature and Tint are offered as sliders). */
+const BEFORE_GROUPS: readonly DevelopGroupId[] = ['light', 'tone', 'presence', 'mixer', 'mono', 'curve', 'levels', 'grading'];
 
 /** The choice, held by the host ABOVE the workbench it keys per picture — the divider's way. */
 export type BeforeHold = readonly [SplitBefore, Dispatch<SetStateAction<SplitBefore>>];

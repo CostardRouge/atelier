@@ -49,7 +49,16 @@ export default function CameraProfilePanel({
   const id = currentId(profile);
   const chosenDcp = profile?.dcp ?? null;
   return (
-    <DevelopFold id="camera-profile" title="Camera profile" info={<p>{HINT}</p>} marked={Boolean(chosenDcp)}>
+    // Set once per camera, so folded at the column's foot (lab L2, 2026-12-07): the band names the profile, its dot
+    // says one was chosen.
+    <DevelopFold
+      id="camera-profile"
+      title="Camera profile"
+      info={<p>{HINT}</p>}
+      marked={Boolean(chosenDcp)}
+      defaultOpen={false}
+      summary={chosenDcp ? chosenDcp.name : id === 'libraw' ? 'LibRaw’s matrix' : 'From the file'}
+    >
       <label className="flex items-center justify-between gap-2 text-xs text-ink">
         <span>Profile</span>
         <select

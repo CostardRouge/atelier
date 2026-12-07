@@ -2,14 +2,13 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, ty
 import { cubeDevelop, tailToDefer } from '../../shared/develop/draft-cube';
 import { useSplitBefore } from '../../shared/develop/use-split-before';
 import type { BeforeHold } from '../../shared/develop/split-before';
-import { foldSwitch, forgetParked, shownOf } from '../../shared/develop/parked';
+import { foldSwitch, forgetParked, resetKeys, shownOf } from '../../shared/develop/parked';
 import { ParkedPill, ParkedProvider } from '../../shared/develop/ParkedMenu';
 import { createPortal } from 'react-dom';
 import {
   DevelopActionsGroup,
   DevelopApplySection,
   DevelopLookSection,
-  DevelopPresetsSection,
   type DevelopClipVerbs,
 } from '../../shared/develop/DevelopSections';
 import DevelopCurve from '../../shared/develop/DevelopCurve';
@@ -181,6 +180,9 @@ import { useLocalFlag } from '../../shared/ui/use-local-flag';
 import DevelopShortcuts from '../../shared/develop/DevelopShortcuts';
 import { STAGE_ZOOM_STEP, zoomLabel, type ZoomControls } from '../../shared/ui/stage-zoom';
 import { toggleScale } from '../../shared/develop/stage-double-click';
+import DevelopStartFrom from '../../shared/develop/DevelopStartFrom';
+import DevelopWhiteBalance, { type GreyPicker } from '../../shared/develop/DevelopWhiteBalance';
+import DevelopPresence from '../../shared/develop/DevelopPresence';
 import type { RollExport } from '../../shared/develop/roll-types';
 import CropPanel, { type CropApplyVerb } from './CropPanel';
 import { FieldRow, FoldHints } from '../../shared/ui/Inspector';
@@ -196,7 +198,7 @@ import KeystonePanel from './KeystonePanel';
 import LensPanel from './LensPanel';
 import { lensKey, profileInEffect, type LensProfileApplied } from '../../shared/lens/lens-profile';
 import { lookUpLens, profileFor, setLensfunAllowed, useLensfunAllowed, type LookUp, type ShotLens } from '../../shared/lens/lensfun-store';
-import DetailPanel, { PresencePanel } from './DetailPanel';
+import DetailPanel from './DetailPanel';
 import VignettePanel from './VignettePanel';
 import WhiteBalancePanel from './WhiteBalancePanel';
 import { dropDecodedRaws } from '../../shared/raw/raw-decoder';
@@ -270,6 +272,9 @@ function withShadeCentre(m: ShadeMask, point: readonly [number, number]): ShadeM
 
 /** How long the picture rests before its filmstrip cell is redrawn. */
 const SNAPSHOT_DELAY_MS = 700;
+
+/** The slider folds a PICTURE's column draws: its colour sliders are in White balance and Presence (lab L2). */
+const LIGHT_AND_TONE = ['light', 'tone'] as const;
 
 /**
  * Which grid column of the host the stage and the inspector take — the band
@@ -2138,6 +2143,13 @@ export default function PictureWorkbench({
           e.preventDefault();
           void autoAllRef.current.onClick();
           return;
+        case 'grey':
+          // W — the grey picker of White balance, armed and put down (lab L2).
+          // Where there is a picture to click, and off the crop's own stage.
+          if (!pic.source || open === 'crop') return;
+          e.preventDefault();
+          pic.setPicking(!pic.picking);
+          return;
         case 'level':
           // Auto level from any tab: the same run as the Crop tab's switch,
           // so the switch's memory (and its turning off) is the same.
@@ -2178,6 +2190,12 @@ export default function PictureWorkbench({
           if (keyState.current.repairing) {
             e.preventDefault();
             setRepairing(false);
+            return;
+          }
+          // An armed grey picker is put down, as its line says.
+          if (pic.picking) {
+            e.preventDefault();
+            pic.setPicking(false);
             return;
           }
           // Then the host's: the band's selection, its sheet, the focus.
@@ -2808,6 +2826,8 @@ export default function PictureWorkbench({
     `rounded-control border font-mono text-xs cursor-pointer ${verbPress}`;
   /** The wipe is suspended, and the pill says so rather than claiming to be on. */
   const abHeld = compareOn && (picture.painting || picture.picking);
+  // The grey picker, held by White balance since lab L2 — and by `W`.
+  const greyPicker: GreyPicker = { picking: picture.picking, onPicking: picture.setPicking };
   pictureRef.current = picture;
 
   /**
@@ -3343,57 +3363,49 @@ export default function PictureWorkbench({
                 onClipping={() => setClipping((on) => !on)}
                 readout={picture.readout}
               />
-              <DevelopAutoSection
-                stats={picture.stats}
-                auto={auto}
-                all={autoAll}
-                own={autoOwnVerb ?? undefined}
-                picking={picture.picking}
-                onPicking={picture.setPicking}
-                echo={taskScope}
+              <DevelopAutoSection stats={picture.stats} auto={auto} all={autoAll} own={autoOwnVerb ?? undefined} echo={taskScope} />
+              {/* The column in the order of a pass over a picture (lab L2,
+                  2026-12-07), no longer the pipeline's: where to start from,
+                  the white balance, the light, the tone, presence — then,
+                  folded, what a pass reaches for last. The look still applies
+                  AFTER the correction; only its place on the page moved. */}
+              <DevelopStartFrom
+                presets={presets}
+                draft={draft.draft}
+                asShot={draft.asShot}
+                onApply={draft.setDraft}
+                onTold={tell}
+                presetLook={entry.grade ?? null}
+                onApplyLook={onLook}
+                look={{ stack, previewImage: picture.source, previewLabel: entry.ref.name }}
               />
-              {wantsRaw && rawWhite && !following && !clip && (
-                <CameraProfilePanel
-                  profile={appliedProfile(developNow)}
-                  missing={Boolean(chosenDcp) && activeDcp === null}
-                  onChoose={(id) => void chooseProfile(id === 'file' ? 'file' : { hash: id })}
-                  onLoad={(file) =>
-                    void addDcp(file)
-                      .catch((): AddResult => ({ ok: false, reason: `${file.name} could not be read` }))
-                      .then((added) => {
-                        if (added.ok) void chooseProfile({ hash: added.hash, name: added.name });
-                        else fail(added.reason);
-                      })
-                  }
-                  onForget={(hash) => void forgetDcp(hash).then(() => tell('Forgotten on this device — the pictures that chose it keep its matrix'))}
-                />
-              )}
-              {/* A kelvin balance is solved through the profile's calibrations:
-                  where the chosen .dcp is not on this device there are none to
-                  solve through — a balance already set still applies. */}
-              {wantsRaw && rawWhite && !(chosenDcp && activeDcp === null) && (
+              {/* ONE white balance. In kelvin on a RAW developed from its
+                  sensor — solved through the profile's calibrations, so where
+                  the chosen .dcp is not on this device there are none to solve
+                  through (a balance already set still applies) — and the two
+                  relative sliders everywhere else. */}
+              {wantsRaw && rawWhite && !(chosenDcp && activeDcp === null) ? (
                 <WhiteBalancePanel
                   white={activeDcp ? whiteThroughDcp(rawWhite, activeDcp) : rawWhite}
                   profiled={Boolean(appliedProfile(developNow))}
                   value={shownOf(draft.draft, 'rawWb') ?? null}
                   onChange={(rawWb) => draft.patch({ rawWb })}
                   switched={foldSwitch(draft.draft, 'whiteBalance', draft.replace)}
+                  picker={greyPicker}
+                  develop={draft.draft}
+                  onOffsetReset={() => draft.replace(resetKeys(draft.draft, ['temperature', 'tint']))}
                 />
+              ) : (
+                <DevelopWhiteBalance value={draft.draft} onChange={draft.set} onSwitch={draft.replace} picker={greyPicker} />
               )}
-              <DevelopSliders value={draft.draft} onChange={draft.set} onSwitch={draft.replace} />
-              {/* Presence and the post-crop vignette are PASSES over one
-                  frame (`detail.ts`, `post-vignette.ts`): a photograph's. */}
-              {!clip && <PresencePanel value={detailDraft} onChange={setDetailDraft} />}
-              <DevelopLevelsSection
-                value={shownOf(draft.draft, 'levels')}
-                onChange={(levels) => draft.patch({ levels })}
-                switched={foldSwitch(draft.draft, 'levels', draft.replace)}
-              />
-              <DevelopCurve
-                value={shownOf(draft.draft, 'curves')}
-                histogram={picture.histogram}
-                onChange={(curves) => draft.patch({ curves })}
-                switched={foldSwitch(draft.draft, 'curve', draft.replace)}
+              <DevelopSliders value={draft.draft} onChange={draft.set} onSwitch={draft.replace} groups={LIGHT_AND_TONE} />
+              {/* Texture, clarity and dehaze are PASSES over one frame
+                  (`detail.ts`): a photograph's. A clip keeps the two sliders. */}
+              <DevelopPresence
+                value={draft.draft}
+                onChange={draft.set}
+                onSwitch={draft.replace}
+                detail={clip ? undefined : { value: detailDraft, onChange: setDetailDraft }}
               />
               <DevelopMixer
                 value={shownOf(draft.draft, 'mixer')}
@@ -3402,22 +3414,23 @@ export default function PictureWorkbench({
                 onMono={(mono) => draft.patch({ mono })}
                 switched={foldSwitch(draft.draft, shownOf(draft.draft, 'mono') ? 'mono' : 'mixer', draft.replace)}
               />
+              <DevelopCurve
+                value={shownOf(draft.draft, 'curves')}
+                histogram={picture.histogram}
+                onChange={(curves) => draft.patch({ curves })}
+                switched={foldSwitch(draft.draft, 'curve', draft.replace)}
+              />
+              <DevelopLevelsSection
+                value={shownOf(draft.draft, 'levels')}
+                onChange={(levels) => draft.patch({ levels })}
+                switched={foldSwitch(draft.draft, 'levels', draft.replace)}
+              />
               <DevelopGrading
                 value={shownOf(draft.draft, 'grading')}
                 onChange={(grading) => draft.patch({ grading })}
                 switched={foldSwitch(draft.draft, 'grading', draft.replace)}
               />
               {!clip && <VignettePanel value={vignetteDraft} onChange={setVignetteDraft} />}
-              <DevelopPresetsSection
-                presets={presets}
-                draft={draft.draft}
-                asShot={draft.asShot}
-                onApply={draft.setDraft}
-                onTold={tell}
-                look={entry.grade ?? null}
-                onApplyLook={onLook}
-              />
-              <DevelopApplySection verbs={applyTo} draft={draft.draft} onTold={tell} />
               <DevelopLookSection
                 stack={stack}
                 legend={
@@ -3453,6 +3466,23 @@ export default function PictureWorkbench({
                 previewImage={picture.source}
                 previewLabel={entry.ref.name}
               />
+              {wantsRaw && rawWhite && !following && !clip && (
+                <CameraProfilePanel
+                  profile={appliedProfile(developNow)}
+                  missing={Boolean(chosenDcp) && activeDcp === null}
+                  onChoose={(id) => void chooseProfile(id === 'file' ? 'file' : { hash: id })}
+                  onLoad={(file) =>
+                    void addDcp(file)
+                      .catch((): AddResult => ({ ok: false, reason: `${file.name} could not be read` }))
+                      .then((added) => {
+                        if (added.ok) void chooseProfile({ hash: added.hash, name: added.name });
+                        else fail(added.reason);
+                      })
+                  }
+                  onForget={(hash) => void forgetDcp(hash).then(() => tell('Forgotten on this device — the pictures that chose it keep its matrix'))}
+                />
+              )}
+              <DevelopApplySection verbs={applyTo} draft={draft.draft} onTold={tell} />
             </>
           ) : tab === 'detail' ? (
             <>

@@ -99,6 +99,12 @@ interface InspectorSectionProps {
    */
   summary?: ReactNode;
   /**
+   * A control about the WHOLE section that must be reachable folded — the
+   * mixer's black-and-white switch (lab L2). Drawn on the band open or shut,
+   * before the summary and the actions; a click on it never folds.
+   */
+  aside?: ReactNode;
+  /**
    * Controlled fold, for a section whose body COSTS something while open (a
    * request to an instance): the owner decides, and nothing is remembered.
    */
@@ -121,6 +127,7 @@ export function InspectorSection({
   onBandMenu,
   foldable = true,
   summary,
+  aside,
   open: controlled,
   onOpenChange,
   children,
@@ -213,6 +220,7 @@ export function InspectorSection({
         )}
         {info && <InfoDot about={title.toLowerCase()}>{info}</InfoDot>}
         <span data-fold className="flex-1 self-stretch" />
+        {aside}
         {!open && summary && (
           <span data-fold className="min-w-0 max-w-[65%] truncate font-mono text-3xs text-muted tabular-nums select-none">
             {summary}

@@ -1941,8 +1941,8 @@ touching a face; a grey is never moved, and a hue shift keeps its light.
 **Vignette** is Lightroom's post-crop one — Amount, Midpoint, Roundness,
 Feather and Highlights (a bright corner keeps its light) — shaped on the
 picture AS CROPPED, so it follows a crop that is moved or turned, and the
-file gets exactly the vignette on screen. Its
-**B&W** switch (or **V** in the Develop tool) turns the picture black and white
+file gets exactly the vignette on screen. The mixer's
+**B&W** switch — on its header, there whether the section is open or folded (or **V** in the Develop tool) — turns the picture black and white
 and the same eight bands into eight lights in grey — a red filter's dark sky
 is blue −100 — while the colour mixer is kept for when colour comes back.
 Under it, **colour grading** has Lightroom's wheels: a colour and a light for
@@ -2085,7 +2085,7 @@ a click on its ◤ / ◥ at either end, with the share clipped beside it — pai
 white (red) and to black (blue), and the pixel under the pointer is read
 under the strip as the file will hold it (`R 212 · G 180 · B 96`, or
 *clipped to white*). The Trips and Studio sheets have the same strip and the
-same click. Under the colour sliders, **Presence** has Lightroom's three:
+same click. Under the light and the tone, **Presence** opens with Lightroom's three:
 **Texture** (local contrast at a small scale — pores, bark, fabric — and a
 smoothing below zero), **Clarity** (the same at a large scale, on the
 midtones only) and **Dehaze** (the haze read from the darkest channel around
@@ -2116,7 +2116,7 @@ and a snow field whose blacks are already black keep their key, said as
 *kept dark* / *kept bright*; **Auto colour** takes half the cast off what is
 nearly grey, thirty units at most, and refuses a picture with nothing grey
 in it — still the wrong answer on a candle-lit room, which is why it is its
-own button, and **Pick grey** asks you for a neutral instead and solves it
+own button, and the **grey picker** of White balance (**W**) asks you for a neutral instead and solves it
 whole; **Auto bands** compresses the ends where the picture leans — Shadows
 lifted, Highlights pulled down — part of the way, reading the picture as
 Auto tone's exposure left it, held back on a picture dark or bright on
@@ -2135,8 +2135,8 @@ puts back what its own sliders held before it and leaves the others alone, so
 of Auto tone and Auto colour you keep the one that helped. A lit switch still
 holds its answer, a dashed one found nothing to change, a half-lit one has
 been moved by hand since; ⌘Z lights and dims them by itself. Auto colour and
-Pick grey share the white balance — the newer replaces the older, and turning
-it off gives back the balance from before either. The switches are kept
+the grey picker share the white balance — the newer replaces the older, and turning
+Auto colour off gives back the balance from before either. The switches are kept
 with the picture's develop — in the roll, the recap, the trip or the Studio
 project that holds it — so a picture reopened, after a reload too, shows
 them as you left them (a develop saved before this shows them off, its
@@ -2249,6 +2249,22 @@ never zooms — and on the Crop tab they zoom the crop's view. **Z** is the
 double-click's jump from the keyboard: the fit, then 100 %, then the fit. The Crop tab reads
 the hand the same way: two fingers or the middle button move a zoomed view,
 a notch and the pinch zoom it, and the **Wheel** preference holds there too.
+
+**Adjust follows a pass over a picture.** Under the histogram and Auto, a
+**Start from** line holds where a develop begins: **Preset** — your own book,
+its rows opening under the line (a sheet on a phone), a dot when the picture's
+numbers are a preset's — and **Look**, which names the picture's look, opens
+the gallery, and replaces the look when you pick another; the bar under them
+is that look's strength. Then **White balance**, one section: kelvin and tint
+on a RAW developed from its sensor, temperature and tint on every other
+picture, with the **grey picker** beside them (**W** arms it, Escape puts it
+down; on a RAW what it finds reads as an *Offset* under the tint). Then
+Light, Tone, and **Presence** — Texture, Clarity, Dehaze, Vibrance and
+Saturation, the last two alone on a clip. What a pass reaches for last waits
+folded, each band saying what it holds: the colour mixer, the curve, levels,
+colour grading, the vignette, the **look's layers** (order, switches, the
+output transform) and the camera profile. The Develop sheet of Trips and the
+Studio has the same order, its Start from line the preset's alone.
 
 **Every key is on one sheet, read at a glance.** `H` or `?` (the ⌨ in the
 stage bar) opens *Keys and gestures*: six groups side by side in the order of

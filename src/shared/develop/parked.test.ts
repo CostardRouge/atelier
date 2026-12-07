@@ -88,17 +88,17 @@ describe('the switches', () => {
 
   it('a group is none, on, mixed and off', () => {
     expect(groupState(edited(), 'tone')).toBe('none');
-    expect(groupState(edited(), 'colour')).toBe('on');
-    expect(groupState(park(edited(), ['vibrance']), 'colour')).toBe('mixed');
-    expect(groupState(park(edited(), ['vibrance', 'saturation']), 'colour')).toBe('off');
+    expect(groupState(edited(), 'presence')).toBe('on');
+    expect(groupState(park(edited(), ['vibrance']), 'presence')).toBe('mixed');
+    expect(groupState(park(edited(), ['vibrance', 'saturation']), 'presence')).toBe('off');
   });
 
   it('a group switch turns off what is set, and brings it all back from off', () => {
     const mixed = park(edited(), ['vibrance']);
-    const off = toggleGroup(mixed, 'colour');
-    expect(groupState(off, 'colour')).toBe('off');
+    const off = toggleGroup(mixed, 'presence');
+    expect(groupState(off, 'presence')).toBe('off');
     expect(parkedKeys(off)).toEqual(['saturation', 'vibrance']);
-    const on = toggleGroup(off, 'colour');
+    const on = toggleGroup(off, 'presence');
     expect(on.saturation).toBe(-8);
     expect(on.vibrance).toBe(40);
   });
@@ -215,11 +215,11 @@ describe('what the inspector reads', () => {
   it('gives a fold a switch only while it holds work, writing the toggled develop', () => {
     let written: DevelopSettings | null = null;
     expect(foldSwitch(edited(), 'tone', (n) => (written = n))).toBeUndefined();
-    expect(foldSwitch(edited(), 'colour', undefined)).toBeUndefined();
-    const sw = foldSwitch(edited(), 'colour', (n) => (written = n));
+    expect(foldSwitch(edited(), 'presence', undefined)).toBeUndefined();
+    const sw = foldSwitch(edited(), 'presence', (n) => (written = n));
     expect(sw?.state).toBe('on');
     sw?.onSwitch();
-    expect(groupState(written, 'colour')).toBe('off');
+    expect(groupState(written, 'presence')).toBe('off');
   });
 
   it('says what is switched off in the row, and is no longer "As shot"', () => {
@@ -230,7 +230,7 @@ describe('what the inspector reads', () => {
 
 describe('the menu', () => {
   const vib: ParkTarget = { kind: 'key', key: 'vibrance', name: 'Vibrance' };
-  const colour: ParkTarget = { kind: 'group', id: 'colour', name: 'Colour' };
+  const colour: ParkTarget = { kind: 'group', id: 'presence', name: 'Presence' };
   const tint: ParkTarget = { kind: 'key', key: 'tint', name: 'Tint' };
   const labels = (d: DevelopSettings, t: ParkTarget, top?: ParkedStep) => parkedMenu(d, t, top).map((i) => (i.disabled ? `(${i.label})` : i.label));
 
@@ -248,7 +248,7 @@ describe('the menu', () => {
     const only = applyParkedVerb(before, vib, 'only', undefined);
     expect(only.push?.label).toBe('Only Vibrance');
     expect(labels(only.next, vib, only.push)).toContain('Show the others again');
-    expect(labels(only.next, colour, only.push)).toContain('Show only Colour');
+    expect(labels(only.next, colour, only.push)).toContain('Show only Presence');
     const back = applyParkedVerb(only.next, vib, 'back', only.push);
     expect(back.pop).toBe(true);
     expect(sameDevelop(back.next, before)).toBe(true);
@@ -296,7 +296,7 @@ describe('the pill', () => {
 
   it('names a fold whose every set slider is off as the fold', () => {
     const d = park(edited(), ['saturation', 'vibrance', 'exposure']);
-    expect(chips(d)).toEqual(['Exposure', 'Colour']);
+    expect(chips(d)).toEqual(['Exposure', 'Presence']);
     expect(hiddenChips(d)[1].keys).toEqual(['saturation', 'vibrance']);
   });
 
@@ -325,5 +325,31 @@ describe('resetting the B&W mix keeps the treatment (pass E, E7)', () => {
     const d = { ...DEFAULT_DEVELOP, mono: { ...straightMono(), mix: straightMono().mix.map((_, i) => (i === 0 ? 40 : 0)) } };
     const next = applyParkedVerb(d, { kind: 'group', id: 'mono', name: 'B&W mix' }, 'reset', undefined).next;
     expect(next.mono).toEqual(straightMono());
+  });
+});
+
+describe('the folds of lab L2 — one white balance, Presence with the two colour sliders', () => {
+  const wb = { kelvin: 6100, tint: 2, matrix: [1, 0, 0, 0, 1, 0, 0, 0, 1] };
+
+  it('White balance holds a RAW’s kelvin and the relative pair', () => {
+    const d = dev({ rawWb: wb, temperature: 10, tint: 3, saturation: -8 });
+    expect(groupState(d, 'whiteBalance')).toBe('on');
+    const off = toggleGroup(d, 'whiteBalance');
+    expect([off.rawWb, off.temperature, off.tint, off.saturation]).toEqual([null, 0, 0, -8]);
+    expect(groupState(off, 'whiteBalance')).toBe('off');
+    const on = toggleGroup(off, 'whiteBalance');
+    expect([on.rawWb?.kelvin, on.temperature, on.tint]).toEqual([6100, 10, 3]);
+  });
+
+  it('Presence switches Saturation and Vibrance, never the temperature', () => {
+    const off = toggleGroup(dev({ temperature: 10, saturation: -8, vibrance: 40 }), 'presence');
+    expect([off.temperature, off.saturation, off.vibrance]).toEqual([10, 0, 0]);
+  });
+
+  it('the pill names a temperature by itself and a kelvin balance by its fold', () => {
+    const chips = (d: DevelopSettings) => hiddenChips(d).map((c) => c.label);
+    expect(chips(park(dev({ temperature: 10, exposure: 1 }), ['temperature']))).toEqual(['Temperature']);
+    expect(chips(park(dev({ rawWb: wb }), ['rawWb']))).toEqual(['White balance']);
+    expect(chips(park(dev({ temperature: 10, tint: 3 }), ['temperature', 'tint']))).toEqual(['White balance']);
   });
 });

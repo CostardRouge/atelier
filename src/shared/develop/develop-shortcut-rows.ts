@@ -61,6 +61,7 @@ export const DEVELOP_SHORTCUTS: readonly ShortcutGroup[] = [
     title: 'Edit',
     rows: [
       { keys: '[⇧] [A]', what: 'Auto' },
+      { keys: '[W]', what: 'pick grey' },
       { keys: '[V]', what: 'black and white ↔ colour' },
       { keys: '[⇧] [L]', what: 'level the picture' },
       { keys: '[X]', what: 'crop portrait ↔ landscape' },

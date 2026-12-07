@@ -18,34 +18,48 @@ const LABELS: Readonly<Record<DevelopKey, string>> = {
   vibrance: 'Vibrance',
 };
 
-/** The column, top to bottom — the pipeline's own order. */
-const GROUPS: ReadonlyArray<{ id: DevelopGroupId; legend: string; keys: readonly DevelopKey[]; hint: string }> = [
+/** A fold of the slider column, by the name it is asked for. */
+export type SliderGroup = 'light' | 'tone' | 'colour';
+
+/**
+ * The column, top to bottom — the pipeline's own order. A PICTURE's column
+ * asks for Light and Tone alone since lab L2 (2026-12-07): its Temperature and
+ * Tint are in White balance (`DevelopWhiteBalance.tsx`), its Saturation and
+ * Vibrance in Presence (`DevelopPresence.tsx`). Colour is what a LAYER still
+ * draws — an adjustment over a mask has no white balance of its own section —
+ * and it has no eye: nothing switches a layer's sliders.
+ */
+const GROUPS: ReadonlyArray<{ name: SliderGroup; id: DevelopGroupId | null; legend: string; keys: readonly DevelopKey[]; hint: string }> = [
   {
+    name: 'light',
     id: 'light',
     legend: 'Light',
     keys: ['exposure', 'brightness', 'contrast'],
     hint: 'Exposure is a gain in stops, in scene light. Brightness lifts the midtones and leaves black and white where they are. Contrast stretches around 18 % grey.',
   },
   {
+    name: 'tone',
     id: 'tone',
     legend: 'Tone',
     keys: ['highlights', 'shadows', 'whites', 'blacks'],
     hint: 'Highlights and shadows work the upper and lower halves without reaching the ends; whites and blacks move the ends themselves. On an 8-bit picture nothing above white can come back — only a RAW keeps it.',
   },
   {
-    id: 'colour',
+    name: 'colour',
+    id: null,
     legend: 'Colour',
     keys: ['temperature', 'tint', 'saturation', 'vibrance'],
     hint: 'Temperature and tint are channel gains in linear light. Vibrance is saturation weighted by how pale a colour already is, so a strong colour barely moves — that is what protects skin.',
   },
 ];
 
-/** Light · Tone · Colour: every slider of a develop, in the order the maths applies them. */
+/** Light · Tone · Colour: the sliders of a develop as folds, in the order the maths applies them. */
 export default function DevelopSliders({
   value,
   onChange,
   onSwitch,
   foldPrefix = '',
+  groups,
 }: {
   value: DevelopSettings;
   onChange: (key: DevelopKey, v: number) => void;
@@ -57,35 +71,58 @@ export default function DevelopSliders({
   onSwitch?: (next: DevelopSettings) => void;
   /** Keeps a LAYER's folds apart from the picture's (`layer.`). */
   foldPrefix?: string;
+  /** Which folds to draw; all three when absent (a layer's column). */
+  groups?: readonly SliderGroup[];
 }) {
-  // Only where the column switches: a layer's sliders sit inside the
-  // picture's provider, and its menu would write the picture's develop.
-  const openMenu = useParkedOpener();
-  const menu = onSwitch ? openMenu : undefined;
   return (
     <>
-      {GROUPS.map((group) => (
+      {GROUPS.filter((group) => !groups || groups.includes(group.name)).map((group) => (
         <DevelopFold
           key={group.legend}
           id={`${foldPrefix}${group.legend.toLowerCase()}`}
           title={group.legend}
           info={<p>{group.hint}</p>}
           marked={group.keys.some((key) => isSet(value, key))}
-          switched={foldSwitch(value, group.id, onSwitch)}
+          switched={group.id ? foldSwitch(value, group.id, onSwitch) : undefined}
         >
           {group.keys.map((key) => (
-            <DevelopSlider
-              key={key}
-              k={key}
-              value={shownOf(value, key)}
-              onChange={(v) => onChange(key, v)}
-              toggle={onSwitch ? { off: isParked(value, key), onToggle: () => onSwitch(toggleKey(value, key)) } : undefined}
-              onMenu={menu && isSet(value, key) ? (rect) => menu({ kind: 'key', key, name: LABELS[key] }, rect) : undefined}
-            />
+            <DevelopKeySlider key={key} k={key} value={value} onChange={onChange} onSwitch={onSwitch} />
           ))}
         </DevelopFold>
       ))}
     </>
+  );
+}
+
+/**
+ * One slider of a develop WITH its switch and its menu, wherever its fold
+ * draws it — the column above, White balance, Presence: the dot of a set bar
+ * hides it and brings it back, its ⋯ is Reset · Hide · Show only (`parked.ts`).
+ * Without `onSwitch` it is the plain bar.
+ */
+export function DevelopKeySlider({
+  k,
+  value,
+  onChange,
+  onSwitch,
+}: {
+  k: DevelopKey;
+  value: DevelopSettings;
+  onChange: (key: DevelopKey, v: number) => void;
+  onSwitch?: (next: DevelopSettings) => void;
+}) {
+  // Only where the column switches: a layer's sliders sit inside the
+  // picture's provider, and its menu would write the picture's develop.
+  const openMenu = useParkedOpener();
+  const menu = onSwitch ? openMenu : undefined;
+  return (
+    <DevelopSlider
+      k={k}
+      value={shownOf(value, k)}
+      onChange={(v) => onChange(k, v)}
+      toggle={onSwitch ? { off: isParked(value, k), onToggle: () => onSwitch(toggleKey(value, k)) } : undefined}
+      onMenu={menu && isSet(value, k) ? (rect) => menu({ kind: 'key', key: k, name: LABELS[k] }, rect) : undefined}
+    />
   );
 }
 

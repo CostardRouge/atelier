@@ -10,6 +10,8 @@ import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } fr
 import GradePanel, { LOOKS_COMBINE } from '../lut/GradePanel';
 import type { LutPreviewSource } from '../lut/LutGalleryModal';
 import type { LutStack } from '../lut/use-lut-stack';
+import { stackSummary } from '../lut/lut-stack';
+import { transformLabel } from '../lut/transfer';
 import type { ButtonSize } from '../ui/Button';
 import IconButton from '../ui/IconButton';
 import { Icons } from '../ui/icons';
@@ -310,8 +312,13 @@ const PRESET_UNDO_MS = 8000;
  * delete are gone: a removal leaves an Undo in the row's place. Saving is the
  * quiet last row. `onNaming` tells the host while a name field is open, so
  * Enter belongs to that field and not to Done.
+ *
+ * A LIST, not a section, since lab L2 (2026-12-07): the rows open from the
+ * *Preset* button of the Start from line (`DevelopStartFrom.tsx`) — a box
+ * under it on a computer, a sheet on a phone — instead of standing as the
+ * column's fourteenth block. `onApplied` lets that host close on a pick.
  */
-export function DevelopPresetsSection({
+export function DevelopPresetList({
   presets,
   draft,
   asShot,
@@ -320,6 +327,7 @@ export function DevelopPresetsSection({
   onNaming,
   look,
   onApplyLook,
+  onApplied,
 }: {
   presets: DevelopPresets;
   draft: DevelopSettings;
@@ -327,6 +335,8 @@ export function DevelopPresetsSection({
   onApply: (settings: DevelopSettings) => void;
   onTold: (message: string) => void;
   onNaming?: (naming: boolean) => void;
+  /** A preset was applied — the host's cue to close the list. */
+  onApplied?: () => void;
   /**
    * The picture's own look, from a host whose pictures OWN one (the Develop
    * tool): offered to a new preset as "with its look". Absent where a look
@@ -365,6 +375,7 @@ export function DevelopPresetsSection({
     onApply({ ...DEFAULT_DEVELOP, ...p.settings });
     if (p.look && onApplyLook) onApplyLook(p.look);
     onTold(p.look && !onApplyLook ? `applied ${p.name} — its look stays in Develop` : `applied ${p.name}`);
+    onApplied?.();
   };
   const menu = (p: DevelopPreset, at: number): OverflowItem[] => [
     {
@@ -472,15 +483,7 @@ export function DevelopPresetsSection({
   });
   if (removed && removed.at >= presets.list.length) rows.push(undoRow);
   return (
-    <DevelopFold
-      id="presets"
-      title="Presets"
-      info={
-        <p>
-          Your own settings{presets.keptOn ? `, kept ${presets.keptOn}` : ''} — applied as a copy, so editing a preset later changes no picture.
-        </p>
-      }
-    >
+    <div className="flex flex-col gap-2.5 px-2">
       {rows.length > 0 && <ul className="m-0 -mx-2 p-0 list-none flex flex-col gap-0.5">{rows}</ul>}
       {naming ? (
         <form
@@ -542,8 +545,14 @@ export function DevelopPresetsSection({
         </button>
       )}
       {presets.place && <PresetsPlaceRow place={presets.place} />}
-    </DevelopFold>
+    </div>
   );
+}
+
+/** The preset whose numbers ARE the picture's — what the Start from line names and dots; null once a slider moved. */
+export function presetInUse(list: readonly DevelopPreset[], draft: DevelopSettings): DevelopPreset | null {
+  const portable = withoutBase(draft);
+  return list.find((p) => carriesDevelop(p.settings) && sameDevelop(portable, p.settings)) ?? null;
 }
 
 /**
@@ -734,10 +743,15 @@ export function DevelopLookSection({
   previewLabel?: string | null;
 }) {
   return (
+    // The look's NAME and DOSE are on the Start from line; this is its stack —
+    // order, switches, film dials, the output transform — folded, its band
+    // saying what it holds (lab L2, 2026-12-07; it used to stay open).
     <DevelopFold
       id="look"
-      title="Look"
+      title="Look layers"
       marked={stack.layers.length > 0}
+      defaultOpen={false}
+      summary={stackSummary(stack.layers, stack.output === 'none' ? null : transformLabel(stack.output)) || undefined}
       info={
         <>
           {legend ?? (
