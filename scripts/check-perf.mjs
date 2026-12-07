@@ -862,7 +862,7 @@ const SCENARIOS = {
     }
     // The Export tab's making-of row.
     await page.locator('button').filter({ hasText: /^Export$/ }).first().click();
-    await page.getByRole('button', { name: 'Timelapse…' }).click();
+    await page.getByRole('button', { name: 'Making-of…' }).click();
     await page.getByLabel('Making-of preview').waitFor();
     // The states rendered, the preview playing on its own; the root's budget is the transport's (≤ 2/s).
     await page.getByRole('button', { name: 'Pause' }).waitFor({ timeout: 60000 });
