@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { BrushRaster } from '../../shared/render/brush-raster';
 import type { AdjustLayer } from '../../shared/develop/layer';
 import type { DevelopPicture } from '../../shared/develop/use-develop-picture';
@@ -41,10 +41,15 @@ export function useLayerThumbs(
   openId: string | null,
 ): LayerThumbs {
   const [thumbs, setThumbs] = useState<LayerThumbs>(NONE);
+  // Emptied only when it holds something: `layerInput` is new on every step of a slider, and an
+  // equal `setThumbs(NONE)` from an effect still costs the workbench a whole render (React's eager
+  // bail-out does not hold right after a commit) — one render per step for a picture with no layer.
+  const held = useRef(thumbs);
+  held.current = thumbs;
   const { source, layerInput } = picture;
   useEffect(() => {
     if (!source || source.width <= 0 || source.height <= 0 || layers.length === 0) {
-      setThumbs(NONE);
+      if (held.current !== NONE) setThumbs(NONE);
       return;
     }
     const timer = window.setTimeout(() => {

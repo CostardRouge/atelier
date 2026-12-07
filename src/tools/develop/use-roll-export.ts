@@ -995,5 +995,26 @@ export function useRollExport({
   }, []);
 
   const measuredOpen = openFile && openSize && openSize.file === openFile ? openSize.size : null;
-  return { exporting, progress, cancel, note, lastRun, openDelivery, openSize: measuredOpen, plan, lines, exportPictures };
+  // One object while nothing in it changes: the workbench is handed it and renders when it is new.
+  const delivery = useRef(openDelivery);
+  if (!sameFields(delivery.current, openDelivery)) delivery.current = openDelivery;
+  const steadyDelivery = delivery.current;
+  return useMemo(
+    () => ({ exporting, progress, cancel, note, lastRun, openDelivery: steadyDelivery, openSize: measuredOpen, plan, lines, exportPictures }),
+    [exporting, progress, cancel, note, lastRun, steadyDelivery, measuredOpen, plan, lines, exportPictures],
+  );
+}
+
+/** Two delivery summaries saying the same thing, field by field. */
+function sameFields(a: DeliverySummary | null, b: DeliverySummary | null): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return (
+    a.from === b.from &&
+    a.out.w === b.out.w &&
+    a.out.h === b.out.h &&
+    a.headroom === b.headroom &&
+    a.line === b.line &&
+    a.reason === b.reason
+  );
 }
