@@ -267,9 +267,16 @@ branches, the labs L2–L4 drawn apart.
 
 **Merged 2026-12-07** on his word: B, C, E and D (first half, up to the lazy
 Sources / Agents / Legal screens) are on `main`, one merge commit each, the
-four gates green after each. Left: D3, D4, D7, the labs L2–L4 (validated,
-built from the merged `main`), the Amount behind L1, and everything that
-needs his hand — the wheel traces, his phone, a RAW of his.
+four gates green after each. Left: D3, D4, D7, the Amount behind L1, and
+everything that needs his hand — the wheel traces, his phone, a RAW of his.
+
+**Labs L2–L4 built 2026-12-07** on his word, on branch
+`claude/develop-labs-l2-l3-l4` cut from the merged `main`, one commit a lab,
+the four gates green after each, unmerged: L4 the shortcut sheet
+(`docs/memory/frontend.md`), L2 Adjust's order (`docs/memory/develop.md`), L3
+the Sync door (`docs/memory/develop-roll.md`). Each entry says what was not
+built as drawn. Merge it before D3 / D4 / D7, which rewrite the same two
+files.
 
 1. **Auto Tone moves sliders instead of Levels** — recommended: yes; it is the
    cure, and the moves become visible where he corrects.
