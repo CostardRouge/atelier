@@ -9,6 +9,8 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 
 ## [Unreleased]
 
+## [1.15.0] - 2026-12-07 — Ivory
+
 ### Added
 
 - Develop: **Auto on a selection.** *More › Auto on each* in the selection bar runs the Auto button's own steps on
