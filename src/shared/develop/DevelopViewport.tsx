@@ -510,6 +510,7 @@ export default function DevelopViewport({
       )}
       {picture.comparing && (
         <div
+          ref={picture.wipeHandleRef}
           data-wipe-handle
           className="absolute w-7 -ml-3.5 pointer-coarse:w-11 pointer-coarse:-ml-[22px] cursor-col-resize group"
           style={{ left: divider.x, top: divider.top, height: Math.max(0, divider.bottom - divider.top) }}
@@ -580,6 +581,8 @@ export default function DevelopViewport({
           every control drawn before it in the frame keeps its press, each
           mark and each ring answering its own. */}
       <div className="absolute inset-0 pointer-events-none" style={deckStyle(deck)}>
+      {/* Carried by a wheel's, a pinch's or a pan's live view until React places each mark (D4). */}
+      <div ref={picture.overlayRef} className="absolute inset-0 pointer-events-none">
       {source &&
         marks?.map((pin, i) => {
           const at = picture.stagePoint(pin.x, pin.y);
@@ -739,6 +742,7 @@ export default function DevelopViewport({
           })}
         </svg>
       )}
+      </div>
       </div>
       {(shot || (facts && facts.length > 0) || parked) && source && (
         <div

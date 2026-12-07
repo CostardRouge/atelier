@@ -1,4 +1,4 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type Dispatch, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type RefObject, type SetStateAction } from 'react';
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type RefObject, type SetStateAction } from 'react';
 import type { ProfileRequest, RawProfile } from '../raw/dng-color';
 import { toLinear } from '../lut/transfer';
 import { filmTextureKey, isSilentTexture, type FilmTexture } from '../film/film-texture';
@@ -18,7 +18,7 @@ import { VIEW_ZOOM_STEP, canvasPixelAt, canvasPointAt } from '../ui/pan-zoom';
 import { frameSize, isVideoSource, loadBadgeSource, type BadgeSource } from '../roadtrip/badge-render';
 import { decodeStill, stageBudget } from '../media/still-decode';
 import { openStageStill } from './stage-sources';
-import { usePictureZoom, type PictureZoom } from '../ui/use-picture-zoom';
+import { usePictureZoom, viewTransform, type PictureZoom } from '../ui/use-picture-zoom';
 import { HISTOGRAM_SAMPLE_EDGE, luminanceHistogram, type Histogram } from './histogram';
 import { HAND_SETTLE_MS, HAND_WARM_MS, handSize, inputsMoved, isHandStep } from './stage-hand';
 import { beforeClip } from './wipe-clip';
@@ -104,6 +104,11 @@ import { makeGraderPool } from './grader-pool';
 
 /** How close to the frame's side the divider's handle may be held, in px. */
 const HANDLE_INSET = 14;
+
+/** Where the divider's handle stands in the viewport: on the line, held inside the frame. */
+function dividerX(wipe: number, rect: { x: number; width: number }, viewport: { width: number }): number {
+  return Math.min(Math.max(rect.x + wipe * rect.width, HANDLE_INSET), Math.max(HANDLE_INSET, viewport.width - HANDLE_INSET));
+}
 /** How far a finger travels before it moves the divider, in px. */
 const TOUCH_SLOP = 6;
 
@@ -513,6 +518,10 @@ export interface DevelopPicture {
    * wipe moves a clip and redraws nothing.
    */
   beforeCanvasRef: RefObject<HTMLCanvasElement>;
+  /** The divider's handle: a drag places it directly, and React hears where it was left (D4). */
+  wipeHandleRef: RefObject<HTMLDivElement>;
+  /** The marks and rings drawn over the picture: carried by a live gesture's transform (D4). */
+  overlayRef: RefObject<HTMLDivElement>;
   /** The before layer's `clip-path`; null while there is no split to show. */
   beforeClip: string | null;
   holding: boolean;
@@ -2101,7 +2110,6 @@ export function useDevelopPicture({
     return h.on;
   }, []);
   useEffect(() => () => void endHold(), [endHold]);
-  const zoomedRef = useRef(false);
   // Nothing of this hook's owns a fitted pointer — the split is off and no
   // tool holds it — and there is a deck to hand it to: the machine offers the
   // press as a swipe, and a sideways sweep pages (`swipe`). With the split
@@ -2119,7 +2127,9 @@ export function useDevelopPicture({
     resetKey: source,
     // Space held is the hand on a still; on a clip Space is the transport.
     spaceHand: Boolean(source) && !video,
-    claim: (target) => wipeClaims(target, zoomedRef.current, freeRef.current, armedRef.current),
+    // A gesture's steps are placed below without a render (D4, «the live view»).
+    live: true,
+    claim: (target) => wipeClaims(target, view.zoomedNow(), freeRef.current, armedRef.current),
     drag: (start) => {
       if (!freeRef.current) return null;
       const deck = swipeRef.current?.drag(start) ?? null;
@@ -2141,7 +2151,6 @@ export function useDevelopPicture({
       dragging.current = null;
     },
   });
-  zoomedRef.current = view.zoomed;
 
   // --- the loupe: the file's own pixels under a magnified view ---------------
   // The stage works to a pixel budget, so past its 1:1 a smooth resample is
@@ -2391,7 +2400,9 @@ export function useDevelopPicture({
     readoutFrame.current = 0;
     const at = readoutAt.current;
     const canvas = canvasRef.current;
-    const { clipping: clip, shownWipe: split, canvasSize: size } = readoutState.current;
+    const { clipping: clip, canvasSize: size } = readoutState.current;
+    // The divider under the hand, while a drag has not yet told React where it is.
+    const split = liveWipe.current ?? readoutState.current.shownWipe;
     if (!at || !canvas || !size) {
       readout.set(null);
       return;
@@ -2480,16 +2491,42 @@ export function useDevelopPicture({
   const [wipeCaught, setWipeCaught] = useState<number | null>(null);
   const [wipeDragging, setWipeDragging] = useState(false);
   const wipeCaughtRef = useRef<number | null>(null);
+  // The divider UNDER THE HAND (pass D, D4): a drag moves it here and places the before layer's clip
+  // and the handle itself, and React hears where it was left when the hand lifts. Setting the split
+  // per move rendered the roll editor that holds it and the whole workbench — ~13 ms a move at ×4.
+  // The loupe draws its own split in its canvas, so past 1:1 a drag still goes through React.
+  const liveWipe = useRef<number | null>(null);
+  const wipeHandleRef = useRef<HTMLDivElement>(null);
+  const placeWipe = (at: number) => {
+    const { comparing, canvasSize: size, viewport: box, rect: r } = dividerState.current;
+    const clip = comparing ? beforeClip(at, size, box) : null;
+    const canvas = beforeCanvasRef.current;
+    if (canvas) {
+      canvas.style.clipPath = clip ?? '';
+      canvas.style.visibility = clip ? '' : 'hidden';
+    }
+    const handle = wipeHandleRef.current;
+    if (handle) handle.style.left = `${dividerX(at, r, box)}px`;
+  };
   const wipeFrom = (e: ReactPointerEvent<HTMLElement>, live: boolean) => {
     const { wipe: next, caught } = detentOf(view.fractionAt(e.clientX, e.clientY).x, view.rect.width, e.altKey);
     // A tick under the finger where the device has one (Android), once per catch.
     if (live && caught !== null && caught !== wipeCaughtRef.current) navigator.vibrate?.(8);
-    wipeCaughtRef.current = live ? caught : null;
-    setWipeCaught(live ? caught : null);
+    const caughtNow = live ? caught : null;
+    if (caughtNow !== wipeCaughtRef.current) setWipeCaught(caughtNow);
+    wipeCaughtRef.current = caughtNow;
     setWipeDragging(live);
-    setWipe(next);
+    if (live && !loupeActive) {
+      liveWipe.current = next;
+      placeWipe(next);
+    } else {
+      liveWipe.current = null;
+      setWipe(next);
+    }
   };
   const endWipe = () => {
+    if (liveWipe.current !== null) setWipe(liveWipe.current);
+    liveWipe.current = null;
     wipeCaughtRef.current = null;
     setWipeCaught(null);
     setWipeDragging(false);
@@ -2631,17 +2668,59 @@ export function useDevelopPicture({
     [source, canvasSize, frameRatio, framing, rect.x, rect.y, rect.width, rect.height],
   );
   const comparingNow = Boolean(source && cube && !holding && compare && !suspended);
+  // A render during a drag (a detent caught) draws the divider where the hand IS, not where React last heard.
+  const wipeShown = liveWipe.current ?? shownWipe;
+  const shownWipeRef = useRef(shownWipe);
+  shownWipeRef.current = shownWipe;
+  const dividerState = useRef({ comparing: comparingNow, canvasSize, viewport, rect });
+  dividerState.current = { comparing: comparingNow, canvasSize, viewport, rect };
+
+  // --- the live view (pass D, D4) ---------------------------------------------
+  // A wheel, a pinch or a pan moves the view without a render (`usePictureZoom`'s `live`): the
+  // picture's canvases take its transform, and what is drawn in VIEWPORT space from the last
+  // render's rect — the marks and rings, the loupe — is carried by one transform from that rect to
+  // the live one, until React hears the view and draws them where they belong. The divider's handle
+  // is placed on the line.
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const renderedRect = useRef(rect);
+  useLayoutEffect(() => {
+    renderedRect.current = rect;
+    for (const el of [overlayRef.current, loupeCanvasRef.current]) if (el && el.style.transform) el.style.transform = '';
+  });
+  const { onLive, rectOf } = view;
+  useEffect(
+    () =>
+      onLive((v) => {
+        const transform = viewTransform(v);
+        for (const el of [canvasRef.current, beforeCanvasRef.current, veilCanvasRef.current]) if (el) el.style.transform = transform;
+        const from = renderedRect.current;
+        const to = rectOf(v);
+        if (!(from.width > 0)) return;
+        const k = to.width / from.width;
+        const carry = `translate(${to.x - k * from.x}px, ${to.y - k * from.y}px) scale(${k})`;
+        for (const el of [overlayRef.current, loupeCanvasRef.current]) {
+          if (!el) continue;
+          el.style.transformOrigin = '0 0';
+          el.style.transform = carry;
+        }
+        const handle = wipeHandleRef.current;
+        const { viewport: box } = dividerState.current;
+        if (handle) {
+          handle.style.left = `${dividerX(liveWipe.current ?? shownWipeRef.current, to, box)}px`;
+          handle.style.top = `${Math.max(0, to.y)}px`;
+          handle.style.height = `${Math.max(0, Math.min(box.height, to.y + to.height) - Math.max(0, to.y))}px`;
+        }
+      }),
+    [onLive, rectOf],
+  );
   const divider = {
-    x: Math.min(
-      Math.max(rect.x + shownWipe * rect.width, HANDLE_INSET),
-      Math.max(HANDLE_INSET, viewport.width - HANDLE_INSET),
-    ),
+    x: dividerX(wipeShown, rect, viewport),
     top: Math.max(0, rect.y),
     bottom: Math.min(viewport.height, rect.y + rect.height),
     caught: wipeCaught !== null,
     ticks: wipeDragging
       ? WIPE_DETENTS.map((d) => ({
-          x: Math.min(Math.max(rect.x + d * rect.width, HANDLE_INSET), Math.max(HANDLE_INSET, viewport.width - HANDLE_INSET)),
+          x: dividerX(d, rect, viewport),
           caught: d === wipeCaught,
         }))
       : null,
@@ -2658,7 +2737,9 @@ export function useDevelopPicture({
     view,
     wipe: shownWipe,
     beforeCanvasRef,
-    beforeClip: comparingNow ? beforeClip(shownWipe, canvasSize, viewport) : null,
+    wipeHandleRef,
+    overlayRef,
+    beforeClip: comparingNow ? beforeClip(wipeShown, canvasSize, viewport) : null,
     holding,
     setHolding,
     comparing: comparingNow,

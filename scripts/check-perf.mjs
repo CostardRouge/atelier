@@ -622,6 +622,12 @@ const DEV_BUDGET = {
   /** 2.06 at ×4 until D3: an equal reset from an effect rendered it a second time per step. */
   workbenchPerMove: 1.5,
   paintsPerMove: 0.5,
+  /**
+   * Renders of the workbench per move of the A/B divider or a pinch: their steps are placed without
+   * React since D4 (1.0 per move before, the editor's too for the divider) — a detent caught, or the
+   * hand resting, is a render.
+   */
+  gesturePerMove: 0.4,
   p95: 70 * Math.max(k, 0.25),
   longMs: 400 * k,
   /**
@@ -686,7 +692,15 @@ const SCENARIOS = {
     const drag = await measure(page, cdp, 'RollEditor', 300, async () => {
       moves = await swing(page, box.x + box.width / 2, box.y + box.height / 2, box.width * 0.35, 4000);
     }, DEV);
-    return { drag: { ...drag, moves, perMove: perMove(drag, moves) }, checks: dragChecks(drag) };
+    const per = perMove(drag, moves);
+    return {
+      drag: { ...drag, moves, perMove: per },
+      checks: [
+        ...dragChecks(drag),
+        ['editor renders per move', per.RollEditor, DEV_BUDGET.editorPerMove],
+        ['workbench renders per move', per.PictureWorkbench, DEV_BUDGET.gesturePerMove],
+      ],
+    };
   },
   /** Develop, the same roll: a trackpad pinch (a ctrl-wheel) in and out for 2 s, then a pan of the zoomed picture for 2 s. */
   async 'develop-pinch'(page, cdp) {
@@ -706,7 +720,11 @@ const SCENARIOS = {
       }
       moves += await swing(page, cx, cy, box.width * 0.2, 2000);
     }, DEV);
-    return { drag: { ...drag, moves, perMove: perMove(drag, moves) }, checks: dragChecks(drag) };
+    const per = perMove(drag, moves);
+    return {
+      drag: { ...drag, moves, perMove: per },
+      checks: [...dragChecks(drag), ['workbench renders per move', per.PictureWorkbench, DEV_BUDGET.gesturePerMove]],
+    };
   },
   /**
    * Develop, the same roll: ten → steps, each timed from the key to the stage's last draw, the WebGL
