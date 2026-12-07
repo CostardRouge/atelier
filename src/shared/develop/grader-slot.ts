@@ -36,8 +36,10 @@ export function dropLost<G extends LosableGrader>(slot: LosableSlot<G>): void {
  * Tell the slot's owner when `grader` loses its context — only while it is
  * still the slot's grader: one the slot already let go of says nothing.
  */
-export function watchLoss<G extends LosableGrader>(slot: LosableSlot<G>, grader: G): void {
-  grader.onContextChange?.((state) => {
-    if (state === 'lost' && slot.current?.grader === grader) slot.onLost?.();
-  });
+export function watchLoss<G extends LosableGrader>(slot: LosableSlot<G>, grader: G): () => void {
+  return (
+    grader.onContextChange?.((state) => {
+      if (state === 'lost' && slot.current?.grader === grader) slot.onLost?.();
+    }) ?? (() => {})
+  );
 }

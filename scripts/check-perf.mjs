@@ -54,6 +54,16 @@ const only = process.argv.slice(2);
 function instrument() {
   const w = window;
   w.__perf = { commits: 0, roots: 0, long: [], frames: [], stop: true, tracked: [], draws: 0, drewFrame: false, paints: 0, contexts: 0, puts: [], opens: 0 };
+  // When the page itself heard the last key: Playwright's press reaches it ~800 ms after the harness
+  // asked at ×4, which a step's paint measured from the harness's clock counted as the editor's.
+  w.addEventListener(
+    'keydown',
+    () => {
+      w.__perf.keyAt = performance.now();
+      w.__perf.keyDrawn = null;
+    },
+    true,
+  );
   // React's DevTools hook: every commit, and whether the editor's root rendered in it.
   w.__REACT_DEVTOOLS_GLOBAL_HOOK__ = {
     renderers: new Map(),
@@ -144,6 +154,9 @@ function instrument() {
         p.draws++;
         p.drewFrame = true;
         p.lastDraw = performance.now();
+        // The first stage-sized draw after a key: the picture shown (the histogram's 160 px and the
+        // hand's warm-up at rest, 700 ms later, are not what a step waits for).
+        if (p.keyAt && p.keyDrawn == null && this.drawingBufferWidth * this.drawingBufferHeight >= 250000) p.keyDrawn = p.lastDraw;
         // Which contexts drew lately, weakly held: the stage's is the biggest of them.
         if (!this.__drawRef) {
           this.__drawRef = new WeakRef(this);
@@ -611,10 +624,14 @@ const DEV_BUDGET = {
   paintsPerMove: 0.5,
   p95: 70 * Math.max(k, 0.25),
   longMs: 400 * k,
-  /** A ← / → step, from the key to the stage's last draw. */
-  stepPaint: 1500 * k,
-  /** WebGL contexts made by ten steps (the stage's, the histogram's, a before's). */
-  contextsPer10: 40,
+  /**
+   * A ← / → step, from the page's keydown to the stage's first draw of the new picture. Timed from
+   * the harness's clock to the LAST draw until D7, it read ~860 ms at ×4: ~800 of them were
+   * Playwright's press reaching the page, and the last draw was the hand's warm-up at rest.
+   */
+  stepPaint: 200 * k,
+  /** WebGL contexts made by ten steps: none since D7, the graders parked for the next picture (30 before). */
+  contextsPer10: 4,
   /**
    * Renders of the editor per second while a cold roll's band fills: thumbnails land in batches and a
    * baked as-shot pair renders nothing since D6 (17 before, ~4 after, at ×4).
@@ -703,11 +720,10 @@ const SCENARIOS = {
     const steps = [];
     for (let i = 0; i < 10; i++) {
       const c0 = await page.evaluate(() => window.__perf.contexts);
-      const t0 = await page.evaluate(() => performance.now());
       await page.keyboard.press('ArrowRight');
       await settle(page, 600, 8000);
-      const [last, c1] = await page.evaluate(() => [window.__perf.lastDraw, window.__perf.contexts]);
-      steps.push({ paintMs: Math.round(last - t0), contexts: c1 - c0 });
+      const [drawn, key, c1] = await page.evaluate(() => [window.__perf.keyDrawn, window.__perf.keyAt, window.__perf.contexts]);
+      steps.push({ paintMs: Math.round(drawn - key), contexts: c1 - c0 });
     }
     for (let i = 0; i < 50; i++) {
       await page.keyboard.press(i % 20 < 10 ? 'ArrowLeft' : 'ArrowRight');

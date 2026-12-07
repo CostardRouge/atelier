@@ -98,6 +98,7 @@ import { createReadoutStore, type ReadoutStore } from './readout-store';
 import type { DeckHands } from './stage-deck';
 import { HOLD_BEFORE_MS, holdArms, holdBroken } from './hold-before';
 import { dropLost, watchLoss } from './grader-slot';
+import { makeGraderPool } from './grader-pool';
 
 /** How close to the frame's side the divider's handle may be held, in px. */
 const HANDLE_INSET = 14;
@@ -160,6 +161,8 @@ interface GraderRecord {
   w: number;
   h: number;
   grader: HeldGrader;
+  /** Stops telling the slot of a lost context — a grader parked for another slot answers to that one. */
+  unwatch: () => void;
 }
 
 /** The post-crop vignette as the grader takes it: the settings, and where the delivered frame sits. */
@@ -194,6 +197,40 @@ interface GraderSlot {
   current: GraderRecord | null;
   /** Told when this slot's grader loses its WebGL context — the owner repaints (`grader-slot.ts`). */
   onLost?: () => void;
+  /** The pool's kind: the slot parks its grader there when the picture goes, and takes one on its first ask. */
+  pool?: SlotKind;
+}
+
+type SlotKind = 'stage' | 'hand' | 'before' | 'histogram';
+
+/**
+ * The graders a picture leaves for the next (`grader-pool.ts`, pass D, D7): the workbench is keyed per
+ * picture, and a step to the next one made the stage's, the histogram's and the before side's
+ * contexts again. Four seconds is a step's wait and more; a closed editor lets them go.
+ */
+const graderPool = makeGraderPool<GraderRecord>(4000);
+
+/** The slot's grader parked for the next picture's slot of the same kind; the slot is emptied. */
+function parkSlot(slot: GraderSlot | null): void {
+  const cur = slot?.current;
+  if (!slot || !cur) return;
+  slot.current = null;
+  cur.unwatch();
+  if (slot.pool) graderPool.park(slot.pool, cur);
+  else cur.grader.dispose();
+}
+
+/** An empty slot takes the grader the last picture parked: built for another picture, it is rebuilt in place. */
+function adoptParked(slot: GraderSlot): void {
+  if (slot.current || !slot.pool) return;
+  const cur = graderPool.take(slot.pool);
+  if (!cur) return;
+  // Nothing it was built from is this picture's: a scale no call passes makes the next ask swap the
+  // passes in (and a look of another size rebuild it), and the held copy is another picture's.
+  cur.scale = Number.NaN;
+  cur.grader.invalidate();
+  cur.unwatch = watchLoss(slot, cur.grader);
+  slot.current = cur;
 }
 
 /**
@@ -239,6 +276,8 @@ function graderFrom(
 ): HeldGrader | null {
     const overlayOf = overlay?.layer ?? null;
     const overlayExcept = overlayOf ? exceptRaster(overlayOf, rasters) : null;
+    // The grader the last picture left, if this slot has none yet (D7).
+    adoptParked(slot);
     // A grader whose context the browser took back draws nothing: let it go,
     // and build another below.
     dropLost(slot);
@@ -391,8 +430,9 @@ function graderFrom(
       w: s.width,
       h: s.height,
       grader,
+      unwatch: () => {},
     };
-    watchLoss(slot, grader);
+    slot.current.unwatch = watchLoss(slot, grader);
     return grader;
 }
 
@@ -1130,7 +1170,7 @@ export function useDevelopPicture({
   // are kept per layer while the values they were built from stand still, so
   // an opacity nudge on one layer costs one small pass and nothing else
   // (`layer-render.ts`). One per hook, like the grader it feeds.
-  const stageSlot = useRef<GraderSlot>({ cache: makeLayerPassCache(), current: null });
+  const stageSlot = useRef<GraderSlot>({ cache: makeLayerPassCache(), current: null, pool: 'stage' });
   // The stage UNDER THE HAND, graded at half its size (`stage-hand.ts`) —
   // a grader of its own, built on the first drag and borrowing the stage
   // cache's cubes like the histogram's slot.
@@ -1184,8 +1224,7 @@ export function useDevelopPicture({
   );
   useEffect(
     () => () => {
-      stageSlot.current.current?.grader.dispose();
-      stageSlot.current.current = null;
+      parkSlot(stageSlot.current);
     },
     [],
   );
@@ -1225,7 +1264,7 @@ export function useDevelopPicture({
   /** The grader of the stage under the hand, at `half` — built on first use. */
   const handGrader = (half: { width: number; height: number }): HeldGrader | null => {
     if (!source) return null;
-    if (!handSlot.current) handSlot.current = { cache: makeLayerPassCache(stageSlot.current.cache), current: null, onLost: stageSlot.current.onLost };
+    if (!handSlot.current) handSlot.current = { cache: makeLayerPassCache(stageSlot.current.cache), current: null, onLost: stageSlot.current.onLost, pool: 'hand' };
     return graderFrom(
       handSlot.current,
       cube,
@@ -1316,7 +1355,7 @@ export function useDevelopPicture({
       // Under the hand the left side waits for the rest, as the stage's whole
       // grade does: a second full render per step would halve the drag.
       if (underHand && canvas.width === w && canvas.height === h) return;
-      if (!beforeSlot.current) beforeSlot.current = { cache: makeLayerPassCache(stageSlot.current.cache), current: null, onLost: stageSlot.current.onLost };
+      if (!beforeSlot.current) beforeSlot.current = { cache: makeLayerPassCache(stageSlot.current.cache), current: null, onLost: stageSlot.current.onLost, pool: 'before' };
       const grader = graderFrom(
         beforeSlot.current,
         beforeCube,
@@ -1404,9 +1443,9 @@ export function useDevelopPicture({
     () => () => {
       window.clearTimeout(hand.current.timer);
       window.clearTimeout(hand.current.warm);
-      handSlot.current?.current?.grader.dispose();
+      parkSlot(handSlot.current);
       handSlot.current = null;
-      beforeSlot.current?.current?.grader.dispose();
+      parkSlot(beforeSlot.current);
       beforeSlot.current = null;
     },
     [],
@@ -1585,7 +1624,7 @@ export function useDevelopPicture({
   const histSlot = useRef<GraderSlot | null>(null);
   useEffect(
     () => () => {
-      histSlot.current?.current?.grader.dispose();
+      parkSlot(histSlot.current);
       histSlot.current = null;
     },
     [],
@@ -1611,7 +1650,7 @@ export function useDevelopPicture({
       const ctx = sample.getContext('2d', { willReadFrequently: true });
       if (!ctx) return;
       try {
-        if (!histSlot.current) histSlot.current = { cache: makeLayerPassCache(stageSlot.current.cache), current: null };
+        if (!histSlot.current) histSlot.current = { cache: makeLayerPassCache(stageSlot.current.cache), current: null, pool: 'histogram' };
         const sized: BadgeSource = { ...source, width: w, height: h };
         // The picture as delivered — the post-crop vignette included, which
         // the stage's call passed and this one used to leave out.

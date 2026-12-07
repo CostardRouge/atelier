@@ -17,6 +17,8 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
   a time instead of redrawing the editor for each one.
 - Develop: the editing panel redraws once per slider step instead of twice, and no longer at all while the filmstrip
   scrolls or fills in, so both stay smoother on a phone.
+- Develop: stepping to the next or previous picture shows it about a quarter sooner, and no longer builds new
+  graphics contexts for each picture — fewer of the reloads a phone forces when it runs short of them.
 - Develop: the making-of preview plays without redrawing its whole sheet on every frame, so it stays smooth on a
   phone.
 - The suite opens faster: the first download every page waits for is less than half its size (1.1 MB → 481 kB), the
