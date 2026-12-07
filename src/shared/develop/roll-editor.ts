@@ -184,6 +184,7 @@ export type EditorKeyAction =
   | 'zoom'
   | 'copy'
   | 'paste'
+  | 'sync'
   | { tab: WorkbenchTab }
   | { zoom: ZoomChord }
   | 'swap'
@@ -266,7 +267,9 @@ export function editorKeyAction(press: EditorKeyPress): EditorKeyAction {
     // ONE chord copies and pastes the whole picture (`picture-sections.ts`):
     // the shifted pair it replaces is a browser's own in Arc (⌘⇧C copies the
     // page's URL), so it never reached the page. ⌘⇧ anything is left alone.
-    if (press.shiftKey) return null;
+    // ⇧⌘V — «paste, choosing»: the Sync door (lab L3). The one shifted chord
+    // here; every other ⌘⇧ is left alone.
+    if (press.shiftKey) return press.key.toLowerCase() === 'v' && !press.repeat ? 'sync' : null;
     const k = press.key.toLowerCase();
     // ⌘' — Lightroom's virtual copy: a variant of the picture as it stands
     // (item 30). The apostrophe is unshifted on QWERTY and on AZERTY (its 4).

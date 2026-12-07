@@ -2156,28 +2156,39 @@ Auto*, an untouched photograph gets it the first time it opens, once per
 session; one undo takes it back, and the making-of says which steps were
 Auto's. Every setting belongs to the
 picture it was made on — the develop, the look, the crop, the masks — so the
-next picture keeps its own; **Apply look to N other pictures** (or to the
-marked ones) is how one look dresses several. There is no Done: what you set is saved on
+next picture keeps its own; **Sync…** is how one look, or one develop, dresses several. There is no Done: what you set is saved on
 the roll as you go. **←/→** move along the strip, **↑/↓** go to the nearest picture in the row
 above or below when the band is a grid or the contact sheet is up (rows with nothing to
 work on are stepped over, and the column is kept while you go on), **\\** held — or the
 picture itself pressed and held still — shows it as shot, **Z** goes closer and back, **⌘C** copies everything done to the
 picture on screen — no dialog — and **⌘V** pastes it onto the picture on
 screen, or onto every picture marked in the band when some are. What a paste
-carries is a standing choice, ticked in the **▾** beside the paste glyph:
+carries is a standing choice, ticked in **Sync…** beside the paste glyph:
 **sections** — develop, look, crop, border, perspective, lens, detail,
 vignette, repair, layers. A section the copied picture never touched is never
-pasted, so a target keeps its own. The keys hold while a slider has the focus,
-and there is no ⇧ chord to collide with a browser's (Arc copies the page's URL
-on ⌘⇧C). **Shift-click** marks a range of the strip and **⌘/Ctrl-click** one
-picture, and the batch verbs then read the marks. The ▾ beside Paste (*Paste options*) lists
-those sections (*Paste includes:*) and ends with *Apply or reset sections…*,
-which opens them as a sheet, like Lightroom's Copy Settings,
-for the deliberate gestures: *Apply to N selected / N other pictures* writes
-them across the roll, its **Copy** also carries a section left as shot (so the
-paste resets it), and **Reset** puts the ticked sections of
-the picture on screen back to as shot — its look and its layers included —
-one ⌘Z away. **A setting can be switched off without losing it**: the dot
+pasted, so a target keeps its own. The keys hold while a slider has the focus
+(⌘⇧C is left to the browser: Arc copies the page's URL on it). **Shift-click**
+marks a range of the strip and **⌘/Ctrl-click** one picture.
+
+**Sync… is the one door a develop leaves a picture by.** The word beside the
+paste glyph (or **⇧⌘V**, or *Sync…* in the selection bar) opens it under the
+bar — the whole screen on a phone — as one sentence in three beats. **What**:
+the ten sections as ticks, with *Edited here*, *Shared* and *All* to set them
+at once and a dot on those this picture has something in. **To**: *All others
+shown* (the band's filter counts), *The selection*, *Same light* (the same
+golden hour, blue hour, day or night, on the same day) or *Same camera and
+lens* — each with the number of pictures it reaches, the last two from what a
+connected Winnow knows of each capture. Then the button, under a line saying
+exactly what goes and to how many (*Develop · Look → 12 pictures*), and what
+the clips among them take. While the door is open the band rings the pictures
+that would change; after, each ticks, the line says *synced … · ⌘Z undoes*,
+and one undo takes it all back. The door never resets: a ticked section this
+picture has nothing in is greyed and skipped, its tick kept for the next
+picture. For one section alone, the **⋯** of the Crop, Borders and Look
+layers sections has *Sync crop…*, *Sync border…*, *Sync look…*, which open
+the door with that one ticked. Look layers' ⋯ also has **Reset look**. It
+replaced the ▾ beside Paste, the *Settings of…* sheet and the four *Apply … to…*
+sections. **A setting can be switched off without losing it**: the dot
 beside a set slider's name is a switch — a click takes that setting off the
 picture and greys its bar, which keeps its number, struck through, until a
 second click puts it back; moving the bar brings it back at the new value —
@@ -2404,12 +2415,12 @@ the before/after divider live while it moves. What a clip takes is the
 **global** develop and the look — the sliders, curves, levels, mixer, black
 and white, grading, presets, LUTs, output transform and grain — and a
 **crop**: one zone held still over every frame, drawn on the same Crop tab
-as a photograph's (format, straighten, flips, *Apply crop to…*), with the
+as a photograph's (format, straighten, flips, *Sync crop…*), with the
 transport under the crop stage so the zone is judged on the frames that
 matter. So its inspector has three tabs, **Adjust**, **Crop** and
 **Export**: a border, perspective, lens, detail, repair and layers are passes
 over one still frame and never land on a clip, whichever door they come from
-(a paste of sections, an *Apply to N other pictures*, a reset — a clip takes
+(a paste of sections, a *Sync…*, a reset — a clip takes
 the develop, the look and the crop out of them and nothing else). Clips are
 usable in the Library bar when Develop is open, like photographs; they are
 no longer greyed out. A clip from your Winnow opens on the
@@ -2592,7 +2603,7 @@ the picture itself softened behind it, made on your machine — and two
 **margins**, left·right and top·bottom, as a share of the crop's short side so
 they look the same at any size (linked unless you unlink them). A small
 preview above it shows the file exactly as the export will write it, with its
-size. **Apply crop to…** and **Apply borders to…** are separate: one border
+size. *Sync crop…* and *Sync border…*, in each section's ⋯, are separate: one border
 can go on a whole roll whose crops each differ.
 
 **Repairing.** The **Detail** tab (**D**) starts with **Repair**: a patch
@@ -2929,8 +2940,8 @@ filmstrip cell and on its row in the Pictures table. The status line counts
 the picks and rejects and **filters the strip** on them: *picks*, *not
 rejected*, or *★★★ and up*. A filtered picture leaves the strip (the one on
 the stage stays), **←/→** step over it, and "apply to the other pictures"
-writes only to the ones still shown, so *show picks* then *Apply to N other
-pictures* develops your picks alike. The Pictures table has a *Picks* filter
+writes only to the ones still shown, so *show picks* then *Sync…* to *All others
+shown* develops your picks alike. The Pictures table has a *Picks* filter
 too. It is **read-only**: nothing here writes to Winnow, and nothing of it is
 kept in the roll — it is asked again when you come back to the tab, so a pick
 made in Winnow meanwhile shows up, and **Refresh** asks at once. A picture

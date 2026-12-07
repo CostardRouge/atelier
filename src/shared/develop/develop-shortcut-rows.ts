@@ -66,6 +66,7 @@ export const DEVELOP_SHORTCUTS: readonly ShortcutGroup[] = [
       { keys: '[⇧] [L]', what: 'level the picture' },
       { keys: '[X]', what: 'crop portrait ↔ landscape' },
       { keys: '[⌘] [C] · [⌘] [V]', what: 'copy · paste the edits' },
+      { keys: '[⇧] [⌘] [V]', what: 'Sync…' },
       { keys: "[⌘] [']", what: 'a variant of this picture' },
       { keys: '[⌘] [Z] · [⇧] [⌘] [Z]', what: 'undo · redo' },
     ],

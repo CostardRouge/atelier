@@ -1,8 +1,7 @@
 import type { LensProfileApplied } from '../../shared/lens/lens-profile';
 import type { SplitBefore } from '../../shared/develop/split-before';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
-import type { DevelopApplyVerb } from '../../shared/develop/develop-host';
-import { DEFAULT_DEVELOP, baseRung, isBlankDevelop, isRawDevelop, normaliseDevelop, withoutBase, type DevelopSettings } from '../../shared/develop/develop';
+import { baseRung, isRawDevelop, normaliseDevelop, withoutBase, type DevelopSettings } from '../../shared/develop/develop';
 import { CommandError, commands } from '../../shared/commands/registry';
 import type { HistogramReading } from '../../shared/develop/histogram';
 import { loadPacks } from '../../shared/lut/pack-vault';
@@ -21,9 +20,8 @@ import { contactSheetImage } from '../../shared/commands/contact-sheet-image';
 import { MAX_TARGETS } from '../../shared/develop/export-targets';
 import { identityNow, presetsNow, removeFromPresetBook, saveToPresetBook, setDeliveryIdentity } from '../../shared/develop/use-preset-book';
 import { SECTION_IDS, developControls, pictureSummary, rollSummary, targetPicture, withDevelopValues } from '../../shared/develop/develop-commands';
-import { landBaseCurve } from '../../shared/develop/base-curve';
-import { CHOICE_WORDS, departsFromRoll, ontoRollSensor, type RollChoice } from '../../shared/develop/roll-choice';
-import { copyDevelop, hasCopiedDevelop, pasteDevelop, subscribeDevelopClipboard } from '../../shared/develop/develop-clipboard';
+import { CHOICE_WORDS, departsFromRoll, type RollChoice } from '../../shared/develop/roll-choice';
+import { copyDevelop, hasCopiedDevelop, subscribeDevelopClipboard } from '../../shared/develop/develop-clipboard';
 import type { Keystone } from '../../shared/render/geometry';
 import type { LensCorrection } from '../../shared/render/lens';
 import type { DetailSettings } from '../../shared/render/detail';
@@ -88,7 +86,6 @@ import {
   newRollId,
   pictureLabel,
   copyBorderTo,
-  copyCropTo,
   copyStraightenTo,
   copyGradeTo,
   delivers,
@@ -162,17 +159,18 @@ import RollRuler from './RollRuler';
 import SelectionBar, { type SelectionVerbs } from './SelectionBar';
 import { useThumbAspects } from './use-thumb-aspects';
 import type { CropApplyVerb } from './CropPanel';
-import type { BorderApplyVerb } from './BorderSection';
 import type { RollBorder } from '../../shared/develop/border-layout';
 import DeliveryTable from './DeliveryTable';
-import PictureWorkbench, { DEFAULT_BRUSH_TOOL, type BrushTool, type DeliverAction, type LookApplyVerb } from './PictureWorkbench';
+import PictureWorkbench, { DEFAULT_BRUSH_TOOL, type BrushTool, type DeliverAction } from './PictureWorkbench';
 import { DEFAULT_REPAIR_TOOL, type RepairTool } from './RepairPanel';
 import { useLutInterpolation } from '../../shared/lut/use-lut-interpolation';
 import { useExportMarks } from './use-export-marks';
-import SettingsSheet from './SettingsSheet';
+import SyncDoor from './SyncDoor';
+import { syncTargets } from '../../shared/develop/sync-door';
+import type { AnchorRect } from '../../shared/ui/menu-anchor';
 import DevelopSettingsSheet from './DevelopSettingsSheet';
 import { closeDevelopSettings, openDevelopSettings, useDevelopSettingsOpen } from './develop-settings-open';
-import { carriedSections, setCarriedSections, useCarriedSections } from './carried-sections';
+import { carriedSections, useCarriedSections } from './carried-sections';
 import type { DevelopClipVerbs } from '../../shared/develop/DevelopSections';
 import {
   PICTURE_SECTIONS,
@@ -208,6 +206,18 @@ import { removeTargets } from './remove-ask';
 /** One empty answer, so a memo keyed on it holds. */
 const NO_SIBLINGS: readonly File[] = [];
 /** No cell is ticking: one empty set, so the band's memo holds. */
+/**
+ * Where the Sync door hangs: under the stage bar's *Sync…* (`[data-sync-door]`)
+ * when it is drawn, else from the top right — the Crop tab hides that bar, and
+ * the door also opens from a section's ⋯, the selection bar and ⇧⌘V.
+ */
+function syncAnchor(): AnchorRect {
+  const r = document.querySelector('[data-sync-door]')?.getBoundingClientRect();
+  if (r && r.width > 0) return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+  const x = window.innerWidth - 16;
+  return { left: x, right: x, top: 64, bottom: 64 };
+}
+
 const NO_IDS: ReadonlySet<string> = new Set();
 
 /**
@@ -1623,37 +1633,16 @@ export default function RollEditor({ roll, pictureId, onBack, onChange, onOpenPi
     setWritten(new Set(ids));
     writtenTimer.current = window.setTimeout(() => setWritten(NO_IDS), VERB_DONE_MS);
   }, []);
-  const writeDevelopTo = useCallback(
-    (targets: readonly string[], develop: DevelopSettings | null, via: JournalVia = 'apply') => {
-      markWritten(targets);
-      // The NUMBERS travel, never the material: a base and its metered gain
-      // are facts about the one picture they were measured on. A target's
-      // own base is kept, so a batch onto a RAW keeps it on the RAW.
-      const numbers = develop ? withoutBase(develop) : null;
-      const value = numbers && !isBlankDevelop(numbers) ? numbers : null;
-      update(
-        (r) => ({
-          ...r,
-          pictures: r.pictures.map((p) => {
-            if (!targets.includes(p.id)) return p;
-            const own = p.develop && isRawDevelop(p.develop) ? { base: p.develop.base, rawGain: p.develop.rawGain, rawProfile: p.develop.rawProfile ?? null } : null;
-            const next =
-              value || own
-                ? { ...(value ?? DEFAULT_DEVELOP), ...(own ?? {}), baseCurve: landBaseCurve(numbers?.baseCurve, p.develop?.baseCurve) }
-                : null;
-            // Onto a picture on the roll's sensor, a sensor's numbers keep it there.
-            return { ...p, develop: ontoRollSensor(r.opensOn, p, isRawDevelop(develop), next) };
-          }),
-          updatedAt: Date.now(),
-        }),
-        via,
-      );
-    },
-    [update, markWritten],
-  );
   const canPaste = useSyncExternalStore(subscribeDevelopClipboard, hasCopiedDevelop);
   // --- the sections: ⌘C / ⌘V and "apply to others" for any part of a picture
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  // The Sync door (`SyncDoor.tsx`, lab L3): open with the kept ticks, or with
+  // ONE section when a section's ⋯ asked. While it is open the band rings the
+  // pictures its target reaches.
+  const [sync, setSync] = useState<{ only: PictureSection | null } | null>(null);
+  const [syncRing, setSyncRing] = useState<ReadonlySet<string>>(NO_IDS);
+  const openSync = useCallback((only: PictureSection | null = null) => setSync({ only }), []);
+  const closeSync = useCallback(() => setSync(null), []);
+  const ringTargets = useCallback((ids: readonly string[]) => setSyncRing(ids.length ? new Set(ids) : NO_IDS), []);
   // Develop's own settings — this device's, never the roll's (`DevelopSettingsSheet.tsx`).
   // A module store, so the Export tab's Encoder line opens the same sheet; a
   // sheet left open is closed with the roll, not carried into the next one.
@@ -1670,15 +1659,6 @@ export default function RollEditor({ roll, pictureId, onBack, onChange, onOpenPi
   const carried = useCarriedSections();
   const sectionNames = (sections: readonly PictureSection[]) =>
     sections.map((id) => PICTURE_SECTIONS.find((x) => x.id === id)?.label.toLowerCase()).join(', ');
-  const copySectionsOf = useCallback(
-    (sections: PictureSection[]) => {
-      const p = latest.current.pictures.find((x) => x.id === openIdRef.current);
-      if (!p) return;
-      copySettings(p, sections);
-      setNotice(`copied ${sectionNames(sections)}`);
-    },
-    [],
-  );
   /**
    * ⌘C and the copy glyph: the picture AS IT STANDS — `develop` is the
    * workbench's draft, which can be a beat ahead of the roll — holding every
@@ -1700,7 +1680,7 @@ export default function RollEditor({ roll, pictureId, onBack, onChange, onOpenPi
     copySettings(now, sections);
     copyDevelop(develop);
     const left = sections.filter((id) => !carriedSections().includes(id));
-    setNotice(`copied ${sectionNames(sections)}${left.length ? ` — ⌘V leaves ${sectionNames(left)} behind (▾ beside paste)` : ''}`);
+    setNotice(`copied ${sectionNames(sections)}${left.length ? ` — ⌘V leaves ${sectionNames(left)} behind (Sync… chooses)` : ''}`);
     return { ok: true, word: `copied ${sectionNames(sections)}` };
   }, []);
   /** The held picture onto `ids`, carrying what the ▾ says. Null when nothing is held. */
@@ -1710,8 +1690,8 @@ export default function RollEditor({ roll, pictureId, onBack, onChange, onOpenPi
       if (!held || ids.length === 0) return null;
       const sections = pastedSections(held.sections, carriedSections());
       if (sections.length === 0) {
-        setNotice(`nothing to paste — ${sectionNames(held.sections)} ${held.sections.length === 1 ? 'is' : 'are'} left behind (▾ beside paste)`);
-        return { ok: false, word: 'nothing to paste — the ▾ leaves it all behind' };
+        setNotice(`nothing to paste — ${sectionNames(held.sections)} ${held.sections.length === 1 ? 'is' : 'are'} left behind (Sync… chooses)`);
+        return { ok: false, word: 'nothing to paste — Sync… leaves it all behind' };
       }
       update((r) => applySections(r, held.from, ids, sections), 'paste');
       markWritten(ids);
@@ -1734,39 +1714,6 @@ export default function RollEditor({ roll, pictureId, onBack, onChange, onOpenPi
   const clip = useMemo<Omit<DevelopClipVerbs, 'onCopy' | 'onPaste'>>(() => {
     const n = selectionTargets.length;
     const goes = copied ? pastedSections(copied.sections, carried) : [];
-    const pasteMenu: OverflowItem[] = [
-      {
-        id: 'from',
-        label: 'Paste includes:',
-        ...(copied ? { title: `Copied from ${pictureLabel(copied.from)}` } : {}),
-        disabled: true,
-        onSelect: () => {},
-      },
-      ...PICTURE_SECTIONS.map((sec) => ({
-        id: sec.id,
-        // A section the held picture has nothing in is greyed, not worded:
-        // the tick still stands for the next copy.
-        label: copied && !copied.sections.includes(sec.id) ? <span className="text-faint">{sec.label}</span> : sec.label,
-        title: copied && !copied.sections.includes(sec.id) ? `${sec.hint} — nothing of it on ${pictureLabel(copied.from)}` : sec.hint,
-        checked: carried.includes(sec.id),
-        onSelect: () => {
-          const now = carriedSections();
-          setCarriedSections(now.includes(sec.id) ? now.filter((x) => x !== sec.id) : [...now, sec.id]);
-        },
-      })),
-      // The sheet that applies or resets sections opens from HERE, not from a
-      // gear of its own (2026-10-20, the space lab's two-gears board): the ▾
-      // is the one door to the ten sections, and Develop's only gear left is
-      // the device's settings.
-      {
-        id: 'sections',
-        label: 'Apply or reset sections…',
-        title: 'Write some sections of this picture onto others, or put some back as shot',
-        disabled: !open,
-        onSelect: () => setSettingsOpen(true),
-        rule: true,
-      },
-    ];
     return {
       canCopy: !!open && isEdited(open),
       copyTitle: 'Copy ⌘C — everything done to this picture, held for the next one',
@@ -1777,13 +1724,18 @@ export default function RollEditor({ roll, pictureId, onBack, onChange, onOpenPi
       pasteTitle: copied
         ? goes.length
           ? `Paste ⌘V — ${sectionNames(goes)} from ${pictureLabel(copied.from)}${n ? `, onto the ${n} selected` : ''}`
-          : 'Paste ⌘V — everything copied is left behind; the ▾ chooses'
+          : 'Paste ⌘V — everything copied is left behind; Sync… chooses what it carries'
         : canPaste
           ? 'Paste ⌘V — the develop numbers copied in another sheet'
           : 'Nothing copied yet — ⌘C on an edited picture',
-      pasteMenu,
+      canSync: !!open && isEdited(open) && roll.pictures.length > 1,
+      syncTitle:
+        open && isEdited(open)
+          ? `Sync… ⇧⌘V — what this picture carries onto ${n ? `the ${n} selected` : 'others'}, section by section`
+          : 'Nothing to sync — this picture is as shot',
+      onSync: () => openSync(),
     };
-  }, [copied, carried, canPaste, open, selectionTargets.length]);
+  }, [copied, carried, canPaste, open, selectionTargets.length, roll.pictures.length, openSync]);
   const resetSectionsOf = useCallback(
     (sections: PictureSection[]) => {
       const id = openIdRef.current;
@@ -1799,7 +1751,7 @@ export default function RollEditor({ roll, pictureId, onBack, onChange, onOpenPi
       if (!source) return;
       update((r) => applySections(r, r.pictures.find((x) => x.id === source.id) ?? source, ids, sections), 'apply');
       markWritten(ids);
-      setNotice(`${sectionNames(sections)} applied to ${ids.length} picture${ids.length === 1 ? '' : 's'}`);
+      setNotice(`synced ${sectionNames(sections)} onto ${ids.length} picture${ids.length === 1 ? '' : 's'} · ⌘Z undoes`);
     },
     [update, markWritten],
   );
@@ -1821,83 +1773,23 @@ export default function RollEditor({ roll, pictureId, onBack, onChange, onOpenPi
     [roll.pictures, openId, filtering, culling.byPicture, stripFilter],
   );
   const others = otherIds.length;
-  // The pictures a BORDER can be written onto: never a clip (`isClipPicture`
-  // — the pure writer refuses it too), so the verb's count says what it will
-  // really write. A crop, by contrast, lands on a clip like on a photograph.
-  const isFrame = useCallback(
-    (id: string) => {
-      const p = roll.pictures.find((x) => x.id === id);
-      return !!p && !isClipPicture(p);
-    },
-    [roll.pictures],
+  // What the Sync door can reach from the open picture (`sync-door.ts`): the
+  // others the band shows, the selection (an ignored picture never written),
+  // and — from what Winnow knows of each capture — the same light and the
+  // same camera and lens among those others.
+  const syncTargetList = useMemo(
+    () =>
+      openId
+        ? syncTargets({
+            openId,
+            others: otherIds,
+            selection: selectionTargets.filter((id) => !roll.pictures.find((p) => p.id === id && isIgnored(p))),
+            facts: culling.factsByPicture,
+          })
+        : [],
+    [openId, otherIds, selectionTargets, roll.pictures, culling.factsByPicture],
   );
-  const frameOtherIds = useMemo(() => otherIds.filter(isFrame), [otherIds, isFrame]);
-  const frameSelection = useMemo(() => selectionTargets.filter(isFrame), [selectionTargets, isFrame]);
-  const applyTo = useMemo<DevelopApplyVerb[]>(() => {
-    if (!openId) return [];
-    if (selectionTargets.length > 0) {
-      const n = selectionTargets.length;
-      const verbs: DevelopApplyVerb[] = [
-        {
-          id: 'selection',
-          label: `Apply to ${n} selected`,
-          hint: 'the pictures marked in the filmstrip, each as its own copy',
-          run: (settings: DevelopSettings) => writeDevelopTo(selectionTargets, settings),
-        },
-      ];
-      if (canPaste) {
-        verbs.push({
-          id: 'paste-selection',
-          label: `Paste to ${n} selected`,
-          hint: 'the copied numbers, written onto each marked picture',
-          run: () => {
-            const pasted = pasteDevelop();
-            if (pasted) writeDevelopTo(selectionTargets, pasted, 'paste');
-          },
-        });
-      }
-      return verbs;
-    }
-    if (others <= 0) return [];
-    return [
-      {
-        id: 'roll',
-        label: `Apply to ${others} other picture${others === 1 ? '' : 's'}`,
-        hint: 'the rest of this roll, each as its own copy',
-        run: (settings: DevelopSettings) =>
-          writeDevelopTo(otherIds, settings),
-      },
-    ];
-  }, [openId, others, otherIds, selectionTargets, canPaste, writeDevelopTo]);
-
-  const cropApplyTo = useMemo<CropApplyVerb[]>(() => {
-    if (!openId) return [];
-    const write = (targets: readonly string[]) => (crop: { aspect: string; framing: Framing }) => {
-      update((r) => copyCropTo(r, targets, crop), 'apply');
-      markWritten(targets);
-    };
-    if (selectionTargets.length > 0) {
-      const n = selectionTargets.length;
-      return [
-        {
-          id: 'selection',
-          label: `Apply crop to ${n} selected`,
-          hint: 'the pictures marked in the filmstrip, each as its own copy — on a clip, held still over every frame',
-          run: write(selectionTargets),
-        },
-      ];
-    }
-    if (others <= 0) return [];
-    return [
-      {
-        id: 'roll',
-        label: `Apply crop to ${others} other picture${others === 1 ? '' : 's'}`,
-        hint: 'the rest of this roll, each as its own copy — on a clip, held still over every frame',
-        run: write(otherIds),
-      },
-    ];
-  }, [openId, others, otherIds, selectionTargets, update, markWritten]);
-
+  const clipIds = useMemo(() => new Set(roll.pictures.filter(isClipPicture).map((p) => p.id)), [roll.pictures]);
   // The STRAIGHTEN alone (his ask, 2026-11-28): a series shot from one
   // tilted stance levels once — the angle, never the crop, each picture
   // keeping its own zone, format and turn (`copyStraightenTo`).
@@ -1921,67 +1813,6 @@ export default function RollEditor({ roll, pictureId, onBack, onChange, onOpenPi
       },
     ];
   }, [openId, others, otherIds, selectionTargets, update, markWritten]);
-
-  // The look's own verbs, apart from the develop's: a look is chosen per
-  // picture, and this is the one gesture that dresses others with it. They
-  // copy the open picture's STORED look, which the stack writes through.
-  const lookApplyTo = useMemo<LookApplyVerb[]>(() => {
-    if (!openId) return [];
-    const write = (targets: readonly string[]) => () => {
-      update((r) => copyGradeTo(r, targets, r.pictures.find((p) => p.id === openId)?.grade ?? null), 'apply');
-      markWritten(targets);
-    };
-    if (selectionTargets.length > 0) {
-      const n = selectionTargets.length;
-      return [
-        {
-          id: 'selection',
-          label: `Apply look to ${n} selected`,
-          hint: 'this picture’s look — LUTs, output, grain — onto the pictures marked in the filmstrip, their develops untouched',
-          run: write(selectionTargets),
-        },
-      ];
-    }
-    if (others <= 0) return [];
-    return [
-      {
-        id: 'roll',
-        label: `Apply look to ${others} other picture${others === 1 ? '' : 's'}`,
-        hint: 'this picture’s look onto the rest of the roll, each as its own copy, their develops untouched',
-        run: write(otherIds),
-      },
-    ];
-  }, [openId, others, otherIds, selectionTargets, update, markWritten]);
-
-  // The border's own verbs, apart from the crop's: a roll can wear ONE border
-  // over crops that each differ (the maintainer's change to the prototype).
-  const borderApplyTo = useMemo<BorderApplyVerb[]>(() => {
-    if (!openId) return [];
-    const write = (targets: readonly string[]) => (border: RollBorder | null) =>
-      update((r) => copyBorderTo(r, targets, border), 'apply');
-    if (selectionTargets.length > 0) {
-      const n = frameSelection.length;
-      if (n === 0) return [];
-      return [
-        {
-          id: 'selection',
-          label: `Apply borders to ${n} selected`,
-          hint: 'the pictures marked in the filmstrip, their crops untouched — a clip takes no border',
-          run: write(frameSelection),
-        },
-      ];
-    }
-    const n = frameOtherIds.length;
-    if (n <= 0) return [];
-    return [
-      {
-        id: 'roll',
-        label: `Apply borders to ${n} other picture${n === 1 ? '' : 's'}`,
-        hint: 'the whole roll, each keeping its own crop — a clip takes no border',
-        run: write(frameOtherIds),
-      },
-    ];
-  }, [openId, frameOtherIds, selectionTargets, frameSelection, update]);
 
   // --- the selection's verbs (`SelectionBar`), on every marked picture at once
   const selectedIds = useMemo(() => [...visibleSelected], [visibleSelected]);
@@ -2062,7 +1893,6 @@ export default function RollEditor({ roll, pictureId, onBack, onChange, onOpenPi
     update((r) => setDelivery(r, ids, 'auto'));
     setNotice(`${ids.length} picture${ids.length === 1 ? '' : 's'} back on the roll’s rule — each leaves if it is edited`);
   }, [selectedPictures, update]);
-  const pasteSectionsTo = useCallback((ids: readonly string[]) => void pasteOnto(ids), [pasteOnto]);
   /**
    * ⌘V and the paste glyph: onto the pictures marked in the band when some
    * are, else onto the open one — Lightroom's paste and its sync, one key.
@@ -2145,24 +1975,20 @@ export default function RollEditor({ roll, pictureId, onBack, onChange, onOpenPi
       openLabel: open ? pictureLabel(open) : null,
       applyCount: open ? selectionTargets.length : 0,
       allIgnored: selectedPictures.length > 0 && selectedPictures.every(isIgnored),
-      canPaste: copied !== null,
       onAll: selectAll,
       onNone: () => setSelected(new Set()),
       onSend: () => handleDeliverAll(selectedIds, true),
       onHold: () => handleDeliverAll(selectedIds, false),
       onIgnore: ignoreSelection,
       onRule: ruleSelection,
-      onApply: () => {
-        if (open) writeDevelopTo(selectionTargets, open.develop);
-      },
-      onPaste: () => pasteSectionsTo(selectedIds),
+      onSync: () => openSync(),
       onAuto: () => void autoSelection(selectedIds),
       onVariants: () => variantsOf(selectedIds),
       onRemove: () => removeAsked(selectedIds),
       onDone: stopSelecting,
     }),
     // `removeAsked` is a plain function over refs; it reads nothing stale.
-    [selectedIds, selectedPictures, open, selectionTargets, copied, selectAll, handleDeliverAll, ignoreSelection, ruleSelection, writeDevelopTo, pasteSectionsTo, autoSelection, variantsOf, stopSelecting],
+    [selectedIds, selectedPictures, open, selectionTargets, selectAll, handleDeliverAll, ignoreSelection, ruleSelection, openSync, autoSelection, variantsOf, stopSelecting],
   );
   // --- the band's size: the device's preference, held to what the column allows
   const drawerBand = compact && sheetOpen;
@@ -2963,11 +2789,7 @@ export default function RollEditor({ roll, pictureId, onBack, onChange, onOpenPi
               onBrush={patchBrush}
               repairTool={repairTool}
               onRepairTool={patchRepairTool}
-              applyTo={applyTo}
-              lookApplyTo={lookApplyTo}
-              cropApplyTo={cropApplyTo}
               angleApplyTo={angleApplyTo}
-              borderApplyTo={borderApplyTo}
               onBorder={(border) => handleBorder(open.id, border)}
               onDevelop={(develop, via) => handleDevelop(open.id, develop, via)}
               onFraming={(framing, via) => handleFraming(open.id, framing, via)}
@@ -3026,7 +2848,9 @@ export default function RollEditor({ roll, pictureId, onBack, onChange, onOpenPi
                 return false;
               }}
               onWords={(words) => handleWords(open.id, words)}
-              onSettings={() => setSettingsOpen(true)}
+              onSettings={() => openSync()}
+              onSync={openSync}
+              onResetSection={(section) => resetSectionsOf([section])}
               timelapseOpen={timelapseOpen}
               onTimelapseOpen={setTimelapseOpen}
               onMakingOf={(change) => handleMakingOf(open.id, change)}
@@ -3112,7 +2936,7 @@ export default function RollEditor({ roll, pictureId, onBack, onChange, onOpenPi
                     rollChoice={roll.opensOn ?? null}
                     shows={filtering ? passesFilter : undefined}
                     heldId={copied?.from.id ?? null}
-                    written={written}
+                    written={written} ringed={syncRing}
                     layoutRef={bandLayoutRef}
                   />
                 </div>
@@ -3155,7 +2979,7 @@ export default function RollEditor({ roll, pictureId, onBack, onChange, onOpenPi
                 rollChoice={roll.opensOn ?? null}
                 shows={filtering ? passesFilter : undefined}
                 heldId={copied?.from.id ?? null}
-                written={written}
+                written={written} ringed={syncRing}
               />
             )}
           </div>
@@ -3175,17 +2999,17 @@ export default function RollEditor({ roll, pictureId, onBack, onChange, onOpenPi
         />
       )}
 
-      {settingsOpen && open && (
-        <SettingsSheet
+      {sync && open && syncTargetList.length > 0 && (
+        <SyncDoor
+          key={`${open.id}:${sync.only ?? ''}`}
           picture={open}
-          copied={copied}
-          selectedIds={selectionTargets.filter((id) => !roll.pictures.find((p) => p.id === id && isIgnored(p)))}
-          otherIds={otherIds}
-          onCopy={copySectionsOf}
-          onPaste={() => void pasteSections()}
-          onApply={applySectionsTo}
-          onReset={resetSectionsOf}
-          onClose={() => setSettingsOpen(false)}
+          targets={syncTargetList}
+          clipIds={clipIds}
+          only={sync.only}
+          anchorRect={syncAnchor}
+          onTargetIds={ringTargets}
+          onSync={applySectionsTo}
+          onClose={closeSync}
         />
       )}
       {deviceSettingsOpen && <DevelopSettingsSheet onClose={closeDevelopSettings} />}

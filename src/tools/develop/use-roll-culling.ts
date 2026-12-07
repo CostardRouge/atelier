@@ -3,6 +3,7 @@ import type { RollPicture } from '../../shared/develop/roll-types';
 import { DEFAULT_SOURCE_ID } from '../../shared/sources/source';
 import { WinnowClient, WinnowError } from '../../shared/sources/winnow/client';
 import { cullingFromRow, type Culling } from '../../shared/sources/winnow/culling';
+import { syncFactsOf, type SyncFacts } from '../../shared/develop/sync-door';
 import { splitAssetId } from '../../shared/sources/winnow/finals';
 import { listWinnowConnections, subscribeWinnowConnections } from '../../shared/sources/winnow/store';
 
@@ -13,6 +14,8 @@ const CHUNK = 200;
 
 interface Kept {
   culling: Culling | null;
+  /** The capture as the Sync door reads it — its light, day, body and lens (`sync-door.ts`). */
+  facts: SyncFacts | null;
   at: number;
 }
 
@@ -26,6 +29,8 @@ const kept = new Map<string, Kept>();
 export interface RollCulling {
   /** Winnow's word on each picture it answered for, by picture id. A picture absent here has none. */
   byPicture: ReadonlyMap<string, Culling>;
+  /** What Winnow knows of each picture's capture, for the Sync door's «same light» and «same camera and lens». */
+  factsByPicture: ReadonlyMap<string, SyncFacts>;
   /** Whether any picture of the roll could have an answer at all — a roll from this computer has none to show. */
   reachable: boolean;
   /** A request out now. */
@@ -104,10 +109,10 @@ export function useRollCulling(pictures: readonly RollPicture[]): RollCulling {
             const seen = new Set<number>();
             for (const row of rows) {
               seen.add(row.id);
-              kept.set(`${job.host}/${row.id}`, { culling: cullingFromRow(row), at });
+              kept.set(`${job.host}/${row.id}`, { culling: cullingFromRow(row), facts: syncFactsOf(row), at });
             }
             // An id the instance no longer holds has no culling — kept as such, so it is not asked again at once.
-            for (const id of ids) if (!seen.has(id)) kept.set(`${job.host}/${id}`, { culling: null, at });
+            for (const id of ids) if (!seen.has(id)) kept.set(`${job.host}/${id}`, { culling: null, facts: null, at });
           } catch (err) {
             failed =
               err instanceof WinnowError && err.kind === 'unauthenticated'
@@ -149,6 +154,17 @@ export function useRollCulling(pictures: readonly RollPicture[]): RollCulling {
     return out;
   }, [pictures, version]);
 
+  const factsByPicture = useMemo(() => {
+    void version;
+    const out = new Map<string, SyncFacts>();
+    for (const p of pictures) {
+      const split = splitAssetId(p.ref.assetId);
+      const k = split ? kept.get(`${split.host}/${split.id}`) : undefined;
+      if (k?.facts) out.set(p.id, k.facts);
+    }
+    return out;
+  }, [pictures, version]);
+
   const refresh = useCallback(() => void ask(0), [ask]);
-  return { byPicture, reachable: wanted.size > 0, asking, problem, refresh };
+  return { byPicture, factsByPicture, reachable: wanted.size > 0, asking, problem, refresh };
 }

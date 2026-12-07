@@ -136,9 +136,12 @@ describe('editorKeyAction', () => {
     expect(editorKeyAction(press({ key: "'" }))).toBeNull();
   });
 
-  it('copies and pastes on ⌘C / ⌘V alone — the shifted pair is a browser\'s (Arc copies the URL on ⌘⇧C)', () => {
+  it('copies and pastes on ⌘C / ⌘V alone — ⌘⇧C is a browser\'s (Arc copies the URL), ⇧⌘V opens the Sync door', () => {
     expect(editorKeyAction(press({ key: 'C', metaKey: true, shiftKey: true }))).toBeNull();
-    expect(editorKeyAction(press({ key: 'v', ctrlKey: true, shiftKey: true }))).toBeNull();
+    expect(editorKeyAction(press({ key: 'v', ctrlKey: true, shiftKey: true }))).toBe('sync');
+    expect(editorKeyAction(press({ key: 'V', metaKey: true, shiftKey: true }))).toBe('sync');
+    expect(editorKeyAction(press({ key: 'V', metaKey: true, shiftKey: true, repeat: true }))).toBeNull();
+    expect(editorKeyAction(press({ key: 'V', metaKey: true, shiftKey: true, targetTakesText: true, targetTypes: true }))).toBeNull();
     expect(editorKeyAction(press({ key: 'c', metaKey: true, hasSelection: true }))).toBeNull();
   });
 

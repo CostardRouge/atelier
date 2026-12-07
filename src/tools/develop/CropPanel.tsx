@@ -1,7 +1,6 @@
 import { isDefaultFraming, type Framing } from '../../shared/media/framing';
 import { splitRotation } from '../../shared/develop/crop-rect';
 import { describeAspect } from '../../shared/develop/crop-aspect';
-import { developButtonClass } from '../../shared/develop/develop-classes';
 import { ASPECT_PRESETS } from '../../shared/projects/project-types';
 import Button from '../../shared/ui/Button';
 import IconButton from '../../shared/ui/IconButton';
@@ -11,7 +10,7 @@ import { Icons } from '../../shared/ui/icons';
 import Segmented from '../../shared/ui/Segmented';
 import type { RollBorder } from '../../shared/develop/border-layout';
 import type { DevelopPicture } from '../../shared/develop/use-develop-picture';
-import BorderSection, { type BorderApplyVerb } from './BorderSection';
+import BorderSection from './BorderSection';
 import type { CropZoneApi } from './use-crop-zone';
 import type { SubjectCropVerb } from './use-subject-crop';
 import type { CropSwitches } from './use-crop-switches';
@@ -49,9 +48,8 @@ export default function CropPanel({
   border,
   onBorder,
   deliveredSize,
-  verbs = [],
   angleVerbs = [],
-  borderVerbs = [],
+  onSync,
   clip = false,
   subjectCrop,
   switches,
@@ -64,10 +62,10 @@ export default function CropPanel({
   border: RollBorder | null;
   onBorder: (border: RollBorder | null) => void;
   deliveredSize: { w: number; h: number } | null;
-  verbs?: readonly CropApplyVerb[];
   /** The straighten alone onto others (`copyStraightenTo`): drawn under the slider while there is an angle. */
   angleVerbs?: readonly CropApplyVerb[];
-  borderVerbs?: readonly BorderApplyVerb[];
+  /** Opens the Sync door on ONE section — the Crop fold's and the Borders fold's ⋯ (lab L3). */
+  onSync?: (section: 'crop' | 'border') => void;
   /** A CLIP: the crop is held still over every frame, and it wears no border (`roll-types.ts`, `isClipPicture`). */
   clip?: boolean;
   /** Crop to the subject (`use-subject-crop.ts`); omitted, the row is not drawn. */
@@ -89,6 +87,7 @@ export default function CropPanel({
         id="crop"
         title="Crop"
         marked={touched}
+        menu={onSync ? [{ id: 'sync', label: 'Sync crop…', title: 'This format, zone, rotation and flips onto other pictures', onSelect: () => onSync('crop') }] : undefined}
         info={
           <>
             <p>
@@ -257,35 +256,6 @@ export default function CropPanel({
           </Button>
         </FieldRow>
       </DevelopFold>
-      {verbs.length > 0 && (
-        <DevelopFold
-          id="crop-apply"
-          title="Apply crop to…"
-          defaultOpen={false}
-          info={
-            <p>
-              This format, zone, rotation and flips written onto other pictures, now, each as its own copy.
-              A zone that would fall off a picture of another shape is held at its edge.
-            </p>
-          }
-        >
-          {verbs.map((verb) => (
-            <div key={verb.id} className="flex flex-col items-start gap-1">
-              <button
-                type="button"
-                onClick={() => {
-                  verb.run({ aspect, framing: { ...framing } });
-                  onTold?.(`done · ${verb.label.toLowerCase()}`);
-                }}
-                className={developButtonClass}
-              >
-                {verb.label}
-              </button>
-              {verb.hint && <span className="font-mono text-3xs text-faint leading-relaxed">{verb.hint}</span>}
-            </div>
-          ))}
-        </DevelopFold>
-      )}
       {!clip && (
         <BorderSection
           picture={picture}
@@ -293,7 +263,7 @@ export default function CropPanel({
           border={border}
           onBorder={onBorder}
           deliveredSize={deliveredSize}
-          verbs={borderVerbs}
+          onSync={onSync ? () => onSync('border') : undefined}
           onTold={onTold}
         />
       )}

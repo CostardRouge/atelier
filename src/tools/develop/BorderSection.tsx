@@ -8,7 +8,6 @@ import {
   type RollBorder,
 } from '../../shared/develop/border-layout';
 import { drawDelivered } from '../../shared/develop/border-paint';
-import { developButtonClass } from '../../shared/develop/develop-classes';
 import type { DevelopPicture } from '../../shared/develop/use-develop-picture';
 import { ASPECT_PRESETS } from '../../shared/projects/project-types';
 import IconButton from '../../shared/ui/IconButton';
@@ -94,8 +93,7 @@ export default function BorderSection({
   border,
   onBorder,
   deliveredSize,
-  verbs = [],
-  onTold,
+  onSync,
 }: {
   picture: DevelopPicture;
   crop: CropZoneApi;
@@ -103,7 +101,8 @@ export default function BorderSection({
   onBorder: (border: RollBorder | null) => void;
   /** The file's size as the export will write it, once the picture is measured. */
   deliveredSize: { w: number; h: number } | null;
-  verbs?: readonly BorderApplyVerb[];
+  /** Opens the Sync door with Border alone ticked — the fold's ⋯ (lab L3). */
+  onSync?: () => void;
   onTold?: (message: string) => void;
 }) {
   // What turning it back on restores: the last border this picture wore in
@@ -128,6 +127,7 @@ export default function BorderSection({
         title="Borders"
         marked={Boolean(border)}
         defaultOpen={false}
+        menu={onSync ? [{ id: 'sync', label: 'Sync border…', title: 'This border — or none — onto other pictures, their crops untouched', onSelect: onSync }] : undefined}
         info={
           <>
             <p>
@@ -243,35 +243,6 @@ export default function BorderSection({
           </>
         )}
       </DevelopFold>
-      {verbs.length > 0 && (
-        <DevelopFold
-          id="border-apply"
-          title="Apply borders to…"
-          defaultOpen={false}
-          info={
-            <p>
-              This border — or none — written onto other pictures, now, each as its own copy. Their crops
-              are left as they are: a roll can wear one border over crops that each differ.
-            </p>
-          }
-        >
-          {verbs.map((verb) => (
-            <div key={verb.id} className="flex flex-col items-start gap-1">
-              <button
-                type="button"
-                onClick={() => {
-                  verb.run(border);
-                  onTold?.(`done · ${verb.label.toLowerCase()}`);
-                }}
-                className={developButtonClass}
-              >
-                {verb.label}
-              </button>
-              {verb.hint && <span className="font-mono text-3xs text-faint leading-relaxed">{verb.hint}</span>}
-            </div>
-          ))}
-        </DevelopFold>
-      )}
     </>
   );
 }

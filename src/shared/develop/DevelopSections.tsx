@@ -52,9 +52,11 @@ import { uniqueDocName } from '../sources/doc-name';
  * no stage bar.
  *
  * `clip` lets a host copy MORE than the develop numbers through the same two
- * glyphs — the Develop tool copies the whole picture — and hang a ▾ off the
- * paste for what a paste carries. The ▾ is drawn always, greyed when nothing
- * is held: a control that appeared on a copy would slide every verb after it.
+ * glyphs — the Develop tool copies the whole picture — and put its **Sync…**
+ * beside the paste: a WORD, not a glyph, in the place of the ▾ that listed
+ * what a paste carries (lab L3, 2026-12-07). Drawn always, greyed on a
+ * picture as shot: a control that appeared on an edit would slide every verb
+ * after it.
  */
 export interface DevelopClipVerbs {
   canCopy: boolean;
@@ -69,8 +71,11 @@ export interface DevelopClipVerbs {
    * selection that leaves it out): only then does the stage echo it.
    */
   pasteLandsHere?: boolean;
-  /** What a paste carries, as toggles — the ▾ beside the paste glyph. */
-  pasteMenu: readonly OverflowItem[];
+  /** The picture has something to carry to others, and others to carry it to. */
+  canSync: boolean;
+  syncTitle: string;
+  /** Opens the host's Sync door (`tools/develop/SyncDoor.tsx`), which anchors under `[data-sync-door]`. */
+  onSync: () => void;
 }
 
 export function DevelopActionsGroup({
@@ -187,14 +192,18 @@ export function DevelopActionsGroup({
         {Icons.paste}
       </IconButton>
       {clip && (
-        <OverflowMenu
-          label="Paste options"
-          icon={Icons.down}
-          size={size}
-          align="start"
-          className="-ml-0.5 [&>button]:w-6 [&>button]:min-w-0 [&>button]:px-0"
-          items={clip.pasteMenu}
-        />
+        <button
+          type="button"
+          data-sync-door
+          aria-disabled={clip.canSync ? undefined : true}
+          title={clip.syncTitle}
+          onClick={() => clip.canSync && clip.onSync()}
+          className={`flex-none inline-flex items-center px-2 rounded-[8px] border border-line-strong bg-surface font-sans text-xs font-medium whitespace-nowrap ${
+            size === 'md' ? 'h-[2.125rem]' : 'h-7 pointer-coarse:h-[2.125rem]'
+          } ${clip.canSync ? 'text-ink cursor-pointer hover:border-ink-soft' : 'text-faint cursor-default opacity-60'}`}
+        >
+          Sync…
+        </button>
       )}
       <IconButton
         label="Reset to as shot"
@@ -727,8 +736,11 @@ export function DevelopLookSection({
   previewHeight = null,
   previewImage = null,
   previewLabel = null,
+  menu,
 }: {
   stack: LutStack;
+  /** The fold's ⋯ — a host's *Reset look* and *Sync look…*. */
+  menu?: readonly OverflowItem[];
   header?: ReactNode;
   /** What the ⓘ says about whose look this is — a host whose look is not the piece's says so. */
   legend?: ReactNode;
@@ -751,6 +763,7 @@ export function DevelopLookSection({
       title="Look layers"
       marked={stack.layers.length > 0}
       defaultOpen={false}
+      menu={menu}
       summary={stackSummary(stack.layers, stack.output === 'none' ? null : transformLabel(stack.output)) || undefined}
       info={
         <>

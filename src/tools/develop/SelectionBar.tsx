@@ -8,22 +8,20 @@ import { useCoarsePointer } from '../../shared/ui/use-coarse-pointer';
 export interface SelectionVerbs {
   /** How many pictures are marked. */
   count: number;
-  /** The open picture's name, for "Apply …'s develop"; null with none open. */
+  /** The open picture's name, for the Sync verb's tooltip; null with none open. */
   openLabel: string | null;
-  /** How many marked pictures the open picture's develop would be written onto (never itself). */
+  /** How many marked pictures the Sync door would write onto (never the open one). */
   applyCount: number;
   /** Every marked picture is ignored — the Ignore verb brings them back instead. */
   allIgnored: boolean;
-  /** A picture is copied (⌘C), so "Paste settings" can act. */
-  canPaste: boolean;
   onAll: () => void;
   onNone: () => void;
   onSend: () => void;
   onHold: () => void;
   onIgnore: () => void;
   onRule: () => void;
-  onApply: () => void;
-  onPaste: () => void;
+  /** Opens the Sync door on the selection (`SyncDoor.tsx`). */
+  onSync: () => void;
   /** The Auto button's own steps, run on each marked picture — measured one by one, never copied. */
   onAuto: () => void;
   onVariants: () => void;
@@ -58,16 +56,16 @@ export default function SelectionBar({
     ...(glyphs || dense
       ? [
           {
-            id: 'apply',
-            label: `Apply ${verbs.openLabel ?? 'the open picture'}’s develop`,
+            id: 'sync',
+            label: 'Sync…',
+            title: `What ${verbs.openLabel ?? 'the open picture'} carries, onto the selection — you choose which sections`,
             disabled: verbs.applyCount === 0,
-            onSelect: verbs.onApply,
+            onSelect: verbs.onSync,
           },
         ]
       : []),
     { id: 'auto', label: 'Auto on each', title: 'The steps ticked in Settings › Automatic, each picture measured on its own', disabled: none, onSelect: verbs.onAuto },
     { id: 'rule', label: 'Back to the roll’s rule', title: 'U — each leaves if it is edited', disabled: none, onSelect: verbs.onRule },
-    { id: 'paste', label: 'Paste settings', title: '⌘V — the picture copied with ⌘C, onto each, as the ▾ beside paste says', disabled: none || !verbs.canPaste, onSelect: verbs.onPaste },
     { id: 'variants', label: 'A variant of each, as edited', disabled: none, onSelect: verbs.onVariants },
     { id: 'remove', label: `Take ${n === 1 ? 'it' : 'them'} off the roll…`, title: 'The files stay where they are', danger: true, disabled: none, onSelect: verbs.onRemove },
   ];
@@ -129,12 +127,11 @@ export default function SelectionBar({
           {!dense && (
             <Button
               size="sm"
-              onClick={verbs.onApply}
+              onClick={verbs.onSync}
               disabled={verbs.applyCount === 0}
-              title="The open picture’s develop written onto each marked picture, as its own copy"
-              className="min-w-0 max-w-[16rem]"
+              title={`What ${verbs.openLabel ?? 'the open picture'} carries, onto each marked picture — you choose which sections (⇧⌘V)`}
             >
-              <span className="truncate">Apply {verbs.openLabel ?? 'this'}’s develop</span>
+              Sync…
             </Button>
           )}
           <OverflowMenu label="More for the selection" side="above" items={more} trigger={{ text: 'More', size: 'sm' }} />

@@ -1,7 +1,7 @@
 import { useRef, type ReactNode } from 'react';
 import { InspectorSection } from '../ui/Inspector';
 import IconButton from '../ui/IconButton';
-import OverflowMenu from '../ui/OverflowMenu';
+import OverflowMenu, { type OverflowItem } from '../ui/OverflowMenu';
 import { Icons } from '../ui/icons';
 import type { AnchorRect } from '../ui/menu-anchor';
 import { LONG_PRESS_MS } from '../ui/press-intent';
@@ -50,6 +50,7 @@ export default function DevelopFold({
   onReset,
   summary,
   aside,
+  menu,
   children,
 }: {
   id: string;
@@ -67,6 +68,11 @@ export default function DevelopFold({
   onReset?: () => void;
   /** What the fold is set to, in a few words, on its band while folded (`InspectorSection`). */
   summary?: ReactNode;
+  /**
+   * More verbs for the fold's ⋯, after its Reset — a section's *Sync crop…*
+   * (lab L3). Drawn on a fold outside the parked menu, with or without a reset.
+   */
+  menu?: readonly OverflowItem[];
   /** A control about the whole fold, on its band open or shut (`InspectorSection`). */
   aside?: ReactNode;
   children: ReactNode;
@@ -107,10 +113,13 @@ export default function DevelopFold({
               {Icons.more}
             </IconButton>
           </>
-        ) : onReset ? (
+        ) : onReset || (menu && menu.length > 0) ? (
           <>
             {actions}
-            <OverflowMenu label={`Actions for ${title}`} items={[{ id: 'reset', label: `Reset ${title}`, onSelect: onReset }]} />
+            <OverflowMenu
+              label={`Actions for ${title}`}
+              items={[...(onReset ? [{ id: 'reset', label: `Reset ${title}`, onSelect: onReset }] : []), ...(menu ?? [])]}
+            />
           </>
         ) : (
           actions

@@ -59,6 +59,15 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
   *From file* and *Quick export (previews)* on Export, *Making-of…*, *Magnified: Smooth / Pixels* in the zoom menu,
   the crop's gestures behind an ⓘ and a shortcut sheet that reads at a glance. Every new, import or copy sheet in
   the suite now asks *Save to* instead of *Keep on*.
+- **Develop: one Sync… door.** The word beside Paste (or ⇧⌘V, or *Sync…* in the selection bar) opens one panel
+  where you tick what goes — the ten sections, with a dot on those this picture has something in — choose who gets
+  it, and read exactly what will happen before the button: *Develop · Look → 12 pictures*. Two new targets beside
+  the selection and the other pictures shown: **Same light** and **Same camera and lens**, on rolls from a
+  connected Winnow. The band rings the pictures about to change. It replaces the ▾ beside Paste, the *Settings
+  of…* sheet and the four *Apply … to…* sections; a section's ⋯ has *Sync crop…*, *Sync border…*, *Sync look…*
+  for one section alone, and Look layers' ⋯ has *Reset look*.
+- Develop: syncing never resets. A ticked section the picture has nothing in is skipped, where the old sheet wrote
+  it as shot onto every target.
 - **Develop's Adjust tab follows a pass over a picture.** Right under Auto, a new **Start from** line holds your
   presets and the picture's look — they were at the very bottom of the column — with the look's strength as a bar
   beside them; choosing another look replaces it. Then one **White balance** (kelvin on a RAW, temperature and tint
@@ -83,6 +92,11 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 - The suite opens faster: the first download every page waits for is less than half its size (1.1 MB → 481 kB), the
   Winnow hand-off screen, the library's picker, the sign-in library and the Sources, Agents and Legal pages now
   fetched when they are used.
+
+### Removed
+
+- Develop: the *Settings of…* sheet, with its deliberate **Copy** of sections left as shot and its **Reset** of the
+  ticked sections. A section resets from its own ⋯ (the look now has one); layers are removed one by one.
 
 ### Fixed
 
