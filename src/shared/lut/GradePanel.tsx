@@ -2,18 +2,17 @@ import InfoDot from '../ui/InfoDot';
 import { useMemo, useState } from 'react';
 import { readFilmSettings, type FilmSettings } from '../film/emulsion';
 import { isFilmLayer } from '../film/film-layer';
-import { FILM_GROUP_LABEL, FILM_STOCKS, type FilmStockId } from '../film/stocks';
+import { FILM_GROUP_LABEL, FILM_STOCKS } from '../film/stocks';
 import {
   LUT_GROUPS,
   UNGROUPED_LUTS,
 } from './builtin-luts';
 import FilmDials from './FilmDials';
 import FilmTextureDials from './FilmTextureDials';
-import { FAVOURITES_NODE, FILM_PICK, galleryNodes, packPickId, readPackPick } from './gallery-nodes';
+import { FAVOURITES_NODE, FILM_PICK, galleryNodes, packPickId } from './gallery-nodes';
 import LutGalleryModal, { type LutPreviewSource } from './LutGalleryModal';
-import { familyForLookName, looksUnder, nodeLabelPath, flattenNodes, visibleLooks } from './lut-pack';
-import { defaultLookStrength } from './look-strength';
-import { BUILTIN_LUTS } from './builtin-luts';
+import { looksUnder, nodeLabelPath, flattenNodes, visibleLooks } from './lut-pack';
+import { usePickLook } from './use-pick-look';
 import { MAX_LAYER_INTENSITY, activeLayers } from './lut-stack';
 import { OUTPUT_TRANSFORM_OPTIONS } from './transfer';
 import type { LutStack } from './use-lut-stack';
@@ -102,31 +101,7 @@ export default function GradePanel({
     return node?.items ?? [];
   }, [packs, favourites]);
 
-  /**
-   * `intensity` is what the gallery's scene was judged at — the layer is born
-   * wearing it, rather than at 100 % with the author sent to find the strength
-   * slider again. The `<select>` beside it says nothing about strength, so it
-   * takes the look's DEFAULT — a creative look well under 100 %, a conversion
-   * whole (`look-strength.ts`, the maintainer's rule).
-   */
-  const pickLook = (id: string, intensity?: number) => {
-    const packPick = readPackPick(id);
-    if (packPick) {
-      // The layer stores the REFERENCE; the vault holds the lattice.
-      const pack = packs.find((p) => p.id === packPick.pack);
-      const look = pack?.looks.find((l) => l.id === packPick.look);
-      void stack.addPackLook(
-        { pack: packPick.pack, look: packPick.look, hash: look?.hash ?? '' },
-        undefined,
-        intensity ?? defaultLookStrength(look?.family ?? 'rec709'),
-      );
-    } else if (id.startsWith(FILM_PICK)) {
-      stack.addFilm(id.slice(FILM_PICK.length) as FilmStockId, intensity ?? defaultLookStrength('rec709'));
-    } else {
-      const name = BUILTIN_LUTS.find((l) => l.id === id)?.name ?? id;
-      void stack.addBuiltin(id, intensity ?? defaultLookStrength(familyForLookName(name)));
-    }
-  };
+  const pickLook = usePickLook(stack);
 
   // A look that cannot grade here is not active, however it is switched.
   const activeCount = activeLayers(stack.layers).length;

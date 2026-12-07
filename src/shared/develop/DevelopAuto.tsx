@@ -24,13 +24,13 @@ import type { AutoMemory } from './use-auto-memory';
 import type { AutoAllVerb } from './use-auto-all';
 
 const AUTO_HINT =
-  'Tone places the picture’s light with Exposure, Contrast, Whites and Blacks — luminance only, so no colour moves — and checks its answer on the picture’s own pixels: it backs off before anything burns. A picture dark or bright on purpose keeps its key. Colour takes half the cast off what is nearly grey, a little at most — still the wrong answer on a candle-lit room, so it never rides along with Tone. Pick grey asks you instead: click something that ought to be neutral. Bands lifts Shadows where the picture leans dark and pulls Highlights down where it leans bright. All are measured on the picture as shot, so pressing one twice gives the same answer.';
+  'Tone places the picture’s light with Exposure, Contrast, Whites and Blacks — luminance only, so no colour moves — and checks its answer on the picture’s own pixels: it backs off before anything burns. A picture dark or bright on purpose keeps its key. Colour takes half the cast off what is nearly grey, a little at most — still the wrong answer on a candle-lit room, so it never rides along with Tone. The grey picker asks you instead — it is in White balance (W). Bands lifts Shadows where the picture leans dark and pulls Highlights down where it leans bright. All are measured on the picture as shot, so pressing one twice gives the same answer.';
 
 const ALL_HINT =
   'Auto runs the steps ticked in Settings › Automatic — tone, bands and detail until you say otherwise, colour, level and upright when you tick them — each through its own switch, so any one can be taken back alone afterwards. It can also run by itself the first time an untouched photograph opens, if that setting is on.';
 
 const SWITCH_HINT =
-  'Each one is a switch: a second click puts back what its own sliders held before it, and leaves the others alone. Lit, it still holds its answer; dashed, it found nothing to change; half-lit, you moved its sliders since. Colour and Pick grey share the white balance — the newer replaces the older, and turning it off gives back the balance from before either.';
+  'Each one is a switch: a second click puts back what its own sliders held before it, and leaves the others alone. Lit, it still holds its answer; dashed, it found nothing to change; half-lit, you moved its sliders since. Colour and the grey picker of White balance share the same two sliders — the newer replaces the older, and turning Colour off gives back the balance from before either.';
 
 const OWN_HINT =
   'My own asks the model learned from your rolls (Settings › Learning) for the eleven sliders at once — exposure to vibrance, as your hand would set them on this picture — and writes them as one switch, so a second click puts the eleven back. It reads the picture as shot, its light and the camera’s facts, the same three things the training file carries; the runtime is fetched from this site the first time it is pressed, and nothing leaves.';
@@ -183,8 +183,6 @@ export function DevelopAutoSection({
   auto,
   all,
   own,
-  picking,
-  onPicking,
   echo = null,
 }: {
   stats: SourceStats | null;
@@ -194,9 +192,6 @@ export function DevelopAutoSection({
   all?: AutoAllVerb;
   /** His own model's verb; omitted, this device holds no model and the switch is not drawn. */
   own?: OwnModelVerb;
-  /** Whether the eyedropper is armed; omitted, no dropper is drawn. */
-  picking?: boolean;
-  onPicking?: (on: boolean) => void;
   /** The task scope of the picture on the stage: a verb's re-render echoes on its edge (C4). */
   echo?: string | null;
 }) {
@@ -251,31 +246,12 @@ export function DevelopAutoSection({
       onClick: own.onClick,
     });
   }
-  if (onPicking) {
-    const state = auto.state('pick');
-    verbs.push({
-      id: 'pick',
-      label: 'Pick grey',
-      short: 'Grey',
-      glyph: Icons.eyedropper,
-      hint: ready ? 'Click something in the picture that should be grey' : notRead,
-      state,
-      armed: picking,
-      instant: true,
-      disabled: !ready && state === 'off' && !picking,
-      onClick: () => {
-        if (!picking && auto.turnOff('pick')) return;
-        onPicking(!picking);
-        // The dropper waits for the PICTURE, which the menu would cover.
-        if (!picking) setOpen(false);
-      },
-    });
-  }
-
-  const summary = picking ? 'click something grey' : verbs.filter((v) => v.state !== 'off').map((v) => v.short).join(' · ');
-  const summaryText = summary && (
-    <span className={`ml-auto min-w-0 truncate font-mono text-2xs font-normal ${picking ? 'text-accent-ink' : 'text-muted'}`}>{summary}</span>
-  );
+  // The grey picker is NOT one of these since lab L2 (2026-12-07): it lives in
+  // White balance, one thing in one place (`DevelopWhiteBalance.tsx`). Its
+  // answer still lands in the `pick` slot of the memory, so Colour and it
+  // keep replacing each other.
+  const summary = verbs.filter((v) => v.state !== 'off').map((v) => v.short).join(' · ');
+  const summaryText = summary && <span className="ml-auto min-w-0 truncate font-mono text-2xs font-normal text-muted">{summary}</span>;
 
   return (
     // One bar: not worth a fold, but drawn with the same header as the

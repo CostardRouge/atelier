@@ -13,18 +13,25 @@ import { fileIdentity } from '../library/assets';
 import { useLocalFlag } from '../ui/use-local-flag';
 import { usePixelView } from '../ui/use-pixel-view';
 import { describeZoomKey, zoomChord, zoomKeyAction } from '../ui/zoom-keys';
+import { VIEW_ZOOM_STEP } from '../ui/pan-zoom';
+import { toggleScale } from './stage-double-click';
 import { isCompareKey } from './roll-editor';
 import type { DevelopSettings } from './develop';
 import { developButtonClass, developLegendClass, developPillClass } from './develop-classes';
 import { PRESS_LOOK } from '../ui/press';
 import type { DevelopApplyVerb, DevelopPresets } from './develop-host';
+
+/** The slider folds the sheet draws: its colour sliders are in White balance and Presence (lab L2). */
+const LIGHT_AND_TONE = ['light', 'tone'] as const;
 import { usePresetBookHost } from './use-preset-book';
 import {
   DevelopApplySection,
   DevelopClipboardActions,
   DevelopLookSection,
-  DevelopPresetsSection,
 } from './DevelopSections';
+import DevelopStartFrom from './DevelopStartFrom';
+import DevelopWhiteBalance from './DevelopWhiteBalance';
+import DevelopPresence from './DevelopPresence';
 import DevelopCurve from './DevelopCurve';
 import { DevelopAutoSection, DevelopLevelsSection, runAutoVerb } from './DevelopAuto';
 import { DEFAULT_AUTO_PLAN, autoPlanPref } from './auto-plan';
@@ -331,6 +338,8 @@ function DevelopSheetBody({
       e.preventDefault();
       if (action.kind === 'pan') v.pan(action.dx, action.dy);
       else if (v.zoomed) v.zoom.reset();
+      // `Z` is the double-click's jump, the fit ↔ 100 % (lab L4, 2026-12-06).
+      else if (v.zoom.zoomTo) v.zoom.zoomTo(toggleScale(v.zoom.scale, v.onePixel, VIEW_ZOOM_STEP));
       else v.zoom.zoomIn();
     };
     window.addEventListener('keydown', onKey);
@@ -517,22 +526,27 @@ function DevelopSheetBody({
               stats={picture.stats}
               auto={auto}
               all={autoAll}
-              picking={picture.picking}
-              onPicking={picture.setPicking}
               echo={scope}
             />
-            <DevelopSliders value={draft.draft} onChange={draft.set} onSwitch={draft.replace} />
-            <DevelopLevelsSection
-              value={shownOf(draft.draft, 'levels')}
-              onChange={(levels) => draft.patch({ levels })}
-              switched={foldSwitch(draft.draft, 'levels', draft.replace)}
+            {/* The Develop tool's order (lab L2, 2026-12-07). The line is the
+                preset's alone here: the look belongs to the piece, and has
+                its own section below. */}
+            <DevelopStartFrom
+              presets={presets}
+              draft={draft.draft}
+              asShot={draft.asShot}
+              onApply={draft.setDraft}
+              onTold={tell}
+              onNaming={setNaming}
             />
-            <DevelopCurve
-              value={shownOf(draft.draft, 'curves')}
-              histogram={picture.histogram}
-              onChange={(curves) => draft.patch({ curves })}
-              switched={foldSwitch(draft.draft, 'curve', draft.replace)}
+            <DevelopWhiteBalance
+              value={draft.draft}
+              onChange={draft.set}
+              onSwitch={draft.replace}
+              picker={{ picking: picture.picking, onPicking: picture.setPicking }}
             />
+            <DevelopSliders value={draft.draft} onChange={draft.set} onSwitch={draft.replace} groups={LIGHT_AND_TONE} />
+            <DevelopPresence value={draft.draft} onChange={draft.set} onSwitch={draft.replace} />
             <DevelopMixer
               value={shownOf(draft.draft, 'mixer')}
               onChange={(mixer) => draft.patch({ mixer })}
@@ -540,18 +554,21 @@ function DevelopSheetBody({
               onMono={(mono) => draft.patch({ mono })}
               switched={foldSwitch(draft.draft, shownOf(draft.draft, 'mono') ? 'mono' : 'mixer', draft.replace)}
             />
+            <DevelopCurve
+              value={shownOf(draft.draft, 'curves')}
+              histogram={picture.histogram}
+              onChange={(curves) => draft.patch({ curves })}
+              switched={foldSwitch(draft.draft, 'curve', draft.replace)}
+            />
+            <DevelopLevelsSection
+              value={shownOf(draft.draft, 'levels')}
+              onChange={(levels) => draft.patch({ levels })}
+              switched={foldSwitch(draft.draft, 'levels', draft.replace)}
+            />
             <DevelopGrading
               value={shownOf(draft.draft, 'grading')}
               onChange={(grading) => draft.patch({ grading })}
               switched={foldSwitch(draft.draft, 'grading', draft.replace)}
-            />
-            <DevelopPresetsSection
-              presets={presets}
-              draft={draft.draft}
-              asShot={draft.asShot}
-              onApply={draft.setDraft}
-              onTold={tell}
-              onNaming={setNaming}
             />
             {applyTo && <DevelopApplySection verbs={applyTo} draft={draft.draft} onTold={tell} />}
             <DevelopLookSection

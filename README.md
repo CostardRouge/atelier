@@ -1941,8 +1941,8 @@ touching a face; a grey is never moved, and a hue shift keeps its light.
 **Vignette** is Lightroom's post-crop one — Amount, Midpoint, Roundness,
 Feather and Highlights (a bright corner keeps its light) — shaped on the
 picture AS CROPPED, so it follows a crop that is moved or turned, and the
-file gets exactly the vignette on screen. Its
-**B&W** switch (or **V** in the Develop tool) turns the picture black and white
+file gets exactly the vignette on screen. The mixer's
+**B&W** switch — on its header, there whether the section is open or folded (or **V** in the Develop tool) — turns the picture black and white
 and the same eight bands into eight lights in grey — a red filter's dark sky
 is blue −100 — while the colour mixer is kept for when colour comes back.
 Under it, **colour grading** has Lightroom's wheels: a colour and a light for
@@ -2085,7 +2085,7 @@ a click on its ◤ / ◥ at either end, with the share clipped beside it — pai
 white (red) and to black (blue), and the pixel under the pointer is read
 under the strip as the file will hold it (`R 212 · G 180 · B 96`, or
 *clipped to white*). The Trips and Studio sheets have the same strip and the
-same click. Under the colour sliders, **Presence** has Lightroom's three:
+same click. Under the light and the tone, **Presence** opens with Lightroom's three:
 **Texture** (local contrast at a small scale — pores, bark, fabric — and a
 smoothing below zero), **Clarity** (the same at a large scale, on the
 midtones only) and **Dehaze** (the haze read from the darkest channel around
@@ -2116,7 +2116,7 @@ and a snow field whose blacks are already black keep their key, said as
 *kept dark* / *kept bright*; **Auto colour** takes half the cast off what is
 nearly grey, thirty units at most, and refuses a picture with nothing grey
 in it — still the wrong answer on a candle-lit room, which is why it is its
-own button, and **Pick grey** asks you for a neutral instead and solves it
+own button, and the **grey picker** of White balance (**W**) asks you for a neutral instead and solves it
 whole; **Auto bands** compresses the ends where the picture leans — Shadows
 lifted, Highlights pulled down — part of the way, reading the picture as
 Auto tone's exposure left it, held back on a picture dark or bright on
@@ -2135,8 +2135,8 @@ puts back what its own sliders held before it and leaves the others alone, so
 of Auto tone and Auto colour you keep the one that helped. A lit switch still
 holds its answer, a dashed one found nothing to change, a half-lit one has
 been moved by hand since; ⌘Z lights and dims them by itself. Auto colour and
-Pick grey share the white balance — the newer replaces the older, and turning
-it off gives back the balance from before either. The switches are kept
+the grey picker share the white balance — the newer replaces the older, and turning
+Auto colour off gives back the balance from before either. The switches are kept
 with the picture's develop — in the roll, the recap, the trip or the Studio
 project that holds it — so a picture reopened, after a reload too, shows
 them as you left them (a develop saved before this shows them off, its
@@ -2156,28 +2156,39 @@ Auto*, an untouched photograph gets it the first time it opens, once per
 session; one undo takes it back, and the making-of says which steps were
 Auto's. Every setting belongs to the
 picture it was made on — the develop, the look, the crop, the masks — so the
-next picture keeps its own; **Apply look to N other pictures** (or to the
-marked ones) is how one look dresses several. There is no Done: what you set is saved on
+next picture keeps its own; **Sync…** is how one look, or one develop, dresses several. There is no Done: what you set is saved on
 the roll as you go. **←/→** move along the strip, **↑/↓** go to the nearest picture in the row
 above or below when the band is a grid or the contact sheet is up (rows with nothing to
 work on are stepped over, and the column is kept while you go on), **\\** held — or the
 picture itself pressed and held still — shows it as shot, **Z** goes closer and back, **⌘C** copies everything done to the
 picture on screen — no dialog — and **⌘V** pastes it onto the picture on
 screen, or onto every picture marked in the band when some are. What a paste
-carries is a standing choice, ticked in the **▾** beside the paste glyph:
+carries is a standing choice, ticked in **Sync…** beside the paste glyph:
 **sections** — develop, look, crop, border, perspective, lens, detail,
 vignette, repair, layers. A section the copied picture never touched is never
-pasted, so a target keeps its own. The keys hold while a slider has the focus,
-and there is no ⇧ chord to collide with a browser's (Arc copies the page's URL
-on ⌘⇧C). **Shift-click** marks a range of the strip and **⌘/Ctrl-click** one
-picture, and the batch verbs then read the marks. The ▾ beside Paste (*Paste options*) lists
-those sections (*Paste includes:*) and ends with *Apply or reset sections…*,
-which opens them as a sheet, like Lightroom's Copy Settings,
-for the deliberate gestures: *Apply to N selected / N other pictures* writes
-them across the roll, its **Copy** also carries a section left as shot (so the
-paste resets it), and **Reset** puts the ticked sections of
-the picture on screen back to as shot — its look and its layers included —
-one ⌘Z away. **A setting can be switched off without losing it**: the dot
+pasted, so a target keeps its own. The keys hold while a slider has the focus
+(⌘⇧C is left to the browser: Arc copies the page's URL on it). **Shift-click**
+marks a range of the strip and **⌘/Ctrl-click** one picture.
+
+**Sync… is the one door a develop leaves a picture by.** The word beside the
+paste glyph (or **⇧⌘V**, or *Sync…* in the selection bar) opens it under the
+bar — the whole screen on a phone — as one sentence in three beats. **What**:
+the ten sections as ticks, with *Edited here*, *Shared* and *All* to set them
+at once and a dot on those this picture has something in. **To**: *All others
+shown* (the band's filter counts), *The selection*, *Same light* (the same
+golden hour, blue hour, day or night, on the same day) or *Same camera and
+lens* — each with the number of pictures it reaches, the last two from what a
+connected Winnow knows of each capture. Then the button, under a line saying
+exactly what goes and to how many (*Develop · Look → 12 pictures*), and what
+the clips among them take. While the door is open the band rings the pictures
+that would change; after, each ticks, the line says *synced … · ⌘Z undoes*,
+and one undo takes it all back. The door never resets: a ticked section this
+picture has nothing in is greyed and skipped, its tick kept for the next
+picture. For one section alone, the **⋯** of the Crop, Borders and Look
+layers sections has *Sync crop…*, *Sync border…*, *Sync look…*, which open
+the door with that one ticked. Look layers' ⋯ also has **Reset look**. It
+replaced the ▾ beside Paste, the *Settings of…* sheet and the four *Apply … to…*
+sections. **A setting can be switched off without losing it**: the dot
 beside a set slider's name is a switch — a click takes that setting off the
 picture and greys its bar, which keeps its number, struck through, until a
 second click puts it back; moving the bar brings it back at the new value —
@@ -2245,9 +2256,36 @@ pixel of the picture per pixel of the screen) about the pointer and back —
 with no tool armed and off the before/after divider, whose own double-click
 still puts it back in the middle. **⌘ =**, **⌘ −**, **⌘ 0** and **⌘ 1** (Ctrl
 off a Mac) zoom the picture in, out, to the fit and to 100 % — the page itself
-never zooms — and on the Crop tab they zoom the crop's view. The Crop tab reads
+never zooms — and on the Crop tab they zoom the crop's view. **Z** is the
+double-click's jump from the keyboard: the fit, then 100 %, then the fit. The Crop tab reads
 the hand the same way: two fingers or the middle button move a zoomed view,
 a notch and the pinch zoom it, and the **Wheel** preference holds there too.
+
+**Adjust follows a pass over a picture.** Under the histogram and Auto, a
+**Start from** line holds where a develop begins: **Preset** — your own book,
+its rows opening under the line (a sheet on a phone), a dot when the picture's
+numbers are a preset's — and **Look**, which names the picture's look, opens
+the gallery, and replaces the look when you pick another; the bar under them
+is that look's strength. Then **White balance**, one section: kelvin and tint
+on a RAW developed from its sensor, temperature and tint on every other
+picture, with the **grey picker** beside them (**W** arms it, Escape puts it
+down; on a RAW what it finds reads as an *Offset* under the tint). Then
+Light, Tone, and **Presence** — Texture, Clarity, Dehaze, Vibrance and
+Saturation, the last two alone on a clip. What a pass reaches for last waits
+folded, each band saying what it holds: the colour mixer, the curve, levels,
+colour grading, the vignette, the **look's layers** (order, switches, the
+output transform) and the camera profile. The Develop sheet of Trips and the
+Studio has the same order, its Start from line the preset's alone.
+
+**Every key is on one sheet, read at a glance.** `H` or `?` (the ⌨ in the
+stage bar) opens *Keys and gestures*: six groups side by side in the order of
+a pass over a roll — Move, Zoom, Compare, Edit, Select and send, Masks and
+repair — each key drawn as a key, each row a few words, nothing to scroll.
+A group holds at most nine rows; what a button on screen already says is not
+repeated there. Off a Mac the ⌘ caps read Ctrl. Under a finger the sheet opens
+on **Gestures** — what a hand does on the glass — with the keys one tap away,
+for a tablet that has a keyboard. The Studio, Recap and Storytelling say their
+own keys on the same sheet.
 
 **On a phone the photograph has the screen.** The gallery of rolls already
 trades the masthead for one header line (back to every tool, Develop and its
@@ -2377,12 +2415,12 @@ the before/after divider live while it moves. What a clip takes is the
 **global** develop and the look — the sliders, curves, levels, mixer, black
 and white, grading, presets, LUTs, output transform and grain — and a
 **crop**: one zone held still over every frame, drawn on the same Crop tab
-as a photograph's (format, straighten, flips, *Apply crop to…*), with the
+as a photograph's (format, straighten, flips, *Sync crop…*), with the
 transport under the crop stage so the zone is judged on the frames that
 matter. So its inspector has three tabs, **Adjust**, **Crop** and
 **Export**: a border, perspective, lens, detail, repair and layers are passes
 over one still frame and never land on a clip, whichever door they come from
-(a paste of sections, an *Apply to N other pictures*, a reset — a clip takes
+(a paste of sections, a *Sync…*, a reset — a clip takes
 the develop, the look and the crop out of them and nothing else). Clips are
 usable in the Library bar when Develop is open, like photographs; they are
 no longer greyed out. A clip from your Winnow opens on the
@@ -2565,7 +2603,7 @@ the picture itself softened behind it, made on your machine — and two
 **margins**, left·right and top·bottom, as a share of the crop's short side so
 they look the same at any size (linked unless you unlink them). A small
 preview above it shows the file exactly as the export will write it, with its
-size. **Apply crop to…** and **Apply borders to…** are separate: one border
+size. *Sync crop…* and *Sync border…*, in each section's ⋯, are separate: one border
 can go on a whole roll whose crops each differ.
 
 **Repairing.** The **Detail** tab (**D**) starts with **Repair**: a patch
@@ -2902,8 +2940,8 @@ filmstrip cell and on its row in the Pictures table. The status line counts
 the picks and rejects and **filters the strip** on them: *picks*, *not
 rejected*, or *★★★ and up*. A filtered picture leaves the strip (the one on
 the stage stays), **←/→** step over it, and "apply to the other pictures"
-writes only to the ones still shown, so *show picks* then *Apply to N other
-pictures* develops your picks alike. The Pictures table has a *Picks* filter
+writes only to the ones still shown, so *show picks* then *Sync…* to *All others
+shown* develops your picks alike. The Pictures table has a *Picks* filter
 too. It is **read-only**: nothing here writes to Winnow, and nothing of it is
 kept in the roll — it is asked again when you come back to the tab, so a pick
 made in Winnow meanwhile shows up, and **Refresh** asks at once. A picture

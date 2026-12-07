@@ -11,7 +11,7 @@ describe('what the left side can go without', () => {
     expect(beforeChoices(edited()).map((c) => c.label)).toEqual([
       'As shot',
       'Without Light',
-      'Without Colour',
+      'Without Presence',
       'Without Exposure',
       'Without Contrast',
       'Without Saturation',
@@ -44,20 +44,20 @@ describe('what the left side renders', () => {
   });
 
   it('is the develop without a whole section', () => {
-    const d = beforeDevelop(edited(), 'g:colour')!;
+    const d = beforeDevelop(edited(), 'g:presence')!;
     expect([d.vibrance, d.saturation, d.exposure]).toEqual([0, 0, 0.45]);
   });
 
   it('falls back to as shot on a picture where nothing of the choice is set, the choice kept', () => {
     const other = dev({ exposure: 1 });
-    expect(effectiveBefore(other, 'g:colour')).toBe('shot');
-    expect(beforeDevelop(other, 'g:colour')).toBeNull();
-    expect(effectiveBefore(edited(), 'g:colour')).toBe('g:colour');
+    expect(effectiveBefore(other, 'g:presence')).toBe('shot');
+    expect(beforeDevelop(other, 'g:presence')).toBeNull();
+    expect(effectiveBefore(edited(), 'g:presence')).toBe('g:presence');
   });
 
   it('labels and keys', () => {
     expect(beforeLabel('shot')).toBe('before');
-    expect(beforeLabel('g:colour')).toBe('without Colour');
+    expect(beforeLabel('g:presence')).toBe('without Presence');
     expect(beforeLabel('k:vibrance')).toBe('without Vibrance');
     expect(beforeKeys('g:light')).toEqual(['exposure', 'brightness', 'contrast']);
   });

@@ -3,8 +3,11 @@ import {
   activeLayers,
   composeLutStack,
   identityCube,
+  placeLayer,
   reorderLayer,
   sampleLut,
+  stackSummary,
+  startLook,
   type LutLayer,
 } from './lut-stack';
 import { sampleWith } from './interpolate';
@@ -448,5 +451,47 @@ describe('composeLutStack keeps a tail-less lattice', () => {
     expect(a && b && a.data === b.data).toBe(true);
     const c = composeLutStack([{ ...layers[0], intensity: 0.5 }] as never, 'none', 'trilinear', null);
     expect(c && a && c.data !== a.data).toBe(true);
+  });
+});
+
+describe('placeLayer — where a new look goes', () => {
+  const a = layer({ id: 'a', name: 'A', lut: identity() });
+  const b = layer({ id: 'b', name: 'B', lut: identity() });
+  const c = layer({ id: 'c', name: 'C', lut: identity() });
+
+  it('appends when nothing is replaced', () => {
+    expect(placeLayer([a, b], c).map((l) => l.id)).toEqual(['a', 'b', 'c']);
+    expect(placeLayer([a, b], c, null).map((l) => l.id)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('takes the place of the layer it replaces, the order kept', () => {
+    expect(placeLayer([a, b], c, 'a').map((l) => l.id)).toEqual(['c', 'b']);
+    expect(placeLayer([a, b], c, 'b').map((l) => l.id)).toEqual(['a', 'c']);
+  });
+
+  it('appends when the layer to replace is gone', () => {
+    expect(placeLayer([a], c, 'gone').map((l) => l.id)).toEqual(['a', 'c']);
+  });
+
+  it('never changes the list it reads', () => {
+    const before = [a, b];
+    placeLayer(before, c, 'a');
+    expect(before.map((l) => l.id)).toEqual(['a', 'b']);
+  });
+});
+
+describe('what the Start from line and a folded band say of a stack', () => {
+  const a = layer({ id: 'a', name: 'Portra 400', lut: identity() });
+  const b = layer({ id: 'b', name: 'Teal', lut: identity() });
+
+  it('starts from the first layer, or nothing', () => {
+    expect(startLook([a, b])?.id).toBe('a');
+    expect(startLook([])).toBeNull();
+  });
+
+  it('names the looks in order, then the output transform', () => {
+    expect(stackSummary([a, b], null)).toBe('Portra 400 · Teal');
+    expect(stackSummary([a], 'Rec.709 2.4 → sRGB')).toBe('Portra 400 · Rec.709 2.4 → sRGB');
+    expect(stackSummary([], null)).toBe('');
   });
 });

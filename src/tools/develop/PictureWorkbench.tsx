@@ -2,18 +2,15 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, ty
 import { cubeDevelop, tailToDefer } from '../../shared/develop/draft-cube';
 import { useSplitBefore } from '../../shared/develop/use-split-before';
 import type { BeforeHold } from '../../shared/develop/split-before';
-import { foldSwitch, forgetParked, shownOf } from '../../shared/develop/parked';
+import { foldSwitch, forgetParked, resetKeys, shownOf } from '../../shared/develop/parked';
 import { ParkedPill, ParkedProvider } from '../../shared/develop/ParkedMenu';
 import { createPortal } from 'react-dom';
 import {
   DevelopActionsGroup,
-  DevelopApplySection,
   DevelopLookSection,
-  DevelopPresetsSection,
   type DevelopClipVerbs,
 } from '../../shared/develop/DevelopSections';
 import DevelopCurve from '../../shared/develop/DevelopCurve';
-import { developButtonClass } from '../../shared/develop/develop-classes';
 import { DevelopAutoSection, DevelopLevelsSection } from '../../shared/develop/DevelopAuto';
 import { whiteBalanceFor } from '../../shared/develop/auto-develop';
 import { useAutoMemory } from '../../shared/develop/use-auto-memory';
@@ -52,7 +49,7 @@ import {
   type RawCalibration,
 } from '../../shared/raw/calibration';
 import { pasteDevelop } from '../../shared/develop/develop-clipboard';
-import type { DevelopApplyVerb } from '../../shared/develop/develop-host';
+import type { PictureSection } from '../../shared/develop/picture-sections';
 import { pictureFidelity } from '../../shared/develop/picture-fidelity';
 import { renderPrecisionHere } from '../../shared/render/graph-grader';
 import { DevelopBaseMenu } from '../../shared/develop/DevelopBase';
@@ -180,6 +177,10 @@ import { usePixelView } from '../../shared/ui/use-pixel-view';
 import { useLocalFlag } from '../../shared/ui/use-local-flag';
 import DevelopShortcuts from '../../shared/develop/DevelopShortcuts';
 import { STAGE_ZOOM_STEP, zoomLabel, type ZoomControls } from '../../shared/ui/stage-zoom';
+import { toggleScale } from '../../shared/develop/stage-double-click';
+import DevelopStartFrom from '../../shared/develop/DevelopStartFrom';
+import DevelopWhiteBalance, { type GreyPicker } from '../../shared/develop/DevelopWhiteBalance';
+import DevelopPresence from '../../shared/develop/DevelopPresence';
 import type { RollExport } from '../../shared/develop/roll-types';
 import CropPanel, { type CropApplyVerb } from './CropPanel';
 import { FieldRow, FoldHints } from '../../shared/ui/Inspector';
@@ -195,7 +196,7 @@ import KeystonePanel from './KeystonePanel';
 import LensPanel from './LensPanel';
 import { lensKey, profileInEffect, type LensProfileApplied } from '../../shared/lens/lens-profile';
 import { lookUpLens, profileFor, setLensfunAllowed, useLensfunAllowed, type LookUp, type ShotLens } from '../../shared/lens/lensfun-store';
-import DetailPanel, { PresencePanel } from './DetailPanel';
+import DetailPanel from './DetailPanel';
 import VignettePanel from './VignettePanel';
 import WhiteBalancePanel from './WhiteBalancePanel';
 import { dropDecodedRaws } from '../../shared/raw/raw-decoder';
@@ -246,10 +247,9 @@ import { useLayerThumbs } from './use-layer-thumbs';
 import LayerDetail, { type LayerTab } from './LayerDetail';
 import type { PaletteKind } from './kind-palette';
 import MaskPanel from './MaskPanel';
-import type { BorderApplyVerb } from './BorderSection';
 import { borderLayout, type RollBorder } from '../../shared/develop/border-layout';
 import { zoneFromView } from '../../shared/develop/crop-rect';
-import { visibleWindow } from '../../shared/ui/pan-zoom';
+import { VIEW_ZOOM_STEP, visibleWindow } from '../../shared/ui/pan-zoom';
 import ExportPanel, { type ExportVerb } from './ExportPanel';
 import HdrPreviewSheet from './HdrPreviewSheet';
 import { previewUltraHdr, type HdrPreview } from '../../shared/hdr/hdr-preview';
@@ -269,6 +269,9 @@ function withShadeCentre(m: ShadeMask, point: readonly [number, number]): ShadeM
 
 /** How long the picture rests before its filmstrip cell is redrawn. */
 const SNAPSHOT_DELAY_MS = 700;
+
+/** The slider folds a PICTURE's column draws: its colour sliders are in White balance and Presence (lab L2). */
+const LIGHT_AND_TONE = ['light', 'tone'] as const;
 
 /**
  * Which grid column of the host the stage and the inspector take — the band
@@ -304,13 +307,6 @@ export const DEFAULT_BRUSH_TOOL: Readonly<BrushTool> = Object.freeze({
 export type DeliverAction = 'toggle' | 'auto' | 'ignore';
 
 /** A look batch verb, naming its count ("Apply look to 3 selected"): the host copies the open picture's stored look. */
-export interface LookApplyVerb {
-  id: string;
-  label: string;
-  hint?: string;
-  run: () => void;
-}
-
 /**
  * ONE picture of a roll on the workbench — mounted with a `key` per picture,
  * so a draft never leaks onto the next photograph (the never-inherit rule).
@@ -346,11 +342,9 @@ export default function PictureWorkbench({
   onBrush,
   repairTool,
   onRepairTool,
-  applyTo,
-  lookApplyTo,
-  cropApplyTo,
   angleApplyTo = [],
-  borderApplyTo,
+  onSync,
+  onResetSection,
   onBorder,
   onDevelop,
   onFraming,
@@ -445,15 +439,16 @@ export default function PictureWorkbench({
   /** The heal/clone disc — the editor's, like the brush. */
   repairTool: RepairTool;
   onRepairTool: (patch: Partial<RepairTool>) => void;
-  applyTo: readonly DevelopApplyVerb[];
-  /** The look's batch verbs — this picture's look written onto others, never its develop. */
-  lookApplyTo: readonly LookApplyVerb[];
-  /** The crop's batch verbs — this picture's aspect and framing written onto others. */
-  cropApplyTo: readonly CropApplyVerb[];
+  /**
+   * Opens the editor's Sync door (`SyncDoor.tsx`, lab L3) — with ONE section
+   * ticked when a section's ⋯ asks (*Sync crop…*), else with the kept ticks.
+   * It replaced the four per-tab Apply-to verbs.
+   */
+  onSync: (only?: PictureSection) => void;
+  /** One section of this picture back to as shot — the ⋯ of a fold with no reset of its own (the look). */
+  onResetSection: (section: PictureSection) => void;
   /** The straighten's batch verbs — this picture's angle alone written onto others, their crops kept. */
   angleApplyTo?: readonly CropApplyVerb[];
-  /** The border's own batch verbs — never the crop (the maintainer's two verbs). */
-  borderApplyTo: readonly BorderApplyVerb[];
   onBorder: (border: RollBorder | null) => void;
   onDevelop: (develop: DevelopSettings | null, via?: JournalVia) => void;
   onFraming: (framing: Framing | null, via?: JournalVia) => void;
@@ -504,9 +499,9 @@ export default function PictureWorkbench({
   deliveryTable?: ReactNode;
   /** The picture's title and caption, written into its delivered file (M2). */
   onWords: (words: { title?: string; caption?: string }) => void;
-  /** Open the sections sheet — the deliberate copy, apply to others, reset (`picture-sections.ts`). */
+  /** Open the Sync door with the kept ticks — ⇧⌘V's, and the stage bar's Sync…. */
   onSettings: () => void;
-  /** The copy and paste glyphs' state and the paste's ▾ — the editor's, which holds the roll. */
+  /** The copy and paste glyphs' state and Sync…'s — the editor's, which holds the roll. */
   clipboard: Omit<DevelopClipVerbs, 'onCopy' | 'onPaste'>;
   /** ⌘C: hold this picture as it stands — `develop` is the draft, a beat ahead of the roll. Says how it went. */
   onCopy: (develop: DevelopSettings) => VerbReturn;
@@ -2023,7 +2018,10 @@ export default function PictureWorkbench({
             c.setView((v) => (v.zoom > 1 ? CROP_VIEW_FIT : { zoom: STAGE_ZOOM_STEP * STAGE_ZOOM_STEP, x: v.x, y: v.y }));
             return;
           }
+          // The double-click's own jump, from the keyboard (lab L4, 2026-12-06): the fit ↔ 100 %, one meaning
+          // for "zoom in one gesture" — ⌘ = and ⌘ − step it.
           if (pic.view.zoomed) pic.view.zoom.reset();
+          else if (pic.view.zoom.zoomTo) pic.view.zoom.zoomTo(toggleScale(pic.view.zoom.scale, pic.view.onePixel, VIEW_ZOOM_STEP));
           else pic.view.zoom.zoomIn();
           return;
         case 'copy': {
@@ -2043,6 +2041,11 @@ export default function PictureWorkbench({
           if (!callbacks.current.onVariant) return;
           e.preventDefault();
           callbacks.current.onVariant();
+          return;
+        case 'sync':
+          // ⇧⌘V — «paste, choosing»: the Sync door, with the kept ticks.
+          e.preventDefault();
+          callbacks.current.onSettings();
           return;
         case 'paste': {
           // Nothing held anywhere: the key is not ours.
@@ -2134,6 +2137,13 @@ export default function PictureWorkbench({
           e.preventDefault();
           void autoAllRef.current.onClick();
           return;
+        case 'grey':
+          // W — the grey picker of White balance, armed and put down (lab L2).
+          // Where there is a picture to click, and off the crop's own stage.
+          if (!pic.source || open === 'crop') return;
+          e.preventDefault();
+          pic.setPicking(!pic.picking);
+          return;
         case 'level':
           // Auto level from any tab: the same run as the Crop tab's switch,
           // so the switch's memory (and its turning off) is the same.
@@ -2174,6 +2184,12 @@ export default function PictureWorkbench({
           if (keyState.current.repairing) {
             e.preventDefault();
             setRepairing(false);
+            return;
+          }
+          // An armed grey picker is put down, as its line says.
+          if (pic.picking) {
+            e.preventDefault();
+            pic.setPicking(false);
             return;
           }
           // Then the host's: the band's selection, its sheet, the focus.
@@ -2804,6 +2820,8 @@ export default function PictureWorkbench({
     `rounded-control border font-mono text-xs cursor-pointer ${verbPress}`;
   /** The wipe is suspended, and the pill says so rather than claiming to be on. */
   const abHeld = compareOn && (picture.painting || picture.picking);
+  // The grey picker, held by White balance since lab L2 — and by `W`.
+  const greyPicker: GreyPicker = { picking: picture.picking, onPicking: picture.setPicking };
   pictureRef.current = picture;
 
   /**
@@ -3339,14 +3357,92 @@ export default function PictureWorkbench({
                 onClipping={() => setClipping((on) => !on)}
                 readout={picture.readout}
               />
-              <DevelopAutoSection
-                stats={picture.stats}
-                auto={auto}
-                all={autoAll}
-                own={autoOwnVerb ?? undefined}
-                picking={picture.picking}
-                onPicking={picture.setPicking}
-                echo={taskScope}
+              <DevelopAutoSection stats={picture.stats} auto={auto} all={autoAll} own={autoOwnVerb ?? undefined} echo={taskScope} />
+              {/* The column in the order of a pass over a picture (lab L2,
+                  2026-12-07), no longer the pipeline's: where to start from,
+                  the white balance, the light, the tone, presence — then,
+                  folded, what a pass reaches for last. The look still applies
+                  AFTER the correction; only its place on the page moved. */}
+              <DevelopStartFrom
+                presets={presets}
+                draft={draft.draft}
+                asShot={draft.asShot}
+                onApply={draft.setDraft}
+                onTold={tell}
+                presetLook={entry.grade ?? null}
+                onApplyLook={onLook}
+                look={{ stack, previewImage: picture.source, previewLabel: entry.ref.name }}
+              />
+              {/* ONE white balance. In kelvin on a RAW developed from its
+                  sensor — solved through the profile's calibrations, so where
+                  the chosen .dcp is not on this device there are none to solve
+                  through (a balance already set still applies) — and the two
+                  relative sliders everywhere else. */}
+              {wantsRaw && rawWhite && !(chosenDcp && activeDcp === null) ? (
+                <WhiteBalancePanel
+                  white={activeDcp ? whiteThroughDcp(rawWhite, activeDcp) : rawWhite}
+                  profiled={Boolean(appliedProfile(developNow))}
+                  value={shownOf(draft.draft, 'rawWb') ?? null}
+                  onChange={(rawWb) => draft.patch({ rawWb })}
+                  switched={foldSwitch(draft.draft, 'whiteBalance', draft.replace)}
+                  picker={greyPicker}
+                  develop={draft.draft}
+                  onOffsetReset={() => draft.replace(resetKeys(draft.draft, ['temperature', 'tint']))}
+                />
+              ) : (
+                <DevelopWhiteBalance value={draft.draft} onChange={draft.set} onSwitch={draft.replace} picker={greyPicker} />
+              )}
+              <DevelopSliders value={draft.draft} onChange={draft.set} onSwitch={draft.replace} groups={LIGHT_AND_TONE} />
+              {/* Texture, clarity and dehaze are PASSES over one frame
+                  (`detail.ts`): a photograph's. A clip keeps the two sliders. */}
+              <DevelopPresence
+                value={draft.draft}
+                onChange={draft.set}
+                onSwitch={draft.replace}
+                detail={clip ? undefined : { value: detailDraft, onChange: setDetailDraft }}
+              />
+              <DevelopMixer
+                value={shownOf(draft.draft, 'mixer')}
+                onChange={(mixer) => draft.patch({ mixer })}
+                mono={shownOf(draft.draft, 'mono')}
+                onMono={(mono) => draft.patch({ mono })}
+                switched={foldSwitch(draft.draft, shownOf(draft.draft, 'mono') ? 'mono' : 'mixer', draft.replace)}
+              />
+              <DevelopCurve
+                value={shownOf(draft.draft, 'curves')}
+                histogram={picture.histogram}
+                onChange={(curves) => draft.patch({ curves })}
+                switched={foldSwitch(draft.draft, 'curve', draft.replace)}
+              />
+              <DevelopLevelsSection
+                value={shownOf(draft.draft, 'levels')}
+                onChange={(levels) => draft.patch({ levels })}
+                switched={foldSwitch(draft.draft, 'levels', draft.replace)}
+              />
+              <DevelopGrading
+                value={shownOf(draft.draft, 'grading')}
+                onChange={(grading) => draft.patch({ grading })}
+                switched={foldSwitch(draft.draft, 'grading', draft.replace)}
+              />
+              {!clip && <VignettePanel value={vignetteDraft} onChange={setVignetteDraft} />}
+              <DevelopLookSection
+                stack={stack}
+                legend={
+                  <p>
+                    This picture’s own look, applied AFTER its correction — the next picture keeps its
+                    own, and <em>Sync look…</em> in this section’s ⋯ dresses others with it. Looks apply
+                    top to bottom and the output transform last.
+                  </p>
+                }
+                menu={[
+                  ...(entry.grade ? [{ id: 'reset', label: 'Reset look', title: 'Take every look off this picture (⌘Z brings them back)', onSelect: () => onResetSection('look') }] : []),
+                  { id: 'sync', label: 'Sync look…', title: 'This picture’s look onto other pictures, their develops untouched', onSelect: () => onSync('look') },
+                ]}
+                previewHeight={picture.canvasSize?.h ?? null}
+                // The decoded picture already on the stage: the look gallery's
+                // scene grades THIS photograph rather than a reference frame.
+                previewImage={picture.source}
+                previewLabel={entry.ref.name}
               />
               {wantsRaw && rawWhite && !following && !clip && (
                 <CameraProfilePanel
@@ -3364,91 +3460,6 @@ export default function PictureWorkbench({
                   onForget={(hash) => void forgetDcp(hash).then(() => tell('Forgotten on this device — the pictures that chose it keep its matrix'))}
                 />
               )}
-              {/* A kelvin balance is solved through the profile's calibrations:
-                  where the chosen .dcp is not on this device there are none to
-                  solve through — a balance already set still applies. */}
-              {wantsRaw && rawWhite && !(chosenDcp && activeDcp === null) && (
-                <WhiteBalancePanel
-                  white={activeDcp ? whiteThroughDcp(rawWhite, activeDcp) : rawWhite}
-                  profiled={Boolean(appliedProfile(developNow))}
-                  value={shownOf(draft.draft, 'rawWb') ?? null}
-                  onChange={(rawWb) => draft.patch({ rawWb })}
-                  switched={foldSwitch(draft.draft, 'whiteBalance', draft.replace)}
-                />
-              )}
-              <DevelopSliders value={draft.draft} onChange={draft.set} onSwitch={draft.replace} />
-              {/* Presence and the post-crop vignette are PASSES over one
-                  frame (`detail.ts`, `post-vignette.ts`): a photograph's. */}
-              {!clip && <PresencePanel value={detailDraft} onChange={setDetailDraft} />}
-              <DevelopLevelsSection
-                value={shownOf(draft.draft, 'levels')}
-                onChange={(levels) => draft.patch({ levels })}
-                switched={foldSwitch(draft.draft, 'levels', draft.replace)}
-              />
-              <DevelopCurve
-                value={shownOf(draft.draft, 'curves')}
-                histogram={picture.histogram}
-                onChange={(curves) => draft.patch({ curves })}
-                switched={foldSwitch(draft.draft, 'curve', draft.replace)}
-              />
-              <DevelopMixer
-                value={shownOf(draft.draft, 'mixer')}
-                onChange={(mixer) => draft.patch({ mixer })}
-                mono={shownOf(draft.draft, 'mono')}
-                onMono={(mono) => draft.patch({ mono })}
-                switched={foldSwitch(draft.draft, shownOf(draft.draft, 'mono') ? 'mono' : 'mixer', draft.replace)}
-              />
-              <DevelopGrading
-                value={shownOf(draft.draft, 'grading')}
-                onChange={(grading) => draft.patch({ grading })}
-                switched={foldSwitch(draft.draft, 'grading', draft.replace)}
-              />
-              {!clip && <VignettePanel value={vignetteDraft} onChange={setVignetteDraft} />}
-              <DevelopPresetsSection
-                presets={presets}
-                draft={draft.draft}
-                asShot={draft.asShot}
-                onApply={draft.setDraft}
-                onTold={tell}
-                look={entry.grade ?? null}
-                onApplyLook={onLook}
-              />
-              <DevelopApplySection verbs={applyTo} draft={draft.draft} onTold={tell} />
-              <DevelopLookSection
-                stack={stack}
-                legend={
-                  <p>
-                    This picture’s own look, applied AFTER its correction — the next picture keeps its
-                    own, and <em>Apply look to…</em> is the one way to dress others with it. Looks apply
-                    top to bottom and the output transform last.
-                  </p>
-                }
-                header={
-                  lookApplyTo.length > 0 ? (
-                    <div className="flex flex-wrap items-start gap-2">
-                      {lookApplyTo.map((verb) => (
-                        <button
-                          key={verb.id}
-                          type="button"
-                          title={verb.hint}
-                          onClick={() => {
-                            verb.run();
-                            tell(`done · ${verb.label.toLowerCase()}`);
-                          }}
-                          className={developButtonClass}
-                        >
-                          {verb.label}
-                        </button>
-                      ))}
-                    </div>
-                  ) : null
-                }
-                previewHeight={picture.canvasSize?.h ?? null}
-                // The decoded picture already on the stage: the look gallery's
-                // scene grades THIS photograph rather than a reference frame.
-                previewImage={picture.source}
-                previewLabel={entry.ref.name}
-              />
             </>
           ) : tab === 'detail' ? (
             <>
@@ -3587,9 +3598,8 @@ export default function PictureWorkbench({
               border={entry.border}
               onBorder={onBorder}
               deliveredSize={exports.openDelivery?.out ?? null}
-              verbs={cropApplyTo}
               angleVerbs={angleApplyTo}
-              borderVerbs={borderApplyTo}
+              onSync={onSync}
               clip={clip}
               subjectCrop={subjectCrop}
               switches={cropSwitches}

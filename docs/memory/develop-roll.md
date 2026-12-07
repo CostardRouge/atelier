@@ -139,7 +139,7 @@ pure rules are `roll-editor.ts` (tested). Rules a later phase must keep:
   the other cells as they were until each is opened. The as-shot bake skips the open
   picture.
 - **Keys** (`editorKeyAction`): ←/→ step (a held arrow sweeps), `\` holds before
-  until released, `Z` fit ↔ one step closer, ⌘/Ctrl-C/V copy and paste the
+  until released, `Z` fit ↔ 100 % (the double-click's jump, `toggleScale` — lab L4, 2026-12-07; it was one step closer), ⌘/Ctrl-C/V copy and paste the
   develop (⌘C yields to a text selection). A focused field or slider keeps them,
   and an open `alertdialog` keeps every key.
 - **Phone**: stage and strip share the height; the inspector is a
@@ -369,6 +369,18 @@ turns the mode on; the `Clear` link, the count in the progress line and the
 verbs' "N selected" reading are the `SelectionBar`'s now — «The roll's
 pictures are a BAND» below. Do not add a mark or a button to a cell: a cell
 is READ, the menu and the bar ACT.
+
+## ONE door a develop leaves a picture by: `SyncDoor` + `sync-door.ts` (2026-12-07, lab L3)
+
+**Decision (lab L3, https://claude.ai/artifact/MN42BfAjdo51SdRwYo2XFh, his «oui, tes recommandations» of 2026-12-06).** Nine places carried a develop in nine wordings: ⌘C/⌘V, the ▾ beside paste, the «Settings of…» sheet, Adjust's *Apply to…*, *Apply look to…*, *Apply crop to…*, *Apply borders to…*, the selection bar's *Apply X's develop* and its More › *Paste settings*. Now ⌘C/⌘V (unchanged, no dialog) and **Sync…**: a word in the ▾'s place in the stage bar (`DevelopClipVerbs.onSync`, `[data-sync-door]`), *Sync…* in the selection bar, ⇧⌘V (`'sync'` in `roll-editor.ts` — the one shifted chord; ⌘⇧C stays the browser's), and a section's ⋯ (*Sync crop…*, *Sync border…*, *Sync look…* through `DevelopFold.menu`). `SettingsSheet.tsx` is deleted; the four per-tab Apply-to memos and `writeDevelopTo` are gone from `RollEditor` (the straighten's *Same angle on…* stays: it is not a section). The Develop SHEET of Trips and the Studio keeps its own *Apply to…* (`DevelopApplySection`): another host, out of the lab's part.
+
+**The door** (`tools/develop/SyncDoor.tsx`): `AnchoredPopover` 22 rem under the stage bar's Sync… (top right when that bar is not drawn — the Crop tab), the whole screen under 820 px. WHAT: ten ticks on two columns, a dot on a section set here, *Edited here · Shared · All*; the ticks ARE `carried-sections.ts` (what ⌘V carries), except when opened for ONE section (`only`), which ticks that alone in the door's own state and leaves the kept ticks untouched. TO: four targets with their counts (`syncTargets`), opening on the selection when there is one, else on *All others shown* (`otherIds`: the band's filter, never an ignored picture). The line and the button are `syncSummary` / `syncButton`; ✓ «N synced», closed 450 ms later, the notice «synced … · ⌘Z undoes», one undo step (`applySections`, which keeps the RAW rules: numbers travel, never the base; `ontoRollSensor`). While open the band RINGS the target's pictures (`RollBand.ringed`, a stable set only while a door is open — the cells are memoised).
+
+**The door never resets** (his q3): `goingSections` = ticked ∩ set on the open picture, so a ticked empty section is greyed, skipped and keeps its tick. The sheet wrote it as shot onto the targets; that deliberate Copy and the sheet's Reset are GONE. What resets now: each fold's ⋯ (E7), *Reset look* on Look layers' ⋯ (`onResetSection`). **Not built**: a reset of ALL layers — q4's condition named Look AND Layers; layers are removed one by one from each row's ⋯. Say so before telling him the sheet's Reset is fully replaced.
+
+**Same light / Same camera and lens need Winnow.** `use-roll-culling.ts` now keeps `SyncFacts` (light via `lightOf`, the camera's day via `localWallMs`, `camera_model`/`device`, `lens`) beside each picture's culling, from the same `assetsByIds` answer — no new request. A roll of local files has no facts: both rows read *none* and cannot be chosen. Same light = same light band AND same day; a picture with no capture time or no position is never reached (`lightOf` needs both). Same camera and lens compares names case-insensitively, a missing lens equal to a missing lens. Both are cut from `others`, so they follow the band's filter.
+
+**Driven** in the pane on a six-picture JPEG roll (local, so the two capture targets read *none*): the door at 352 px, the five cells ringed, «5 synced», the develop and the look landed on the other five, ⇧⌘V in Chromium, *Sync crop…* opening with Crop alone. **Not driven**: Safari (⇧⌘V is «paste and match style» there — try it before promising the key), a roll from his Winnow (the two capture targets), the selection bar's button, the phone sheet, a clip among the targets.
 
 ## The crop is a second tab over the SAME delivered picture (2026-09-16, D8; rev. 2026-09-19)
 

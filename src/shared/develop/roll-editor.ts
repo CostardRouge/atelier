@@ -184,12 +184,14 @@ export type EditorKeyAction =
   | 'zoom'
   | 'copy'
   | 'paste'
+  | 'sync'
   | { tab: WorkbenchTab }
   | { zoom: ZoomChord }
   | 'swap'
   | 'crop-view'
   | 'level'
   | 'auto'
+  | 'grey'
   | 'help'
   | 'facts'
   | 'mask'
@@ -227,7 +229,7 @@ const TAB_KEYS: Readonly<Record<string, WorkbenchTab>> = {
 /**
  * What a key press means in the editor, or null when it belongs to someone
  * else. ←/→ move along the strip, ⌥←/⌥→ move the open picture IN it, `\` holds "before" (its release is the
- * caller's), `/` turns the A/B divider on and off (`isCompareKey`), `Z` goes closer or back to the fit, a tab's own initial opens it
+ * caller's), `/` turns the A/B divider on and off (`isCompareKey`), `Z` goes from the fit to 100 % and back, a tab's own initial opens it
  * (`TAB_KEYS`, answered as `{ tab }`), `X` swaps the crop's orientation, ⇧C
  * crops to the zoomed view (the caller decides whether there is one), ⇧L
  * levels the picture (Auto level, from any tab), `H`
@@ -236,7 +238,7 @@ const TAB_KEYS: Readonly<Record<string, WorkbenchTab>> = {
  * shown picture while it is on), `B` the band folded to its rail, `G` the
  * contact sheet, `F` the picture alone, `-` and `=` the thumbnails smaller
  * and larger, `P` / `M` / `U` the delivery state, `O` the mask's view
- * and `K` Pick / Paint (both on the Layers tab, the caller's rule), ⇧A Auto, ⌘/Ctrl-C and -V
+ * and `K` Pick / Paint (both on the Layers tab, the caller's rule), ⇧A Auto, `W` the grey picker, ⌘/Ctrl-C and -V
  * copy the picture and paste it — the chord is read first, so ⌘C stays copy
  * while a bare `C` opens the crop. Delete or Backspace REMOVES what is selected on
  * the picture (a repair patch) and Escape lets go of it — what each applies
@@ -265,7 +267,9 @@ export function editorKeyAction(press: EditorKeyPress): EditorKeyAction {
     // ONE chord copies and pastes the whole picture (`picture-sections.ts`):
     // the shifted pair it replaces is a browser's own in Arc (⌘⇧C copies the
     // page's URL), so it never reached the page. ⌘⇧ anything is left alone.
-    if (press.shiftKey) return null;
+    // ⇧⌘V — «paste, choosing»: the Sync door (lab L3). The one shifted chord
+    // here; every other ⌘⇧ is left alone.
+    if (press.shiftKey) return press.key.toLowerCase() === 'v' && !press.repeat ? 'sync' : null;
     const k = press.key.toLowerCase();
     // ⌘' — Lightroom's virtual copy: a variant of the picture as it stands
     // (item 30). The apostrophe is unshifted on QWERTY and on AZERTY (its 4).
@@ -308,6 +312,9 @@ export function editorKeyAction(press: EditorKeyPress): EditorKeyAction {
   if (tab) return { tab };
   // The crop's portrait ↔ landscape; the editor answers it on the Crop tab only.
   if (press.key === 'x' || press.key === 'X') return 'swap';
+  // `W` arms the grey picker of White balance and puts it down — Lightroom's
+  // letter for the white balance tool (lab L2, his pick of 2026-12-06).
+  if (press.key === 'w' || press.key === 'W') return 'grey';
   if (press.key === 'h' || press.key === 'H') return 'help';
   if (press.key === 'i' || press.key === 'I') return 'facts';
   // `S` turns the band's SELECTION on and off (`docs/develop-roll-browser.md`

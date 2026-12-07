@@ -10,8 +10,8 @@ const GROUPS: readonly ShortcutGroup[] = [
   {
     title: 'Playing',
     rows: [
-      { keys: 'Space', what: 'play and pause — the sound follows, from where the playhead stands' },
-      { keys: '← / → on the time bar', what: 'a tenth of a second back or on — a second with ⇧; Home and End go to either end' },
+      { keys: '[Space]', what: 'play and pause — the sound follows, from where the playhead stands' },
+      { keys: '[←] [→] on the time bar', what: 'a tenth of a second back or on — a second with ⇧; Home and End go to either end' },
       { keys: 'drag the time bar', what: 'scrub — the post stops where you let go' },
       { keys: 'a row in the list', what: 'its object selected, and the playhead where it shows' },
     ],
@@ -21,8 +21,8 @@ const GROUPS: readonly ShortcutGroup[] = [
     rows: [
       { keys: 'click · tap', what: 'select what is under it — the topmost thing drawn there; under a finger, the nearest within a fingertip' },
       { keys: 'drag', what: 'move the selected object — a press that moves on the object you just picked' },
-      { keys: '← ↑ → ↓', what: 'nudge the selected object by a pixel of the frame — ten with ⇧' },
-      { keys: 'Esc', what: 'let the object go — the inspector shows the charte again' },
+      { keys: '[←] [↑] [→] [↓]', what: 'nudge the selected object by a pixel of the frame — ten with ⇧' },
+      { keys: '[Esc]', what: 'let the object go — the inspector shows the charte again' },
       { keys: 'Guides', what: 'the TikTok, Reels or Shorts dead zones and a grid over the preview — never in the export' },
     ],
   },
@@ -37,8 +37,8 @@ const GROUPS: readonly ShortcutGroup[] = [
   {
     title: 'Working',
     rows: [
-      { keys: '⌘/Ctrl Z', what: 'undo — and ⇧ to put it back; edits of one object within a moment are one step' },
-      { keys: 'H · ?', what: 'this sheet, open and closed' },
+      { keys: '[⌘] [Z]', what: 'undo — and ⇧ to put it back; edits of one object within a moment are one step' },
+      { keys: '[H] [?]', what: 'this sheet, open and closed' },
     ],
   },
 ];

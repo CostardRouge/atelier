@@ -1,7 +1,7 @@
 import { useRef, type ReactNode } from 'react';
 import { InspectorSection } from '../ui/Inspector';
 import IconButton from '../ui/IconButton';
-import OverflowMenu from '../ui/OverflowMenu';
+import OverflowMenu, { type OverflowItem } from '../ui/OverflowMenu';
 import { Icons } from '../ui/icons';
 import type { AnchorRect } from '../ui/menu-anchor';
 import { LONG_PRESS_MS } from '../ui/press-intent';
@@ -21,8 +21,10 @@ import { pointRect, useParkedOpener } from './ParkedMenu';
  * - **A folded section never hides an edit**: `marked` puts the accent dot
  *   after its title whenever something in it departs from as shot.
  * - What is folded by default is what a pass over a picture reaches for
- *   LAST — levels, the curve, the mixer, the wheels —; the light, the tone,
- *   the colour, presence and the look stay open.
+ *   LAST — the mixer, the curve, levels, the wheels, the vignette, the look's
+ *   own stack and the camera profile —; the white balance, the light, the
+ *   tone and presence stay open, under Auto and *Start from* (lab L2,
+ *   2026-12-07: the look's name and dose are on that line, so its stack folds).
  * - **A fold that holds work can be switched OFF** (`switched`, his pick of
  *   2026-10-24, `docs/slider-peek.md` §7): an eye takes the dot's place, a
  *   tap parks everything set in it (`parked.ts`), and the export follows.
@@ -46,6 +48,9 @@ export default function DevelopFold({
   switched,
   dimOff = false,
   onReset,
+  summary,
+  aside,
+  menu,
   children,
 }: {
   id: string;
@@ -61,6 +66,15 @@ export default function DevelopFold({
   dimOff?: boolean;
   /** Puts what the fold holds back to as shot, from its ⋯ — given only while it holds something. */
   onReset?: () => void;
+  /** What the fold is set to, in a few words, on its band while folded (`InspectorSection`). */
+  summary?: ReactNode;
+  /**
+   * More verbs for the fold's ⋯, after its Reset — a section's *Sync crop…*
+   * (lab L3). Drawn on a fold outside the parked menu, with or without a reset.
+   */
+  menu?: readonly OverflowItem[];
+  /** A control about the whole fold, on its band open or shut (`InspectorSection`). */
+  aside?: ReactNode;
   children: ReactNode;
 }) {
   const off = switched?.state === 'off';
@@ -86,6 +100,8 @@ export default function DevelopFold({
         })
       }
       dimmed={dimOff && off}
+      summary={summary}
+      aside={aside}
       defaultOpen={defaultOpen}
       foldable={foldable}
       remember="session"
@@ -97,10 +113,13 @@ export default function DevelopFold({
               {Icons.more}
             </IconButton>
           </>
-        ) : onReset ? (
+        ) : onReset || (menu && menu.length > 0) ? (
           <>
             {actions}
-            <OverflowMenu label={`Actions for ${title}`} items={[{ id: 'reset', label: `Reset ${title}`, onSelect: onReset }]} />
+            <OverflowMenu
+              label={`Actions for ${title}`}
+              items={[...(onReset ? [{ id: 'reset', label: `Reset ${title}`, onSelect: onReset }] : []), ...(menu ?? [])]}
+            />
           </>
         ) : (
           actions

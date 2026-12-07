@@ -113,6 +113,8 @@ export interface StripCellsProps {
   heldId?: string | null;
   /** The pictures a verb has just written: each cell ticks for a moment — the echo of a paste or an Apply to. */
   written?: ReadonlySet<string>;
+  /** The pictures the open Sync door would write: each cell is ringed until it closes (lab L3). */
+  ringed?: ReadonlySet<string>;
 }
 
 /** The pictures a band or a sheet SHOWS: the filter's, the ignored where asked, the open one always. */
@@ -431,6 +433,7 @@ export function StripCells({
   rollChoice = null,
   heldId = null,
   written,
+  ringed,
 }: StripCellsProps & { shown: readonly RollPicture[]; layout: StripLayout; view: ViewBox }) {
   // The cells are MEMOISED, so what they are handed must be stable: the
   // host's callbacks are read through a ref, and every cell gets the same
@@ -510,6 +513,7 @@ export function StripCells({
               departs={rollChoice && departsFromRoll(rollChoice, p) ? CHOICE_WORDS[rollChoice] : null}
               held={p.id === heldId}
               written={written?.has(p.id) ?? false}
+              ringed={ringed?.has(p.id) ?? false}
               lifted={lifted.has(p.id)}
               movable={Boolean(onMove)}
               handlers={handlers}
@@ -840,6 +844,7 @@ const Cell = memo(function Cell({
   departs,
   held,
   written,
+  ringed,
   lifted,
   movable,
   handlers,
@@ -868,6 +873,8 @@ const Cell = memo(function Cell({
   held: boolean;
   /** A verb has just written this picture: a tick, for a moment. */
   written: boolean;
+  /** The open Sync door would write this picture. */
+  ringed: boolean;
   /** Carried elsewhere right now: its cell is left as a faint mark of where it was. */
   lifted: boolean;
   /** The host takes a carry: a press is armed for it. */
@@ -1071,6 +1078,7 @@ const Cell = memo(function Cell({
             {Icons.copy}
           </span>
         )}
+        {ringed && <span className="absolute inset-0 rounded-[inherit] ring-2 ring-inset ring-accent pointer-events-none" aria-hidden="true" />}
         {written && (
           <span
             className="absolute inset-0 grid place-items-center pointer-events-none animate-verb-tick motion-reduce:animate-none"

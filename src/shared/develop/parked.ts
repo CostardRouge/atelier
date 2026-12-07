@@ -29,18 +29,24 @@ import {
 import { straightMono } from './mixer';
 
 /** A group of the inspector that can be switched off at once — one fold. */
-export type DevelopGroupId = 'light' | 'tone' | 'colour' | 'whiteBalance' | 'curve' | 'levels' | 'mixer' | 'mono' | 'grading';
+export type DevelopGroupId = 'whiteBalance' | 'light' | 'tone' | 'presence' | 'curve' | 'levels' | 'mixer' | 'mono' | 'grading';
 
-/** Which fields each fold holds, in the column's order. */
+/**
+ * Which fields each fold holds, in the column's order (lab L2, 2026-12-07):
+ * ONE white balance — a RAW's kelvin and the relative pair every picture has —
+ * then the light, the tone, and Presence, which took Saturation and Vibrance
+ * when the Colour section went. Presence's other three bars live in the
+ * detail record and switch one by one (`render/detail.ts`).
+ */
 export const DEVELOP_GROUPS: ReadonlyArray<{ id: DevelopGroupId; keys: readonly ParkableKey[] }> = [
+  { id: 'whiteBalance', keys: ['rawWb', 'temperature', 'tint'] },
   { id: 'light', keys: ['exposure', 'brightness', 'contrast'] },
   { id: 'tone', keys: ['highlights', 'shadows', 'whites', 'blacks'] },
-  { id: 'colour', keys: ['temperature', 'tint', 'saturation', 'vibrance'] },
-  { id: 'whiteBalance', keys: ['rawWb'] },
-  { id: 'curve', keys: ['curves'] },
-  { id: 'levels', keys: ['levels'] },
+  { id: 'presence', keys: ['saturation', 'vibrance'] },
   { id: 'mixer', keys: ['mixer'] },
   { id: 'mono', keys: ['mono'] },
+  { id: 'curve', keys: ['curves'] },
+  { id: 'levels', keys: ['levels'] },
   { id: 'grading', keys: ['grading'] },
 ];
 
@@ -350,10 +356,10 @@ export function applyParkedVerb(
 
 /** A fold's name on screen — the inspector's own titles. */
 export const GROUP_TITLES: Readonly<Record<DevelopGroupId, string>> = {
+  whiteBalance: 'White balance',
   light: 'Light',
   tone: 'Tone',
-  colour: 'Colour',
-  whiteBalance: 'White balance',
+  presence: 'Presence',
   curve: 'Curve',
   levels: 'Levels',
   mixer: 'Colour mixer',
@@ -377,7 +383,7 @@ export interface HiddenChip {
 
 /**
  * What is switched off, as the pill names it: a fold of several sliders whose
- * every set one is off reads as the FOLD ("Colour"), the rest one chip per
+ * every set one is off reads as the FOLD ("Presence"), the rest one chip per
  * field, in the column's order.
  */
 export function hiddenChips(d: DevelopSettings | null | undefined): HiddenChip[] {
@@ -389,7 +395,8 @@ export function hiddenChips(d: DevelopSettings | null | undefined): HiddenChip[]
       out.push({ id: `g:${g.id}`, label: GROUP_TITLES[g.id], group: true, keys: off });
       continue;
     }
-    for (const k of off) out.push({ id: `k:${k}`, label: g.keys.length > 1 ? parkableTitle(k) : GROUP_TITLES[g.id], group: false, keys: [k] });
+    // A field that IS its fold (the curve, a RAW's kelvin balance) reads as the fold; a slider reads as itself.
+    for (const k of off) out.push({ id: `k:${k}`, label: g.keys.length > 1 && k !== 'rawWb' ? parkableTitle(k) : GROUP_TITLES[g.id], group: false, keys: [k] });
   }
   return out;
 }

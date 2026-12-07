@@ -54,51 +54,6 @@ const holds = (d: DetailSettings | null, keys: readonly Key[]) =>
   Boolean(d) && keys.some((k) => d![k] !== DEFAULT_DETAIL[k] || isDetailParked(d, k));
 
 
-const PRESENCE_HINT =
-  'Texture is local contrast at a small scale — pores, bark, fabric — and smooths them below zero. Clarity is the same at a large scale, on the midtones only, so shapes and clouds gain body while the ends are spared. Dehaze reads the haze from the darkest channel around each place and takes it out (or adds one below zero); a bright sky darkens with it, as haze removal does. All three look around the pixel, so their scale is a share of the picture — the stage and the file see the same thing.';
-
-const PRESENCE: readonly { key: Key; label: string }[] = [
-  { key: 'texture', label: 'Texture' },
-  { key: 'clarity', label: 'Clarity' },
-  { key: 'dehaze', label: 'Dehaze' },
-];
-
-/**
- * Presence — texture, clarity, dehaze — drawn on the ADJUST tab, where a
- * Lightroom hand looks for them, over the detail record they share
- * (`shared/render/presence.ts`).
- */
-export function PresencePanel({
-  value,
-  onChange,
-}: {
-  value: DetailSettings | null;
-  onChange: (detail: DetailSettings | null) => void;
-}) {
-  const keys = PRESENCE.map((p) => p.key);
-  return (
-    <DevelopFold
-      id="presence"
-      title="Presence"
-      info={<p>{PRESENCE_HINT}</p>}
-      marked={holds(value, keys)}
-      onReset={holds(value, keys) ? () => onChange(storedDetail(resetDetail(value, keys))) : undefined}
-    >
-      {PRESENCE.map(({ key, label }) => (
-        <RangeSlider
-          key={key}
-          label={label}
-          value={shownDetail(value, key)}
-          range={{ ...DETAIL_RANGES[key], unit: '' }}
-          onChange={(v) => onChange(storedDetail(writeDetail(value, key, v)))}
-          // The dot is a switch here too (E7): hiding parks the value.
-          toggle={{ off: isDetailParked(value, key), onToggle: () => onChange(storedDetail(toggleDetail(value, key))) }}
-        />
-      ))}
-    </DevelopFold>
-  );
-}
-
 const NOISE: readonly { key: Key; label: string }[] = [
   { key: 'luminance', label: 'Luminance' },
   { key: 'colour', label: 'Colour' },

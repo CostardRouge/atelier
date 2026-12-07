@@ -59,6 +59,30 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
   *From file* and *Quick export (previews)* on Export, *Making-of…*, *Magnified: Smooth / Pixels* in the zoom menu,
   the crop's gestures behind an ⓘ and a shortcut sheet that reads at a glance. Every new, import or copy sheet in
   the suite now asks *Save to* instead of *Keep on*.
+- **Develop: one Sync… door.** The word beside Paste (or ⇧⌘V, or *Sync…* in the selection bar) opens one panel
+  where you tick what goes — the ten sections, with a dot on those this picture has something in — choose who gets
+  it, and read exactly what will happen before the button: *Develop · Look → 12 pictures*. Two new targets beside
+  the selection and the other pictures shown: **Same light** and **Same camera and lens**, on rolls from a
+  connected Winnow. The band rings the pictures about to change. It replaces the ▾ beside Paste, the *Settings
+  of…* sheet and the four *Apply … to…* sections; a section's ⋯ has *Sync crop…*, *Sync border…*, *Sync look…*
+  for one section alone, and Look layers' ⋯ has *Reset look*.
+- Develop: syncing never resets. A ticked section the picture has nothing in is skipped, where the old sheet wrote
+  it as shot onto every target.
+- **Develop's Adjust tab follows a pass over a picture.** Right under Auto, a new **Start from** line holds your
+  presets and the picture's look — they were at the very bottom of the column — with the look's strength as a bar
+  beside them; choosing another look replaces it. Then one **White balance** (kelvin on a RAW, temperature and tint
+  elsewhere), Light, Tone, and **Presence** with five bars: Texture, Clarity, Dehaze, Vibrance, Saturation. The
+  Colour section is gone, and the mixer, curve, levels, grading, vignette, the look's layers and the camera profile
+  wait folded below, each saying what it holds. The Develop sheet of Trips and the Studio takes the same order.
+- Develop: the **grey picker** is in White balance, beside the sliders it sets, and **W** arms it; it is no longer
+  in Auto's menu. On a RAW, what it finds reads as an *Offset* under the tint, with its reset.
+- Develop: **B&W** is a switch on the mixer's header, there whether the section is open or folded.
+- **Keys and gestures reads at a glance.** Develop's sheet (`H` or `?`) is six groups side by side — Move, Zoom,
+  Compare, Edit, Select and send, Masks and repair — with every key drawn as a key and a few words beside it, where
+  it was one long grey column to scroll. Off a Mac the ⌘ keys read Ctrl. Under a finger it opens on **Gestures**,
+  what a hand does on the glass, with the keys one tap away. The Studio, Recap and Storytelling use the same sheet.
+- Develop: **Z** goes from the fit to 100 % and back, like a double-click, where it went one step closer; ⌘ = and
+  ⌘ − step the zoom.
 - Develop: the picture follows a slider as you drag it on a slower phone or tablet, where it used to wait for the
   drag to end — a step of a slider no longer redraws the whole editor around the picture.
 - Develop: a big roll opened for the first time stays responsive while its thumbnails fill in — they arrive a few at
@@ -68,6 +92,11 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 - The suite opens faster: the first download every page waits for is less than half its size (1.1 MB → 481 kB), the
   Winnow hand-off screen, the library's picker, the sign-in library and the Sources, Agents and Legal pages now
   fetched when they are used.
+
+### Removed
+
+- Develop: the *Settings of…* sheet, with its deliberate **Copy** of sections left as shot and its **Reset** of the
+  ticked sections. A section resets from its own ⋯ (the look now has one); layers are removed one by one.
 
 ### Fixed
 

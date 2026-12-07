@@ -136,9 +136,12 @@ describe('editorKeyAction', () => {
     expect(editorKeyAction(press({ key: "'" }))).toBeNull();
   });
 
-  it('copies and pastes on ⌘C / ⌘V alone — the shifted pair is a browser\'s (Arc copies the URL on ⌘⇧C)', () => {
+  it('copies and pastes on ⌘C / ⌘V alone — ⌘⇧C is a browser\'s (Arc copies the URL), ⇧⌘V opens the Sync door', () => {
     expect(editorKeyAction(press({ key: 'C', metaKey: true, shiftKey: true }))).toBeNull();
-    expect(editorKeyAction(press({ key: 'v', ctrlKey: true, shiftKey: true }))).toBeNull();
+    expect(editorKeyAction(press({ key: 'v', ctrlKey: true, shiftKey: true }))).toBe('sync');
+    expect(editorKeyAction(press({ key: 'V', metaKey: true, shiftKey: true }))).toBe('sync');
+    expect(editorKeyAction(press({ key: 'V', metaKey: true, shiftKey: true, repeat: true }))).toBeNull();
+    expect(editorKeyAction(press({ key: 'V', metaKey: true, shiftKey: true, targetTakesText: true, targetTypes: true }))).toBeNull();
     expect(editorKeyAction(press({ key: 'c', metaKey: true, hasSelection: true }))).toBeNull();
   });
 
@@ -382,5 +385,17 @@ describe('workbenchTabsFor', () => {
     expect(workbenchTabsFor(false)).toBe(WORKBENCH_TABS);
     expect(workbenchTabsFor(true).map((t) => t.id)).toEqual(['adjust', 'crop', 'export']);
     expect(workbenchTabsFor(true).map((t) => t.id)).toEqual(CLIP_TABS);
+  });
+});
+
+describe('W — the grey picker of White balance', () => {
+  it('arms it from any tab, never while typing, never with a chord', () => {
+    expect(editorKeyAction(press({ key: 'w' }))).toBe('grey');
+    expect(editorKeyAction(press({ key: 'W' }))).toBe('grey');
+    expect(editorKeyAction(press({ key: 'w', layersTab: true }))).toBe('grey');
+    expect(editorKeyAction(press({ key: 'w', targetTypes: true }))).toBeNull();
+    expect(editorKeyAction(press({ key: 'w', metaKey: true }))).toBeNull();
+    expect(editorKeyAction(press({ key: 'W', shiftKey: true }))).toBeNull();
+    expect(editorKeyAction(press({ key: 'w', repeat: true }))).toBeNull();
   });
 });
