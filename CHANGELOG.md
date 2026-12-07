@@ -26,6 +26,8 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 
 ### Changed
 
+- Develop: dragging the before/after divider and zooming or panning the picture follow the hand more closely on a
+  phone — the editor no longer redraws around the picture at every step, only once the hand rests.
 - **Develop's Auto no longer burns or saturates.** Auto tone now moves Exposure, Contrast, Whites and Blacks —
   the sliders you correct with — where it used to stretch Levels, which pushed colours through white and
   strengthened them. It reads the white point on the brightest colour channel, checks its answer on the picture
