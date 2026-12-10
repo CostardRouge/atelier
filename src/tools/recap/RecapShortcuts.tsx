@@ -10,8 +10,9 @@ const GROUPS: readonly ShortcutGroup[] = [
   {
     title: 'Playing',
     rows: [
-      { keys: '[Space]', what: 'play and pause — the recap as it will be exported' },
-      { keys: '[←] [→]', what: 'the page before, the page after' },
+      { keys: '[Space]', what: 'play and pause — from the slide shown' },
+      { keys: '[←] [→]', what: 'the page before, the page after — playing, the film jumps there' },
+      { keys: 'click a slide · a picture', what: 'playing, the film jumps to where it begins and plays on' },
       { keys: 'drag the time bar', what: 'scrub — Play then starts from there' },
     ],
   },
@@ -21,7 +22,7 @@ const GROUPS: readonly ShortcutGroup[] = [
       { keys: 'click · tap', what: 'select a place, a text or the background — the inspector follows' },
       { keys: 'drag a picture', what: 'onto another place to swap them, onto a slide of the strip to send it there' },
       { keys: 'drag the heading', what: 'move it' },
-      { keys: '[Delete]', what: 'empty the place in hand — in a carousel, one picture fewer' },
+      { keys: '[Delete]', what: 'paused, empty the place in hand on the slide shown — in a carousel, one picture fewer' },
       { keys: '[Esc]', what: 'let go of what is selected' },
     ],
   },

@@ -9,6 +9,17 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 
 ## [Unreleased]
 
+### Changed
+
+- Recap: Play starts from the slide shown instead of the film's beginning; while the film plays, a slide of the strip,
+  ← →, or a picture clicked on the stage jumps the film to where that slide begins and it keeps playing.
+
+### Fixed
+
+- Recap: Delete only removes the picture on the slide shown, and does nothing while the film plays — it could take
+  a picture held on another slide.
+- Recap: clicking a slide while the film played could make the stage flip between two slides without end.
+
 ## [1.16.0] - 2026-12-10 — Jet
 
 ### Added

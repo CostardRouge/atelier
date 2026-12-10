@@ -312,6 +312,25 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
   }, []);
   const filmRef = useRef(film);
   filmRef.current = film;
+  const playingRef = useRef(playing);
+  playingRef.current = playing;
+  const layoutRef = useRef(layout);
+  layoutRef.current = layout;
+  /** Where the film begins a page: its first second for the first (the opener with it), else the page's start — a picture's own first frame. */
+  const startOf = (p: number) => (p <= 0 ? 0 : (filmRef.current.pages[p]?.start ?? 0));
+  /** A moment the next Play starts from (the opener's button, a library track), or the running film jumps to. */
+  const playFrom = useRef<number | null>(null);
+  const jumpTo = useRef<number | null>(null);
+  /**
+   * Show a page. Paused, the stage rests on it and Play starts there; playing, the film JUMPS to where the page
+   * begins and keeps playing (his ask: a click on a picture while it plays is a seek, as in a video editor).
+   */
+  const goToPage = useCallback((p: number) => {
+    scrubbed.current = false;
+    peekOpener.current = false;
+    if (playingRef.current) jumpTo.current = startOf(p);
+    setPage(p);
+  }, []);
   const clipsRef = useRef(clips);
   clipsRef.current = clips;
   useEffect(() => {
@@ -324,14 +343,23 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
     }
     let raf = 0;
     let last = performance.now();
-    // Play starts the film from its beginning, unless the author scrubbed to a moment: then from there.
-    let now = scrubbed.current && clock.t < filmRef.current.total - 0.05 ? clock.t : 0;
+    // Play starts where the stage is: the moment scrubbed to, else the beginning of the page shown (the first page from
+    // the film's first second) — his ask: a slide clicked, then Play, plays from that slide, not from the start.
+    let now = playFrom.current ?? (scrubbed.current && clock.t < filmRef.current.total - 0.05 ? clock.t : startOf(pageNow.current));
+    playFrom.current = null;
+    jumpTo.current = null;
     scrubbed.current = false;
     soundRef.current.cue(ticksRef.current, now);
     const tick = () => {
       const at = performance.now();
       now += (at - last) / 1000;
       last = at;
+      // A slide or a picture clicked while it plays: the film jumps there and goes on.
+      if (jumpTo.current !== null) {
+        now = Math.max(0, Math.min(jumpTo.current, filmRef.current.total - 0.05));
+        jumpTo.current = null;
+        soundRef.current.cue(ticksRef.current, now);
+      }
       if (now >= filmRef.current.total) {
         now = 0;
         soundRef.current.cue(ticksRef.current, 0);
@@ -352,8 +380,7 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
   const playOpener = useCallback(() => {
     setPlaying(false);
     window.setTimeout(() => {
-      // Play starts at 0 when nothing was scrubbed.
-      scrubbed.current = false;
+      playFrom.current = 0;
       setPlaying(true);
     }, 0);
   }, []);
@@ -363,7 +390,7 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
     window.setTimeout(() => {
       soundRef.current.preview(over);
       if (!over) return;
-      scrubbed.current = false;
+      playFrom.current = 0;
       setPlaying(true);
     }, 0);
   }, []);
@@ -459,12 +486,14 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
   // ---- selection and the inspector ---------------------------------------------------
   const select = useCallback((s: Selection) => {
     leaveOpener();
+    // Playing, a picture clicked on the stage sends the film back to where it begins — the film plays on.
+    if (s?.kind === 'cell' && playingRef.current) goToPage(pageOfSlot(layoutRef.current, s.id));
     setSelection((cur) => (sameSelection(cur, s) && s?.kind === 'background' ? null : s));
     const to = tabOf(s);
     if (to) setTab(to);
     // A text clicked on the stage is the one the Text tab sets.
     if (s?.kind === 'text') setTextRole(styleRoleOfText(s.id));
-  }, [leaveOpener]);
+  }, [leaveOpener, goToPage]);
   const slot = selection?.kind === 'cell' ? (resolved.slots.find((s) => s.id === selection.id) ?? null) : null;
   // A slot picked from the inspector shows on its page — when the SELECTION changes, never on an edit (his report: every
   // setting changed sent the stage back to the first slide), and not when the page shown already holds it (a week's
@@ -472,15 +501,18 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
   const pageRef = useRef(page);
   pageRef.current = page;
   pageNow.current = page;
-  const layoutRef = useRef(layout);
-  layoutRef.current = layout;
   const selectedCell = selection?.kind === 'cell' ? selection.id : null;
+  // Only when the selection CHANGES: run again on a pause, it pulled the stage back to a cell held earlier and fought the
+  // slide just clicked — the stage flickered between the two pages without end (his report).
+  const selectionWas = useRef(selectedCell);
   useEffect(() => {
-    if (!selectedCell || playing) return;
+    if (selectionWas.current === selectedCell) return;
+    selectionWas.current = selectedCell;
+    if (!selectedCell || playingRef.current) return;
     const shown = layoutRef.current.pages[pageRef.current];
     if (shown?.parts.some((p) => p.kind === 'cell' && p.id === selectedCell)) return;
     setPage(pageOfSlot(layoutRef.current, selectedCell));
-  }, [selectedCell, playing]);
+  }, [selectedCell]);
 
   // The Pictures tab follows the slide on the stage (lab 17, part II): on a carousel slide the tab holds one of ITS
   // pictures — the one in hand if it is there, else its first — so the card and the day chooser speak of that slide.
@@ -493,21 +525,18 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
   selectedRef.current = selectedCell;
   const heldPage = useRef(page);
   useEffect(() => {
-    if (heldPage.current === page) return;
+    // Playing, the hold waits: on the pause it follows the page the film stopped on.
+    if (playing || heldPage.current === page) return;
     heldPage.current = page;
     const cell = selectedRef.current;
-    if (tab !== 'pictures' || playing || !firstOnPage || cell === null) return;
+    if (tab !== 'pictures' || !firstOnPage || cell === null) return;
     if (!layoutRef.current.pages[page]?.parts.some((p) => p.kind === 'cell' && p.id === cell)) setSelection({ kind: 'cell', id: firstOnPage });
   }, [tab, page, firstOnPage, playing]);
 
   // ---- the keys (`editor-keys.ts` decides who owns a press; `RecapShortcuts` lists them) ----
   const [keysOpen, setKeysOpen] = useState(false);
-  const stepPage = (by: number) => {
-    scrubbed.current = false;
-    peekOpener.current = false;
-    setPlaying(false);
-    setPage((p) => Math.max(0, Math.min(pageCount - 1, p + by)));
-  };
+  /** ← → : the page before or after — playing, the film jumps there and plays on. */
+  const stepPage = (by: number) => goToPage(Math.max(0, Math.min(pageCount - 1, pageNow.current + by)));
   useEditorKeys((k) => {
     if (isHelpKey(k)) {
       setKeysOpen((o) => !o);
@@ -543,8 +572,11 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
         return true;
       case 'delete': {
         // The inspector's own verb for the place in hand: one fewer in a carousel, an empty place elsewhere.
+        // Only the picture SEEN: paused, and on the page the stage shows — never a cell held on another page (his
+        // report: Delete seemed to remove pictures at random after the film had played on).
         const pic = slot?.picture;
-        if (!slot || !pic) return false;
+        if (!slot || !pic || playing) return false;
+        if (!layout.pages[Math.min(page, pageCount - 1)]?.parts.some((p) => p.kind === 'cell' && p.id === slot.id)) return false;
         if (slot.flow) change((d) => withRemoved(d, resolved, pic.key));
         else change((d) => withCleared(d, slot.id));
         return true;
@@ -1145,17 +1177,19 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
   // The strip's current slide is the opener's only while the playhead is in it: read off the clock, re-rendered when it flips.
   const openerNow = useClockSelect(clock, (c) => openerSlide && inOpener(film, c.t));
   const showSlide = (s: CarouselSlide) => {
-    scrubbed.current = false;
-    peekOpener.current = false;
-    setPlaying(false);
-    if (s.kind === 'page') setPage(s.page);
+    // Playing, a slide clicked is a seek: the film jumps to where that slide begins and plays on.
+    if (s.kind === 'page') goToPage(s.page);
     else if (s.kind === 'opener') {
+      if (playingRef.current) {
+        jumpTo.current = 0;
+        return;
+      }
       // The opener's slide is its last frame: the stage stops there.
       peekAtOpener();
       setT(Math.max(0, (film.lead ?? 0) - 0.02));
     } else {
       // A clip's slide is its cell's clip, whole: shown where the cell is, the cell in hand.
-      setPage(pageOfSlot(layout, s.slot));
+      goToPage(pageOfSlot(layout, s.slot));
       select({ kind: 'cell', id: s.slot });
     }
   };
