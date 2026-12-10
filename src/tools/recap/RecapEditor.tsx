@@ -23,7 +23,7 @@ import { PAINT_FONTS, paintRecap, type Drawable, type PaintSources } from '../..
 import { DEFAULT_FRAME, isDefaultFrame, type Frame } from '../../shared/recap/recap-frame';
 import { backgroundChoices, type ClipChoice } from '../../shared/recap/recap-clips';
 import ClipDrawer from './ClipDrawer';
-import { withJoined, withRemoved, withSwappedFlow } from '../../shared/recap/recap-selection';
+import { heldAssets, withJoined, withRemoved, withSwappedFlow } from '../../shared/recap/recap-selection';
 import StyleSection from './StyleSection';
 import { backgroundPicture, resolveRecap, templateDays, type DeviceAliases } from '../../shared/recap/recap-slots';
 import { todayIso } from '../../shared/roadtrip/trip-days';
@@ -628,7 +628,8 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
 
   const pickerHost = useMemo<PickerHost | null>(() => {
     if (!instance) return null;
-    const held = new Set(doc.pictures.filter((p) => p.instance === instance).map((p) => p.asset));
+    // Held = what the recap SHOWS, never its pool: an auto-filled month would leave nothing of it to tick.
+    const held = heldAssets(doc.pictures, resolved, instance);
     const span = doc.range ?? (resolved.slots.length ? { from: resolved.slots.find((s) => s.day)?.day ?? doc.anchor, to: [...resolved.slots].reverse().find((s) => s.day)?.day ?? doc.anchor } : null);
     // A cell in hand: the picker is FOR it — opened on the recap's days as usual (another day a click away), any picture
     // may be ticked (one already in the recap, one of another day: his ask, an empty day must be fillable), and the first
@@ -661,7 +662,7 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
         },
       ],
     };
-  }, [instance, doc.pictures, doc.range, doc.anchor, doc.title, resolved.slots, change, selection]);
+  }, [instance, doc.pictures, doc.range, doc.anchor, doc.title, resolved, change, selection]);
 
   const setAlias = useCallback((model: string, name: string) => {
     setAliases((a) => {

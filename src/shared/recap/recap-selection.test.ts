@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRecapDoc, withPictures, withRecap, type RecapPicture } from './recap-doc';
 import { carouselReport } from './recap-carousel';
-import { carouselCount, flowKeys, replaceCandidates, withCount, withJoined, withMovedFlow, withRemoved, withReplaced, withRestored, withRuleAgain, withSwappedFlow } from './recap-selection';
+import { carouselCount, flowKeys, heldAssets, replaceCandidates, withCount, withJoined, withMovedFlow, withRemoved, withReplaced, withRestored, withRuleAgain, withSwappedFlow } from './recap-selection';
 import { resolveRecap } from './recap-slots';
 
 const pic = (i: number, extra: Partial<RecapPicture> = {}): RecapPicture => ({
@@ -145,5 +145,20 @@ describe('the number of pictures (his ask, 2026-11-06)', () => {
     // Outside the days: the pool only.
     const far = pic(31, { day: '2025-01-01' });
     expect(withJoined(withPictures(doc, [far]), [far.key], 3).carousel.chosen).toBeNull();
+  });
+});
+
+describe('what the picker draws as held', () => {
+  it('is what the recap shows, never the whole pool', () => {
+    const doc = dump(Array.from({ length: 20 }, (_, i) => pic(i)), 5);
+    const r = resolveRecap(doc);
+    const held = heldAssets(doc.pictures, r, 'nas');
+    expect(held.size).toBe(5);
+    expect([...held].sort((a, b) => a - b)).toEqual(flowKeys(r).map((k) => doc.pictures.find((p) => p.key === k)!.asset!).sort((a, b) => a - b));
+    // Another instance holds nothing here.
+    expect(heldAssets(doc.pictures, r, 'other').size).toBe(0);
+    // A pooled picture is not held, so the picker lets it be ticked — and ticking it joins.
+    const pooled = doc.pictures.find((p) => !held.has(p.asset!))!;
+    expect(withJoined(doc, [pooled.key], 2).carousel.chosen).toContain(pooled.key);
   });
 });

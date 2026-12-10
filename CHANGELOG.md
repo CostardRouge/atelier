@@ -16,6 +16,11 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
   on, and past 100 % holds back before anything burns. Your last Amount is the next Auto's on this device, *Auto on
   each* included; the bar says it when it is not 100 %.
 
+### Fixed
+
+- Recap: *Add from Winnow* no longer greys out every picture of the recap's own month as «in this recap». Only
+  the pictures the recap shows are held; any other picture of its days can be ticked and joins the carousel.
+
 ## [1.15.0] - 2026-12-07 — Ivory
 
 ### Added

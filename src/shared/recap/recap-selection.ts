@@ -214,3 +214,17 @@ export function withJoined(doc: RecapDoc, keys: readonly string[], now: number =
     now,
   );
 }
+
+/**
+ * What the Winnow picker draws as HELD («in this recap») for one instance:
+ * the assets the recap SHOWS — a place's picture, the carousel's — never the
+ * whole pool. The pool is every reference the rule may read (a month auto-
+ * filled is the whole month); drawing it held left nothing of the recap's own
+ * days to tick (study 2026-12-10, `docs/recap-picking-study.md` §2).
+ */
+export function heldAssets(pictures: readonly RecapPicture[], resolved: ResolvedRecap, instance: string): Set<number> {
+  const shown = new Set(resolved.slots.flatMap((s) => (s.picture ? [s.picture.key] : [])));
+  const held = new Set<number>();
+  for (const p of pictures) if (p.instance === instance && p.asset != null && shown.has(p.key)) held.add(p.asset);
+  return held;
+}
