@@ -20,6 +20,8 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 - Recap: a photo dump or The Sheets can be **Chosen by me** when you make it — the rule picks nothing, the
   Winnow picker opens with the recap, and it reopens on the folder your pictures came from. *Choose them
   myself…* under *In the carousel* does the same for a recap the rule filled.
+- Winnow picker: in time order, a busy day is cut into **moments** — a shoot, a walk, an evening — each under
+  a heading with its hours, its place and its count. Tick the heading to take the whole moment.
 
 ### Fixed
 

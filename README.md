@@ -4207,7 +4207,9 @@ Winnow's paths, with a filter that takes any words of a name, a month or a body
 (`nov 26`, `dji`), the five folders you opened last, and three views — Columns
 with a preview of the folder at the end, a List that unfolds, Icons with each
 folder's covers — each folder with a small ring of how much of it is sorted in
-Winnow (a phone gets it as a sheet, one level per screen). Every tile wears
+Winnow (a phone gets it as a sheet, one level per screen). In time order, a
+busy day is cut into **moments** where it pauses — each under a heading with
+its hours, its place and its count, whose box ticks the whole moment. Every tile wears
 Winnow's verdict, a rail
 of filters with their counts (Incoming · Gallery · All, verdict, stars, type,
 flight log, extension, body, tags, no final yet, not in the library), tick verbs over what

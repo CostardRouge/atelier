@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type Ref } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, type Ref } from 'react';
 import {
   listsBurstFrames,
   searchPaging,
@@ -40,6 +40,8 @@ import type { FlightTrack } from './flight-track';
 import SpanPicker from './SpanPicker';
 import { dayHeading, dayRuns, openingSpan, rowDay, spanChunks, spanDays, spanMonths, spanPresets, type SpanChunk } from './span';
 import { nextParts, partOf, type PartState } from './span-queue';
+import { momentHours, momentRuns, type Moment } from './moments';
+import { localWallMs } from '../capture-moment';
 import PickerTile, { type PileBadge } from './PickerTile';
 import {
   activeFacets,
@@ -866,6 +868,34 @@ export default function WinnowPicker({
     const rowsN = Math.ceil(n / cell.cols);
     return rowsN ? rowsN * cell.row + (rowsN - 1) * cell.gap + cell.pad : 0;
   };
+  // MOMENTS (`moments.ts`): in time order, a busy day is cut at its pauses, each run under a heading that ticks it.
+  const byTime = sort === 'time' && !rankKey;
+  const momentsOf = useCallback(
+    (list: PickItem[]): Moment<PickItem>[] =>
+      byTime ? momentRuns(list, (it) => localWallMs(it.row), (it) => it.row.place_poi || it.row.place_city || null) : [{ items: list, from: null, to: null, place: null }],
+    [byTime],
+  );
+  // A span's days, cut once per list — the virtual grid sizes its unmounted days from them.
+  const momentsByDay = useMemo(() => {
+    const m = new Map<string, Moment<PickItem>[]>();
+    for (const [d, list] of byDay) m.set(d, momentsOf(list));
+    return m;
+  }, [byDay, momentsOf]);
+  const coarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
+  // A heading's height: 28 px, 44 under a finger (`frontend.md`, 44 px targets).
+  const momentHead = coarse ? 44 : 28;
+  const momentsHeight = (ms: readonly Moment<PickItem>[], n: number) =>
+    ms.length < 2 ? blockHeight(n) : ms.reduce((h, m, i) => h + momentHead + blockHeight(m.items.length) + (i ? 8 : 0), 0);
+  // A moment's heading ticks every free picture in it, in its order; all ticked, it unticks them.
+  const tickMoment = (free: readonly PickItem[], all: boolean) =>
+    setTicked((cur) => {
+      const next = new Set(cur);
+      for (const it of free) {
+        if (all) next.delete(it.id);
+        else next.add(it.id);
+      }
+      return next;
+    });
   // Which sections are near the view: those mount tiles, and their parts are wanted.
   const daysKey = spanDayList.map((d) => d.date).join(',');
   useEffect(() => {
@@ -1373,6 +1403,49 @@ export default function WinnowPicker({
                         </Fragment>
                       );
                     });
+                  // A day's tiles, cut into moments when it has several: a heading over each run.
+                  const momentBlocks = (ms: readonly Moment<PickItem>[], list: PickItem[], tail: ReactNode = null) => {
+                    if (ms.length < 2)
+                      return (
+                        <ul className={grid}>
+                          {cells(list)}
+                          {tail}
+                        </ul>
+                      );
+                    return ms.map((m, i) => {
+                      const free = m.items.filter((it) => !it.held);
+                      const on = free.reduce((n, it) => n + (ticked.has(it.id) ? 1 : 0), 0);
+                      const all = free.length > 0 && on === free.length;
+                      const hours = momentHours(m);
+                      return (
+                        <Fragment key={`${m.items[0]?.id ?? i}`}>
+                          <button
+                            type="button"
+                            role="checkbox"
+                            aria-checked={all ? true : on ? 'mixed' : false}
+                            disabled={!free.length}
+                            onClick={() => tickMoment(free, all)}
+                            title={!free.length ? `Every picture of this moment is ${host.heldLabel}` : all ? 'Untick this moment' : `Tick this moment — its ${free.length} picture${free.length === 1 ? '' : 's'}`}
+                            className={`w-full h-7 pointer-coarse:h-11 ${i ? 'mt-2' : ''} px-1 flex items-center gap-2 border-0 bg-transparent text-left text-2xs text-ink cursor-pointer disabled:cursor-default hover:text-accent-ink`}
+                          >
+                            <span
+                              aria-hidden="true"
+                              className={`flex-none w-3.5 h-3.5 inline-flex items-center justify-center rounded-[3px] border text-3xs leading-none ${all || on ? 'bg-accent border-accent text-paper' : 'border-line-strong'}`}
+                            >
+                              {all ? '✓' : on ? '–' : ''}
+                            </span>
+                            {hours && <span className="font-mono tabular-nums">{hours}</span>}
+                            {m.place && <span className="min-w-0 truncate">{hours ? '· ' : ''}{m.place}</span>}
+                            <span className="font-mono text-muted tabular-nums">· {m.items.length}</span>
+                          </button>
+                          <ul className={grid}>
+                            {cells(m.items)}
+                            {i === ms.length - 1 && tail}
+                          </ul>
+                        </Fragment>
+                      );
+                    });
+                  };
                   if (virtual) {
                     // Every counted day, at its real height: tiles near the view, a spacer
                     // (grey while its part is on its way) everywhere else.
@@ -1395,12 +1468,12 @@ export default function WinnowPicker({
                                 </span>
                               </h3>
                               {done && near ? (
-                                <ul className={grid}>{cells(its)}</ul>
+                                momentBlocks(momentsByDay.get(d.date) ?? [], its)
                               ) : (
                                 <div
                                   aria-hidden="true"
                                   className={done ? '' : 'rounded-paper bg-paper-2 animate-pulse motion-reduce:animate-none'}
-                                  style={{ height: blockHeight(n) }}
+                                  style={{ height: done ? momentsHeight(momentsByDay.get(d.date) ?? [], n) : blockHeight(n) }}
                                 />
                               )}
                             </section>
@@ -1429,7 +1502,10 @@ export default function WinnowPicker({
                     );
                   }
                   if (!grouped) {
-                    return (
+                    // One day in time order: its moments; ranked or by stars, one grid.
+                    return scope === 'day' && byTime ? (
+                      momentBlocks(momentsOf(batch), batch, more)
+                    ) : (
                       <ul className={grid}>
                         {cells(batch)}
                         {more}
@@ -1443,10 +1519,7 @@ export default function WinnowPicker({
                         {run.day ? dayHeading(run.day) : 'No date'}
                         <span className="font-mono text-3xs font-normal text-muted tabular-nums">{run.items.length} media</span>
                       </h3>
-                      <ul className={grid}>
-                        {cells(run.items)}
-                        {k === runs.length - 1 && more}
-                      </ul>
+                      {momentBlocks(momentsOf(run.items), run.items, k === runs.length - 1 ? more : null)}
                     </section>
                   ));
                 })()
