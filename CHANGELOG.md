@@ -9,6 +9,8 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 
 ## [Unreleased]
 
+## [1.16.1] - 2026-12-10 — Jet
+
 ### Changed
 
 - Recap: a new Nest moves with the **Smooth** easing by default (Snap before); a Nest already made keeps its own.
