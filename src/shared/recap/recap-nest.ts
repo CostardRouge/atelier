@@ -79,7 +79,7 @@ export const DEFAULT_NEST: RecapNest = {
   direction: 'pull',
   move: 0.85,
   hold: 0.25,
-  ease: 'expo',
+  ease: 'smooth',
   loop: true,
   size: 14,
   opacity: 100,

@@ -11,6 +11,7 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 
 ### Changed
 
+- Recap: a new Nest moves with the **Smooth** easing by default (Snap before); a Nest already made keeps its own.
 - Recap: Play starts from the slide shown instead of the film's beginning; while the film plays, a slide of the strip,
   ← →, or a picture clicked on the stage jumps the film to where that slide begins and it keeps playing.
 
