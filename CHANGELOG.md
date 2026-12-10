@@ -9,6 +9,8 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 
 ## [Unreleased]
 
+## [1.16.0] - 2026-12-10 — Jet
+
 ### Added
 
 - Develop: Auto has an **Amount**, at the top of its ▾ menu while a verb is lit — from 0 % (the picture before
