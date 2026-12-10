@@ -41,7 +41,23 @@ interface Thumbs {
  * place). The first correction freezes the selection; «Let the rule choose
  * again» unfreezes it. A burst's ×n picks its frame; the bench brings one back.
  */
-export function CarouselSection({ doc, resolved, change, thumbs, favourites = false }: { doc: RecapDoc; resolved: ResolvedRecap; change: Change; thumbs: Thumbs; /** The connected Winnow knows the ♥ (#355), or the pool carries one. */ favourites?: boolean }) {
+export function CarouselSection({
+  doc,
+  resolved,
+  change,
+  thumbs,
+  favourites = false,
+  onChoose = null,
+}: {
+  doc: RecapDoc;
+  resolved: ResolvedRecap;
+  change: Change;
+  thumbs: Thumbs;
+  /** The connected Winnow knows the ♥ (#355), or the pool carries one. */
+  favourites?: boolean;
+  /** Opens the Winnow picker to choose the carousel by hand; null with no Winnow. */
+  onChoose?: (() => void) | null;
+}) {
   const c = doc.carousel;
   // A dump and a sheet ARE their highlights: their tray, no «after the first slide».
   const dump = doc.template === 'dump' || doc.template === 'sheets';
@@ -127,8 +143,9 @@ export function CarouselSection({ doc, resolved, change, thumbs, favourites = fa
           />
         )}
         {/* The number of pictures, where they are chosen (his ask): the same row as Layout's. */}
-        {(dump || c.after === 'highlights') && <CountRow doc={doc} change={change} label={dump ? 'Pictures' : 'Highlights'} />}
-        {shows && (
+        {/* Chosen by hand, the number is his ticks'. */}
+        {(dump || c.after === 'highlights') && !c.byHand && <CountRow doc={doc} change={change} label={dump ? 'Pictures' : 'Highlights'} />}
+        {shows && !c.byHand && (
           <div className="flex flex-col gap-1.5">
             <Segmented
               size="sm"
@@ -162,11 +179,36 @@ export function CarouselSection({ doc, resolved, change, thumbs, favourites = fa
             )}
           </div>
         )}
+        {/* The door to choosing by hand; chosen by hand and still empty, what to do. */}
+        {shows && (onChoose || (c.byHand && !flow.length)) && (
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            {c.byHand && !flow.length ? (
+              <span className="text-xs text-muted">{onChoose ? 'Nothing yet — tick them in Winnow, in the order they play.' : 'Nothing yet — connect a Winnow on Sources, or add your files.'}</span>
+            ) : null}
+            <span className="flex items-center gap-3 ml-auto">
+              {c.byHand && !flow.length && (
+                <button type="button" onClick={() => change((d) => withRuleAgain(d))} className="text-2xs text-accent-ink underline-offset-2 hover:underline" title="The rule chooses the best of the period again">
+                  Let the rule choose
+                </button>
+              )}
+              {onChoose && (
+                <button
+                  type="button"
+                  onClick={onChoose}
+                  className="text-2xs text-accent-ink underline-offset-2 hover:underline"
+                  title={c.byHand ? 'Tick the pictures in Winnow — «Use these» makes them the carousel, in the order you ticked them' : 'Tick the pictures yourself in Winnow — they replace the rule’s choice, in the order you tick them'}
+                >
+                  {c.byHand ? 'Choose in Winnow…' : 'Choose them myself…'}
+                </button>
+              )}
+            </span>
+          </div>
+        )}
         {shows && flow.length > 0 && (
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between gap-2">
               <span className={legend} title="Drag a picture onto another to swap them, or onto its edge to put it before or after it">
-                {frozen ? 'Your selection' : 'Chosen by the rule'} · {flow.length}
+                {c.byHand ? 'Chosen by you' : frozen ? 'Your selection' : 'Chosen by the rule'} · {flow.length}
               </span>
               {frozen && (
                 <button

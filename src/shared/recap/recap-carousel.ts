@@ -65,14 +65,37 @@ export interface RecapCarousel {
   slideCells: Record<string, Partial<CellWords>>;
   /** The running head also says the slide's days in the highlights' format («NOVEMBER · 3 – 8 NOV · 2/4»). */
   headDates: boolean;
+  /**
+   * Chosen BY HAND (the picking study's commit 3): the rule picks nothing —
+   * the carousel is what he ticked in the Winnow picker (`chosen`, an empty
+   * list until then) and the picker opens on it. «Let the rule choose again»
+   * turns it off.
+   */
+  byHand: boolean;
+  /** The Winnow folder his ticks came from, so the picker re-opens on it. */
+  pickedFrom: PickedFrom | null;
 }
+
+/** A Winnow folder (an import session) on one instance. */
+export interface PickedFrom {
+  instance: string;
+  session: number;
+}
+
+const readPickedFrom = (v: unknown): PickedFrom | null => {
+  if (!v || typeof v !== 'object') return null;
+  const r = v as Record<string, unknown>;
+  return typeof r.instance === 'string' && r.instance && r.instance.length <= 200 && typeof r.session === 'number' && Number.isInteger(r.session) && r.session > 0
+    ? { instance: r.instance, session: r.session }
+    : null;
+};
 
 export const MAX_HIGHLIGHTS = 60;
 
 export function defaultCarousel(template: RecapTemplate): RecapCarousel {
   // A NEW month's highlights say their date «10 Nov» (Q1); a recap made before keeps what it printed (`readCarousel`).
   const cells: Partial<CellWords> = template === 'month' ? { date: 'dMon' } : {};
-  return { after: template === 'month' ? 'highlights' : 'none', highlights: 8, rules: readPictureRules(null), picksOnly: null, chosen: null, left: [], burstPick: {}, layouts: {}, order: null, titles: 'first', cells, slideCells: {}, headDates: false };
+  return { after: template === 'month' ? 'highlights' : 'none', highlights: 8, rules: readPictureRules(null), picksOnly: null, chosen: null, left: [], burstPick: {}, layouts: {}, order: null, titles: 'first', cells, slideCells: {}, headDates: false, byHand: false, pickedFrom: null };
 }
 
 const strings = (v: unknown, max: number): string[] => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && x.length > 0 && x.length <= 400))].slice(0, max) : []);
@@ -116,6 +139,8 @@ export function readCarousel(raw: unknown, template: RecapTemplate): RecapCarous
       return out;
     })(),
     headDates: r.headDates === true,
+    byHand: r.byHand === true,
+    pickedFrom: readPickedFrom(r.pickedFrom),
   };
 }
 

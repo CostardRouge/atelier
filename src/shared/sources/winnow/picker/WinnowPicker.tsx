@@ -176,14 +176,14 @@ export default function WinnowPicker({
   // knows what the person is looking at. The folder, the last span, the half
   // (unless the host names one) and the rail come back from the last sitting
   // on this instance.
-  const [scope, setScope] = useState<Scope>(host.start.scope === 'span' ? 'span' : 'day');
+  const [scope, setScope] = useState<Scope>(host.start.scope === 'span' ? 'span' : host.start.scope === 'session' && host.start.sessionId != null ? 'session' : 'day');
   const [day, setDay] = useState(host.start.day);
   const today = todayIso();
   const [span, setSpan] = useState(() => openingSpan(host.start.day, today, host.start.span, remembered?.span));
   const [half, setHalf] = useState<LibraryHalf | null>(() =>
     host.start.half !== undefined ? host.start.half : (remembered?.filter.half ?? null),
   );
-  const [sessionId, setSessionId] = useState<number | null>(remembered?.sessionId ?? null);
+  const [sessionId, setSessionId] = useState<number | null>(host.start.scope === 'session' && host.start.sessionId != null ? host.start.sessionId : (remembered?.sessionId ?? null));
   const [recentFolders, setRecentFolders] = useState<number[]>(remembered?.recentFolders ?? []);
   const [facets, setFacets] = useState<PickFacets>(remembered?.facets ?? DEFAULT_FACETS);
   const [sort, setSort] = useState<PickSort>(remembered?.sort ?? 'time');

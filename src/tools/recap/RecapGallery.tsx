@@ -306,7 +306,7 @@ export default function RecapGallery({ openRecapId, onOpen }: { openRecapId: str
       setAsking(null);
       setNotice(null);
       // From the template's style kept on this device, when there is one.
-      let doc = await styled(createRecapDoc(choice.template, choice.sourceId, { anchor: choice.anchor }));
+      let doc = await styled(createRecapDoc(choice.template, choice.sourceId, { anchor: choice.anchor, byHand: choice.byHand }));
       if (choice.range) doc = withRecap(doc, { range: choice.range });
       doc = { ...doc, title: uniqueDocName(defaultTitle(doc), namesIn(choice.sourceId)) };
       if (await createOn(doc, 'created')) onOpen(doc);

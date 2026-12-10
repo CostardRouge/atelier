@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { createRecapDoc, withPictures, withRecap, type RecapPicture } from './recap-doc';
+import { createRecapDoc, readRecapDoc, withPictures, withRecap, type RecapPicture } from './recap-doc';
 import { carouselReport } from './recap-carousel';
-import { carouselCount, flowKeys, heldAssets, withHandPicked, replaceCandidates, withCount, withJoined, withMovedFlow, withRemoved, withReplaced, withRestored, withRuleAgain, withSwappedFlow } from './recap-selection';
+import { carouselCount, flowKeys, heldAssets, oneFolder, withHandPicked, replaceCandidates, withCount, withJoined, withMovedFlow, withRemoved, withReplaced, withRestored, withRuleAgain, withSwappedFlow } from './recap-selection';
 import { resolveRecap } from './recap-slots';
 
 const pic = (i: number, extra: Partial<RecapPicture> = {}): RecapPicture => ({
@@ -204,5 +204,43 @@ describe('the ticks become the carousel («Use these N»)', () => {
     const next = withHandPicked(month, ['p1', 'p51', 'p9', 'p50'], 2);
     expect(next.carousel.chosen).toEqual(['p1', 'p51', 'p9', 'p50'].filter((k) => !onPage.has(k)));
     expect(next.carousel.highlights).toBe(next.carousel.chosen!.length);
+  });
+});
+
+describe('a carousel chosen by hand', () => {
+  const twenty = Array.from({ length: 20 }, (_, i) => pic(i));
+
+  it('starts empty, the rule choosing nothing, and keeps that through a save', () => {
+    let doc = createRecapDoc('dump', 'local', { anchor: '2026-10-01', now: 1, byHand: true });
+    doc = withRecap(withPictures(doc, twenty), { range: { from: '2026-10-01', to: '2026-10-31' } });
+    expect(doc.carousel.byHand).toBe(true);
+    expect(flowKeys(resolveRecap(doc))).toEqual([]);
+    const back = readRecapDoc(JSON.parse(JSON.stringify(doc)), 'local')!;
+    expect(back.carousel.byHand).toBe(true);
+    expect(back.carousel.chosen).toEqual([]);
+    // A template with no carousel of pictures is never by hand.
+    expect(createRecapDoc('week', 'local', { now: 1, byHand: true }).carousel.byHand).toBe(false);
+  });
+
+  it('his ticks fill it and remember their folder; the rule again turns it off', () => {
+    const doc = dump(twenty, 6);
+    const picked = withHandPicked(doc, ['p4', 'p2'], 2, { instance: 'nas', session: 7 });
+    expect(picked.carousel.byHand).toBe(true);
+    expect(picked.carousel.pickedFrom).toEqual({ instance: 'nas', session: 7 });
+    const back = readRecapDoc(JSON.parse(JSON.stringify(picked)), 'local')!;
+    expect(back.carousel.pickedFrom).toEqual({ instance: 'nas', session: 7 });
+    // Ticks from several folders keep the folder he had.
+    expect(withHandPicked(picked, ['p5'], 3, null).carousel.pickedFrom).toEqual({ instance: 'nas', session: 7 });
+    const ruled = withRuleAgain(picked, 4);
+    expect(ruled.carousel.byHand).toBe(false);
+    // The rule picks again, as many as he had.
+    expect(flowKeys(resolveRecap(ruled))).toHaveLength(ruled.count);
+  });
+
+  it('names one folder only when every tick came from it', () => {
+    expect(oneFolder([7, 7, 7])).toBe(7);
+    expect(oneFolder([7, 8])).toBeNull();
+    expect(oneFolder([7, null])).toBeNull();
+    expect(oneFolder([])).toBeNull();
   });
 });

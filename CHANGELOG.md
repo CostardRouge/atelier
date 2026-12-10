@@ -17,6 +17,9 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
   each* included; the bar says it when it is not 100 %.
 - Recap: the Winnow picker's **Use these N** makes the pictures you ticked the recap's carousel — exactly
   those, in the order you ticked them. A photo dump's period widens to their days when they run past it.
+- Recap: a photo dump or The Sheets can be **Chosen by me** when you make it — the rule picks nothing, the
+  Winnow picker opens with the recap, and it reopens on the folder your pictures came from. *Choose them
+  myself…* under *In the carousel* does the same for a recap the rule filled.
 
 ### Fixed
 

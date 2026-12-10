@@ -23,7 +23,7 @@ import { PAINT_FONTS, paintRecap, type Drawable, type PaintSources } from '../..
 import { DEFAULT_FRAME, isDefaultFrame, type Frame } from '../../shared/recap/recap-frame';
 import { backgroundChoices, type ClipChoice } from '../../shared/recap/recap-clips';
 import ClipDrawer from './ClipDrawer';
-import { countMax, hasCarouselPictures, heldAssets, withHandPicked, withJoined, withRemoved, withSwappedFlow } from '../../shared/recap/recap-selection';
+import { countMax, hasCarouselPictures, heldAssets, oneFolder, withHandPicked, withJoined, withRemoved, withSwappedFlow } from '../../shared/recap/recap-selection';
 import StyleSection from './StyleSection';
 import { backgroundPicture, resolveRecap, templateDays, type DeviceAliases } from '../../shared/recap/recap-slots';
 import { todayIso } from '../../shared/roadtrip/trip-days';
@@ -143,6 +143,8 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
   const [notice, setNotice] = useState<string | null>(null);
   const [filling, setFilling] = useState(false);
   const [picking, setPicking] = useState(false);
+  // Opened to choose the carousel by hand («Choose them myself…»): «Use these N» is its primary, as on a recap chosen by hand.
+  const [pickingHand, setPickingHand] = useState(false);
   const [developing, setDeveloping] = useState<string | null>(null);
   const [guides, setGuides] = useState(true);
   const [aliases, setAliases] = useState<DeviceAliases>({});
@@ -629,6 +631,9 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
   // «Use these N» is offered where the recap draws a carousel of pictures — the ticks become it (`withHandPicked`).
   const carouselRecap = hasCarouselPictures(doc);
   const carouselMost = countMax(doc);
+  const byHand = carouselRecap && (doc.carousel.byHand || pickingHand);
+  // The folder his ticks came from, on THIS instance: the picker re-opens on it.
+  const pickedFolder = doc.carousel.pickedFrom?.instance === instance ? doc.carousel.pickedFrom.session : null;
   const pickerHost = useMemo<PickerHost | null>(() => {
     if (!instance) return null;
     // Held = what the recap SHOWS, never its pool: an auto-filled month would leave nothing of it to tick.
@@ -638,49 +643,60 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
     // may be ticked (one already in the recap, one of another day: his ask, an empty day must be fillable), and the first
     // ticked lands on it.
     const target = selection?.kind === 'cell' ? (resolved.slots.find((s) => s.id === selection.id) ?? null) : null;
+    const use = {
+      key: 'use',
+      label: (n: number) => (n ? `Use these ${Math.min(n, carouselMost).toLocaleString()}` : 'Use these'),
+      enabled: (rows: readonly WinnowAssetRow[]) => rows.length > 0,
+      run: async (rows: WinnowAssetRow[]) => {
+        const pics = rows.map((r) => pictureOfRow(r, instance));
+        const folder = oneFolder(rows.map((r) => r.session_id));
+        // Ticked by hand: they ARE the carousel now, in the order he ticked them; one folder is remembered.
+        change((d) => withHandPicked(withPictures(d, pics), pics.map((p) => p.key), Date.now(), folder ? { instance, session: folder } : null));
+        return true;
+      },
+    };
+    const add = {
+      key: 'add',
+      label: (n: number) => (target ? (n > 1 ? `Put the first on ${target.label}, add ${n - 1}` : `Put it on ${target.label}`) : n ? `Add ${n.toLocaleString()} to the recap` : 'Add to the recap'),
+      run: async (rows: WinnowAssetRow[]) => {
+        const pics = rows.map((r) => pictureOfRow(r, instance));
+        change((d) => {
+          let next = withPictures(d, pics);
+          // Picked by hand for the slot on screen: the first one lands there, whatever day it was taken.
+          if (target && pics[0]) next = withPick(next, target.id, pics[0].key);
+          // Added by hand: they join the carousel, each at its moment, the count growing with them.
+          else next = withJoined(next, pics.map((p) => p.key));
+          return next;
+        });
+        return true;
+      },
+    };
+    // The last verb is the primary: «Use these N» for a carousel chosen by hand, «Add N» otherwise.
+    const actions = target || !carouselRecap ? [add] : byHand ? [add, use] : [use, add];
+    // A carousel chosen by hand from one folder opens on that folder; else on the recap's days.
+    const start: PickerHost['start'] =
+      !target && byHand && pickedFolder !== null
+        ? { day: doc.anchor, scope: 'session', sessionId: pickedFolder }
+        : { day: target?.day ?? doc.anchor, scope: span ? 'span' : 'day', span };
     return {
-      title: target ? `Choose for ${target.label}` : `Add from ${instance}`,
+      title: target ? `Choose for ${target.label}` : byHand ? `Choose from ${instance}` : `Add from ${instance}`,
       destination: target ? `Recap · ${target.label}` : `Recap · ${doc.title}`,
-      start: { day: target?.day ?? doc.anchor, scope: span ? 'span' : 'day', span },
+      start,
       held: (row: WinnowAssetRow) => !target && held.has(row.id),
       heldLabel: 'in this recap',
       openTicks: 'none',
       accepts: (row: WinnowAssetRow) => row.media_type === 'photo' || row.media_type === 'video',
-      actions: [
-        ...(!target && carouselRecap
-          ? [
-              {
-                key: 'use',
-                label: (n: number) => (n ? `Use these ${Math.min(n, carouselMost).toLocaleString()}` : 'Use these'),
-                enabled: (rows: readonly WinnowAssetRow[]) => rows.length > 0,
-                run: async (rows: WinnowAssetRow[]) => {
-                  const pics = rows.map((r) => pictureOfRow(r, instance));
-                  // Ticked by hand: they ARE the carousel now, in the order he ticked them.
-                  change((d) => withHandPicked(withPictures(d, pics), pics.map((p) => p.key)));
-                  return true;
-                },
-              },
-            ]
-          : []),
-        {
-          key: 'add',
-          label: (n: number) => (target ? (n > 1 ? `Put the first on ${target.label}, add ${n - 1}` : `Put it on ${target.label}`) : n ? `Add ${n.toLocaleString()} to the recap` : 'Add to the recap'),
-          run: async (rows: WinnowAssetRow[]) => {
-            const pics = rows.map((r) => pictureOfRow(r, instance));
-            change((d) => {
-              let next = withPictures(d, pics);
-              // Picked by hand for the slot on screen: the first one lands there, whatever day it was taken.
-              if (target && pics[0]) next = withPick(next, target.id, pics[0].key);
-              // Added by hand: they join the carousel, each at its moment, the count growing with them.
-              else next = withJoined(next, pics.map((p) => p.key));
-              return next;
-            });
-            return true;
-          },
-        },
-      ],
+      actions,
     };
-  }, [instance, doc.pictures, doc.range, doc.anchor, doc.title, resolved, change, selection, carouselRecap, carouselMost]);
+  }, [instance, doc.pictures, doc.range, doc.anchor, doc.title, resolved, change, selection, carouselRecap, carouselMost, byHand, pickedFolder]);
+
+  // A carousel chosen by hand and still empty opens the picker by itself, once: there is nothing to see before his ticks.
+  const handOpened = useRef<string | null>(null);
+  useEffect(() => {
+    if (!byHand || doc.carousel.chosen?.length || !connection || !client || !pickerHost || handOpened.current === doc.id) return;
+    handOpened.current = doc.id;
+    setPicking(true);
+  }, [byHand, doc.carousel.chosen, doc.id, connection, client, pickerHost]);
 
   const setAlias = useCallback((model: string, name: string) => {
     setAliases((a) => {
@@ -852,6 +868,15 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
                 change={change}
                 thumbs={{ client: instance ? client : null, instance, files }}
                 favourites={connection?.capabilities?.curation?.favourites === true || doc.pictures.some((p) => p.fav)}
+                onChoose={
+                  connection && client && instance
+                    ? () => {
+                        setSelection(null);
+                        setPickingHand(true);
+                        setPicking(true);
+                      }
+                    : null
+                }
               />
             )}
             {/* The slide on the stage: a carousel slide shows ITS pictures; the template's own page, its places, dragged to swap (a dump's and a sheet's ARE the carousel's tray). */}
@@ -1243,7 +1268,17 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
       {choosingClip && (
         <ClipDrawer doc={doc} client={instance ? client : null} instance={instance} files={files} lengths={clips.lengths} onChoose={chooseClip} onFile={() => void addBackgroundClip()} onClose={() => setChoosingClip(false)} />
       )}
-      {picking && connection && client && pickerHost && <WinnowPicker connection={connection} client={client} host={pickerHost} onClose={() => setPicking(false)} />}
+      {picking && connection && client && pickerHost && (
+        <WinnowPicker
+          connection={connection}
+          client={client}
+          host={pickerHost}
+          onClose={() => {
+            setPicking(false);
+            setPickingHand(false);
+          }}
+        />
+      )}
       {developPic && (
         <DevelopSheet
           file={developFile}

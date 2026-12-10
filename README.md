@@ -32,7 +32,8 @@ Today it ships twelve tools, converging into a few editors:
   month as a calendar of its days, the same day a year, a month and a week ago,
   a week, a grid, a single picture or a photo dump over a carousel. The recap
   fills itself from your Winnow (or your files) — or takes exactly the pictures
-  you tick in the Winnow picker, in the order you ticked them (*Use these N*) —
+  you tick in the Winnow picker, in the order you ticked them (*Use these N*; a
+  dump made *Chosen by me* opens on the picker, then on the folder you used) —
   each picture can be developed
   with Develop's own sheet, and it exports as a Reel with its sound, as PNGs, or
   as a whole carousel.

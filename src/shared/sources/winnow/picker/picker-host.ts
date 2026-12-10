@@ -21,13 +21,17 @@ export interface PickerHost {
    * Where it opens: a day, and a half when the host is looking at one (the
    * sidebar). `scope: 'span'` opens on several days instead — `span` when the
    * host names one, else the last span used on this instance
-   * (`picker/span.ts`, `openingSpan`).
+   * (`picker/span.ts`, `openingSpan`). `scope: 'session'` with a `sessionId`
+   * opens on that Winnow folder (a recap re-opened on the folder it was picked
+   * from); without one it opens on the day.
    */
   start: {
     day: string;
     half?: LibraryHalf | null;
-    scope?: 'day' | 'span';
+    scope?: 'day' | 'span' | 'session';
     span?: DaySpan | null;
+    /** The folder `scope: 'session'` opens on. */
+    sessionId?: number | null;
     /** Open on the Logbook or the Map rather than the device's own choice of view. */
     view?: 'grid' | 'book' | 'map';
     /** Read the drawn clips' flight logs at once, to draw their tracks. */

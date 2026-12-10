@@ -5,6 +5,7 @@ import { addDays, todayIso } from '../../shared/roadtrip/trip-days';
 import { DEFAULT_SOURCE_ID, type SourceInfo } from '../../shared/sources/source';
 import { useWinnowConnection } from '../../shared/sources/winnow/use-connection';
 import WhenCalendar, { type When } from './WhenCalendar';
+import Segmented from '../../shared/ui/Segmented';
 import useDialogKeys from '../../shared/ui/use-dialog-keys';
 import TemplatePreview from './TemplatePreview';
 
@@ -13,6 +14,8 @@ export interface NewRecapChoice {
   anchor: string;
   range: { from: string; to: string } | null;
   sourceId: string;
+  /** Its carousel chosen by hand in the Winnow picker rather than by the rule (a dump, a sheet). */
+  byHand: boolean;
 }
 
 const legend = 'font-mono text-2xs tracking-[0.14em] uppercase text-muted';
@@ -66,10 +69,13 @@ export default function NewRecapDialog({
   const { connection, client } = useWinnowConnection();
   const [target, setTarget] = useState(sources.some((s) => s.id === DEFAULT_SOURCE_ID) ? DEFAULT_SOURCE_ID : (sources[0]?.id ?? DEFAULT_SOURCE_ID));
   const recipe = RECIPES[template];
+  // A dump or a sheet: the rule chooses its pictures, or he ticks them himself in the Winnow picker.
+  const canHand = template === 'dump' || template === 'sheets';
+  const [byHand, setByHand] = useState(recipe.selection === 'hand');
   const buttonRef = useRef<HTMLButtonElement>(null);
   useEffect(() => buttonRef.current?.focus({ preventScroll: true }), []);
 
-  const choice = (): NewRecapChoice => ({ template, anchor: when.anchor, range: when.range, sourceId: target });
+  const choice = (): NewRecapChoice => ({ template, anchor: when.anchor, range: when.range, sourceId: target, byHand: canHand && byHand });
   useDialogKeys({ onCancel, onConfirm: () => onCreate(choice()) });
 
     return (
@@ -97,6 +103,23 @@ export default function NewRecapDialog({
             <span className="text-sm font-semibold">{aboutLine({ template, anchor: when.anchor, range: when.range })}</span>
             <WhenCalendar template={template} when={when} client={connection ? client : null} onChange={(w) => setWhen(w)} />
           </div>
+
+          {canHand && (
+            <div className="flex flex-col gap-1.5">
+              <span className={legend}>The pictures</span>
+              <Segmented<'rule' | 'hand'>
+                size="sm"
+                fill
+                label="Who chooses the pictures"
+                value={byHand ? 'hand' : 'rule'}
+                onChange={(v) => setByHand(v === 'hand')}
+                options={[
+                  { id: 'rule', label: 'Chosen by the rule', title: 'The best of the period, spread through it — corrected by hand after' },
+                  { id: 'hand', label: 'Chosen by me', title: 'You tick them in the Winnow picker, in the order they play — it opens with the recap' },
+                ]}
+              />
+            </div>
+          )}
 
           {sources.length > 1 && (
             <label className="flex flex-col gap-1.5">

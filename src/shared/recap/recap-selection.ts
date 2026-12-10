@@ -9,7 +9,7 @@
  */
 
 import { MAX_SLIDES, withRecap, type RecapDoc, type RecapPicture } from './recap-doc';
-import { MAX_HIGHLIGHTS, carouselPool, carouselReport, factsOf, rankByRules } from './recap-carousel';
+import { MAX_HIGHLIGHTS, carouselPool, carouselReport, factsOf, rankByRules, type PickedFrom } from './recap-carousel';
 import { looksAlike } from '../sources/winnow/picture-rules';
 import { byTime, resolveRecap, type ResolvedRecap } from './recap-slots';
 
@@ -81,7 +81,7 @@ export function withMovedFlow(doc: RecapDoc, resolved: ResolvedRecap, key: strin
 
 /** «Let the rule choose again»: the selection unfrozen, the bench emptied. */
 export function withRuleAgain(doc: RecapDoc, now: number = Date.now()): RecapDoc {
-  return withRecap(doc, { carousel: { ...doc.carousel, chosen: null, left: [] } }, now);
+  return withRecap(doc, { carousel: { ...doc.carousel, chosen: null, left: [], byHand: false } }, now);
 }
 
 /**
@@ -238,9 +238,11 @@ export function heldAssets(pictures: readonly RecapPicture[], resolved: Resolved
  * ticks' days, so a folder straddling the month's edge keeps its pictures in
  * scope. A key unknown to the pool, twice, or one the first page already shows
  * is skipped; past `countMax` the last ticked stay out. No carousel, or nothing
- * left: the doc unchanged.
+ * left: the doc unchanged. The carousel is chosen by hand from then on
+ * (`byHand`), and `from` — the one Winnow folder every tick came from — is
+ * remembered for the picker's next opening.
  */
-export function withHandPicked(doc: RecapDoc, keys: readonly string[], now: number = Date.now()): RecapDoc {
+export function withHandPicked(doc: RecapDoc, keys: readonly string[], now: number = Date.now(), from: PickedFrom | null = null): RecapDoc {
   if (!hasCarouselPictures(doc)) return doc;
   const byKey = new Map(doc.pictures.map((p) => [p.key, p]));
   const shown = new Set(resolveRecap(doc).slots.flatMap((s) => (!s.flow && s.picture ? [s.picture.key] : [])));
@@ -257,8 +259,14 @@ export function withHandPicked(doc: RecapDoc, keys: readonly string[], now: numb
     {
       ...(sheetOrDump ? { count: chosen.length } : {}),
       ...(range !== doc.range ? { range } : {}),
-      carousel: { ...doc.carousel, ...(sheetOrDump ? {} : { highlights: chosen.length }), chosen, left: doc.carousel.left.filter((k) => !chosen.includes(k)) },
+      carousel: { ...doc.carousel, ...(sheetOrDump ? {} : { highlights: chosen.length }), chosen, left: doc.carousel.left.filter((k) => !chosen.includes(k)), byHand: true, pickedFrom: from ?? doc.carousel.pickedFrom },
     },
     now,
   );
+}
+
+/** The one Winnow folder every ticked row came from, or null when they came from several (or none says). */
+export function oneFolder(sessions: readonly (number | null | undefined)[]): number | null {
+  const first = sessions[0];
+  return typeof first === 'number' && first > 0 && sessions.every((s) => s === first) ? first : null;
 }

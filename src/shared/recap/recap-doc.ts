@@ -390,6 +390,8 @@ interface Recipe {
   font: RecapFont;
   /** How many pictures it starts with, when it spreads a period (12 otherwise). */
   count?: number;
+  /** `hand`: its carousel starts empty and chosen by hand in the Winnow picker (Nest, when it lands). */
+  selection?: 'hand';
 }
 
 export const RECIPES: Record<RecapTemplate, Recipe> = {
@@ -797,10 +799,12 @@ export function newRecapId(): string {
 export function createRecapDoc(
   template: RecapTemplate,
   sourceId: string,
-  opts: { title?: string; anchor?: IsoDate; now?: number } = {},
+  opts: { title?: string; anchor?: IsoDate; now?: number; byHand?: boolean } = {},
 ): RecapDoc {
   const now = opts.now ?? Date.now();
   const recipe = RECIPES[template];
+  // Chosen by hand: an empty frozen selection — the rule picks nothing, his ticks fill it.
+  const byHand = (opts.byHand ?? recipe.selection === 'hand') && (template === 'dump' || template === 'sheets');
   const doc = readRecapDoc(
     {
       id: newRecapId(),
@@ -810,7 +814,7 @@ export function createRecapDoc(
       anchor: opts.anchor ?? todayIso(new Date(now)),
       motion: { ...DEFAULT_MOTION, ...recipe.motion, seed: (now % 2147483645) + 1 },
       // Written whole: a document read WITHOUT a carousel is an old one, whose slides keep what they printed.
-      carousel: defaultCarousel(template),
+      carousel: { ...defaultCarousel(template), ...(byHand ? { byHand: true, chosen: [] } : {}) },
       createdAt: now,
       updatedAt: now,
     },
