@@ -289,7 +289,7 @@ export default function RecapTool() {
       id: 'recap.create',
       title: 'Make a recap',
       description:
-        'Make a recap kept on this device from a template and open it: "month" (one picture a day; anchor = a day of the month), "onThisDay" (the same day years, months and weeks before; anchor = the day), "week" (anchor = a day of the week), "grid", "single", "dump" (the best of the period from → to), "sheets" (the period laid on one long sheet cut into slides, from → to), "wrapped" (a period in numbers, a slide each, from → to) or "second" (one second a day of a period, from → to). With a Winnow connected it fills itself from those days. The person’s style kept for the template dresses it. Answers its id.',
+        'Make a recap kept on this device from a template and open it: "month" (one picture a day; anchor = a day of the month), "onThisDay" (the same day years, months and weeks before; anchor = the day), "week" (anchor = a day of the week), "grid", "single", "dump" (the best of the period from → to), "sheets" (the period laid on one long sheet cut into slides, from → to), "wrapped" (a period in numbers, a slide each, from → to), "second" (one second a day of a period, from → to) or "nest" (each picture lands inside the next as the camera pulls back; its pictures are chosen by hand — recap.choose — and its period from → to bounds the picker). With a Winnow connected it fills itself from those days. The person’s style kept for the template dresses it. Answers its id.',
       params: {
         template: { type: 'string', enum: TEMPLATES, description: 'The template.' },
         anchor: { type: 'string', description: 'The day it is about, YYYY-MM-DD (default today; a month and a week move to their first day).', optional: true },

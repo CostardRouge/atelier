@@ -50,6 +50,8 @@ export function sampleRecap(template: RecapTemplate, anchor: string): RecapDoc {
   if (PERIOD_TEMPLATES.includes(template)) {
     doc = withRecap(doc, { range: { from: `${anchor.slice(0, 7)}-01`, to: `${anchor.slice(0, 7)}-28` }, count: template === 'sheets' ? 12 : template === 'wrapped' ? 6 : 9 });
   }
+  // A Nest is chosen by hand: its card lets the rule pick five, so it has a chain to show.
+  if (template === 'nest') doc = withRecap(doc, { count: 5, carousel: { ...doc.carousel, byHand: false, chosen: null } });
   const days = templateDays(doc);
   const pics: RecapPicture[] = [];
   days.forEach((day, i) => {

@@ -18,6 +18,7 @@ import { shortDate } from './recap-days';
 import { framedDraw, type Frame } from './recap-frame';
 import { sheetView, type SheetDecorItem } from './recap-sheet';
 import { pushIn } from './recap-second';
+import { paintNest } from './recap-nest-paint';
 import { bandsAt } from './recap-bands';
 import { DEFAULT_EXIF_PARTS, JOIN, arrangeBits, cellDate, exifBits, fitText } from './recap-cellwords';
 import { docOn, inFamily } from './recap-scope';
@@ -911,6 +912,16 @@ export function paintRecap(
   const t = opts.t;
   g.save();
   g.setTransform(k, 0, 0, k, 0, 0);
+  if (doc.template === 'nest') {
+    // A Nest is its chain under the camera (`recap-nest-paint.ts`), then the words of the page it is on.
+    // The stage's `pan` is the film playing: the motion blur waits for rest there (`recap-nest-paint.ts`).
+    const on = paintNest(g, doc, resolved, layout, film, src, t, Boolean(opts.editing), Boolean(opts.editing && opts.pan));
+    const words = layout.pages[on];
+    const wordsPlan = film.pages[on];
+    if (words && wordsPlan) for (const p of words.parts) if (p.kind === 'text') drawText(g, doc, p, wordsPlan, t, false, true);
+    g.restore();
+    return;
+  }
   background(g, doc, resolved, page.width, page.height, t, src);
   const light = isLightGround(doc);
   if (doc.template === 'sheets' && opts.pan && layout.pages.length > 1) {

@@ -20,6 +20,11 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 - Recap: a photo dump or The Sheets can be **Chosen by me** when you make it — the rule picks nothing, the
   Winnow picker opens with the recap, and it reopens on the folder your pictures came from. *Choose them
   myself…* under *In the carousel* does the same for a recap the rule filled.
+- Recap: a new template, **Nest** — the pictures you choose, in your order, each landing inside the next as
+  the camera pulls back (or dives in), and the last back inside the first so the Reel loops. A picture lands
+  where the next one's colour matches its own, where you drag it on the stage (its corner sizes it), or by
+  chance; the inset's size, fade, tilt, border, corners and shadow, the move, the hold and the easing, the
+  softness of the magnified picture and the motion blur are yours to set.
 - Winnow picker: in time order, a busy day is cut into **moments** — a shoot, a walk, an evening — each under
   a heading with its hours, its place and its count. Tick the heading to take the whole moment.
 

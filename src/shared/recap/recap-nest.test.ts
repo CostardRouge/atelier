@@ -1,0 +1,172 @@
+import { describe, expect, it } from 'vitest';
+import {
+  DEFAULT_NEST,
+  apply,
+  cameraAt,
+  candidates,
+  chanceSpot,
+  clampSpot,
+  colourSpot,
+  compose,
+  dominantOf,
+  insetMap,
+  measureGrid,
+  nestAt,
+  nestChain,
+  nestPlan,
+  nestState,
+  oklab,
+  placeableStep,
+  readNest,
+  scaleOf,
+  spotRules,
+  type NestState,
+} from './recap-nest';
+import type { RecapLayout } from './recap-layout';
+
+const W = 1080;
+const H = 1920;
+const close = (a: number, b: number, eps = 1e-6) => expect(Math.abs(a - b)).toBeLessThan(eps);
+
+/** A layout of `n` pages, one full cell each — a Nest's. */
+const layoutOf = (n: number): RecapLayout => ({
+  pages: Array.from({ length: n }, (_, i) => ({
+    key: i ? `q:n:${i}` : 'first',
+    width: W,
+    height: H,
+    bleed: true,
+    parts: [{ kind: 'cell', id: `n:${i}`, box: { x: 0, y: 0, w: W, h: H }, col: 0, row: 0, index: i, number: String(i + 1), words: 'bottom' }],
+  })),
+});
+
+/** An RGBA grid painted by `colour(x, y)`. */
+const gridOf = (gw: number, gh: number, colour: (x: number, y: number) => [number, number, number]) => {
+  const d = new Uint8ClampedArray(gw * gh * 4);
+  for (let y = 0; y < gh; y++)
+    for (let x = 0; x < gw; x++) {
+      const [r, g, b] = colour(x, y);
+      d.set([r, g, b, 255], (y * gw + x) * 4);
+    }
+  return measureGrid(d, gw, gh);
+};
+
+/** The chain index held whole in a state at rest. */
+const held = (st: NestState, n: number) => (st.e <= 0 ? st.k : (st.k + 1) % n);
+
+describe('Nest settings', () => {
+  it('read with the lab’s defaults, every number clamped, hand spots kept inside the frame', () => {
+    expect(readNest(null)).toEqual(DEFAULT_NEST);
+    const r = readNest({ size: 99, move: 0.1, place: 'chance', direction: 'sideways', hand: { 'a>b': { x: 0.99, y: 0.5, s: 0.2 }, bad: { x: 'no' } } });
+    expect(r.size).toBe(45);
+    expect(r.move).toBe(0.3);
+    expect(r.place).toBe('chance');
+    expect(r.direction).toBe('pull');
+    expect(r.hand).toEqual({ 'a>b': { x: 0.9, y: 0.5, s: 0.2 } });
+    expect(clampSpot(0, 0, 2)).toEqual({ x: 0.45, y: 0.45, s: 0.9 });
+  });
+});
+
+describe('the camera', () => {
+  const M = insetMap({ x: 0.3, y: 0.7, s: 0.14 }, 0.2, W, H);
+
+  it('holds the inner picture whole at the move’s start, the outer one at its end', () => {
+    const start = compose(cameraAt(M, 0), M);
+    close(start.A[0], 1);
+    close(start.A[1], 0);
+    close(start.B[0], 0, 1e-6);
+    close(start.B[1], 0, 1e-6);
+    const end = cameraAt(M, 1);
+    close(end.A[0], 1);
+    close(end.B[0], 0);
+  });
+
+  it('zooms log-linearly: half way, the scale is the inset’s square root', () => {
+    close(scaleOf(cameraAt(M, 0.5)), 1 / Math.sqrt(0.14), 1e-9);
+  });
+
+  it('puts the inset’s centre on its spot', () => {
+    const c = apply(M, [W / 2, H / 2]);
+    close(c[0], 0.3 * W, 1e-9);
+    close(c[1], 0.7 * H, 1e-9);
+  });
+});
+
+describe('the time', () => {
+  for (const direction of ['pull', 'dive'] as const)
+    for (const loop of [true, false])
+      it(`a page opens holding its own picture (${direction}, ${loop ? 'loop' : 'once'})`, () => {
+        const n = 4;
+        const chain = nestChain(n, direction, loop);
+        for (let p = 0; p < n; p++) {
+          const st = nestState(p, 0, n, { direction, loop, ease: 'expo' })!;
+          expect(chain[held(st, n)]).toBe(p);
+          // The inset a hand places lies inside the picture held.
+          const k = placeableStep(st, n, loop);
+          if (k >= 0) expect((k + 1) % n).toBe(held(st, n));
+        }
+      });
+
+  it('a move ends on the next picture; looping, the last lands back on the first', () => {
+    const n = 3;
+    const end = nestState(n - 1, 1, n, { direction: 'pull', loop: true, ease: 'expo' })!;
+    expect(nestChain(n, 'pull', true)[held(end, n)]).toBe(0);
+    expect(nestState(0, 0, 1, DEFAULT_NEST)).toBeNull();
+  });
+
+  it('plans a page per picture, the move after the hold; once, the last page only holds', () => {
+    const plan = nestPlan({ hold: 0.25, move: 0.85, loop: false }, layoutOf(3));
+    expect(plan.pages.map((p) => p.start)).toEqual([0, 1.1, 2.2]);
+    expect(plan.pages[0].cells.get('n:0')).toEqual({ at: 0.25, dur: 0.85 });
+    expect(plan.pages[2].cells.get('n:2')).toEqual({ at: 2.2, dur: 0 });
+    close(plan.total, 2.7);
+    const looped = nestPlan({ hold: 0.25, move: 0.85, loop: true }, layoutOf(3));
+    close(looped.total, 3.3);
+    const mid = nestAt(looped, layoutOf(3), 1.1 + 0.25 + 0.425);
+    expect(mid.p).toBe(1);
+    close(mid.u, 0.5, 1e-9);
+    expect(nestAt(looped, layoutOf(3), -1)).toEqual({ p: 0, u: 0 });
+  });
+});
+
+describe('where a picture lands', () => {
+  const orange: [number, number, number] = [230, 120, 30];
+  const blue: [number, number, number] = [30, 70, 200];
+  const rules = { size: 0.14, margin: 0.06, top: 0.06, bottom: 0.06, calm: 20 };
+
+  it('by colour: the host’s spot closest to the picture’s colour', () => {
+    const host = gridOf(32, 57, (x) => (x < 16 ? orange : blue));
+    const spot = colourSpot(host, oklab(...orange), rules);
+    expect(spot.x).toBeLessThan(0.5);
+    expect(colourSpot(host, oklab(...blue), rules).x).toBeGreaterThan(0.5);
+  });
+
+  it('calm areas preferred: the flat half beats the busy one of the same mean', () => {
+    const grey = 128;
+    const host = gridOf(32, 57, (x, y) => (x < 16 ? ((x + y) % 2 ? [grey + 60, grey + 60, grey + 60] : [grey - 60, grey - 60, grey - 60]) : [grey, grey, grey]));
+    const target = oklab(grey, grey, grey);
+    expect(colourSpot(host, target, { ...rules, calm: 100 }).x).toBeGreaterThan(0.5);
+  });
+
+  it('keeps clear of the margins and of a Reel’s buttons', () => {
+    const host = gridOf(32, 57, () => orange);
+    const safe = spotRules({ ...DEFAULT_NEST, margin: 6 }, true);
+    for (const c of candidates(host, oklab(...orange), safe)) {
+      expect(c.y - 0.07).toBeGreaterThanOrEqual(0.12 - 0.02);
+      expect(c.y + 0.07).toBeLessThanOrEqual(1 - 0.16 + 0.02);
+    }
+  });
+
+  it('by chance: the same pair and seed land the same, another seed elsewhere', () => {
+    const host = gridOf(32, 57, () => blue);
+    const a = chanceSpot(host, rules, 'a>b', 0);
+    expect(chanceSpot(host, rules, 'a>b', 0)).toEqual(a);
+    const others = [1, 2, 3, 4].map((s) => chanceSpot(host, rules, 'a>b', s));
+    expect(others.some((o) => o.x !== a.x || o.y !== a.y)).toBe(true);
+  });
+
+  it('the dominant colour: a vivid patch wins over a larger grey mass', () => {
+    const pts = [...Array.from({ length: 70 }, () => oklab(120, 125, 118)), ...Array.from({ length: 30 }, () => oklab(...orange))];
+    const dom = dominantOf(pts);
+    expect(dom[1]).toBeGreaterThan(0.05);
+  });
+});

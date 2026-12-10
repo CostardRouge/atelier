@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { RECIPES, aboutLine, type RecapTemplate } from '../../shared/recap/recap-doc';
+import { RECIPES, aboutLine, isListTemplate, type RecapTemplate } from '../../shared/recap/recap-doc';
 import { weekStartOf } from '../../shared/recap/recap-days';
 import { addDays, todayIso } from '../../shared/roadtrip/trip-days';
 import { DEFAULT_SOURCE_ID, type SourceInfo } from '../../shared/sources/source';
@@ -70,7 +70,7 @@ export default function NewRecapDialog({
   const [target, setTarget] = useState(sources.some((s) => s.id === DEFAULT_SOURCE_ID) ? DEFAULT_SOURCE_ID : (sources[0]?.id ?? DEFAULT_SOURCE_ID));
   const recipe = RECIPES[template];
   // A dump or a sheet: the rule chooses its pictures, or he ticks them himself in the Winnow picker.
-  const canHand = template === 'dump' || template === 'sheets';
+  const canHand = isListTemplate(template);
   const [byHand, setByHand] = useState(recipe.selection === 'hand');
   const buttonRef = useRef<HTMLButtonElement>(null);
   useEffect(() => buttonRef.current?.focus({ preventScroll: true }), []);

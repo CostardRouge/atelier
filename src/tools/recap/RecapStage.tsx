@@ -15,6 +15,9 @@ import useEditorKeys from '../../shared/ui/use-editor-keys';
 import { useZoomGestures } from '../../shared/ui/use-zoom-gestures';
 import type { PlayClock } from '../../shared/media/play-clock';
 import { useClockPaint } from '../../shared/media/use-play-clock';
+import { nestHandle } from '../../shared/recap/recap-nest-paint';
+import type { NestSpot } from '../../shared/recap/recap-nest';
+import NestHand from './NestHand';
 
 /** What the author has in hand on the stage: a cell's slot, a text, the background. */
 export type Selection = { kind: 'cell'; id: string } | { kind: 'text'; id: string } | { kind: 'background' } | null;
@@ -62,6 +65,8 @@ interface Props {
   mark?: SignaturePaint | null;
   /** The signature dragged on the stage: where it was dropped on this page (its centre, fractions of the page). */
   onPlaceMark?: (at: SignPlace) => void;
+  /** A Nest placed by hand, the film at rest: the pair's spot written where it was let go. */
+  onNestSpot?: (key: string, spot: NestSpot) => void;
 }
 
 const DRAG_PX = 6;
@@ -321,6 +326,8 @@ export default function RecapStage(props: Props) {
       if (part) outline = part.box;
     }
   }
+  // A Nest by hand: the inset inside the picture held whole, where the hand moves it (never while the film plays).
+  const nestSpot = doc.template === 'nest' && doc.nest.place === 'hand' && props.onNestSpot && !pan && !framing ? nestHandle(doc, resolved, layout, film, sources, film.pages[Math.min(page, film.pages.length - 1)]?.allOn ?? 0) : null;
   const overBox = ghost?.over && pageBox ? pageBox.parts.find((p) => p.kind === 'cell' && p.id === ghost.over)?.box : null;
   const css = (b: Box) => ({ left: b.x * scale, top: b.y * scale, width: b.w * scale, height: b.h * scale });
   const story = doc.format === 'story';
@@ -406,6 +413,9 @@ export default function RecapStage(props: Props) {
             className={`pointer-events-none absolute border-2 ${selection?.kind === 'background' ? 'border-dashed border-accent/70' : 'border-accent'} rounded-[3px]`}
             style={{ ...css(outline), margin: -2 }}
           />
+        )}
+        {nestSpot && pageBox && size.w > 0 && (
+          <NestHand key={nestSpot.key} spot={nestSpot.spot} tilt={nestSpot.tilt} scale={scale} width={pageBox.width} height={pageBox.height} onPlace={(spot) => props.onNestSpot?.(nestSpot.key, spot)} />
         )}
         {overBox && <div className="pointer-events-none absolute border-2 border-dashed border-accent bg-accent/10" style={css(overBox)} />}
         {ghost && <div className="pointer-events-none absolute w-3 h-3 -ml-1.5 -mt-1.5 rounded-full bg-accent shadow-paper" style={{ left: ghost.x, top: ghost.y }} />}

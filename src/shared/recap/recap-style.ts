@@ -38,6 +38,8 @@ export interface RecapStyle {
   /** The opener's kind and dress, a Trips variant's LOOK included — never its picture, its words, its stops nor its trip (those are this recap's). */
   opener?: Omit<RecapDoc['opener'], 'picture' | 'title' | 'trip' | 'tripCopy' | 'tripAuto'>;
   places?: RecapDoc['places'];
+  /** A Nest's camera, insets and placement rule — never its spots placed by hand (those are this recap's pictures'). */
+  nest?: Omit<RecapDoc['nest'], 'hand'>;
 }
 
 export const styleKey = (template: RecapTemplate) => `style:${template}`;
@@ -69,7 +71,14 @@ export function styleOf(doc: RecapDoc): RecapStyle {
     delivery: doc.delivery,
     opener: openerStyle(doc.opener),
     places: doc.places,
+    nest: nestStyle(doc.nest),
   };
+}
+
+function nestStyle(n: RecapDoc['nest']): RecapStyle['nest'] {
+  const { hand: _h, ...rest } = n;
+  void _h;
+  return rest;
 }
 
 function openerStyle(o: RecapDoc['opener']): RecapStyle['opener'] {
@@ -112,6 +121,7 @@ export function withStyle(doc: RecapDoc, style: unknown, now: number = Date.now(
     ...(s.delivery !== undefined ? { delivery: s.delivery } : {}),
     opener: { ...doc.opener, ...(s.opener ?? {}), options: withLookOptions(doc.opener.options, s.opener?.options), picture: doc.opener.picture, title: doc.opener.title, trip: doc.opener.trip },
     ...(s.places !== undefined ? { places: s.places } : {}),
+    ...(s.nest !== undefined ? { nest: { ...s.nest, hand: doc.nest.hand } } : {}),
   };
   const read = readRecapDoc(merged, doc.sourceId, now);
   if (!read) return doc;

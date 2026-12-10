@@ -8,7 +8,7 @@
  * Pure.
  */
 
-import { MAX_SLIDES, withRecap, type RecapDoc, type RecapPicture } from './recap-doc';
+import { MAX_SLIDES, isListTemplate, withRecap, type RecapDoc, type RecapPicture } from './recap-doc';
 import { MAX_HIGHLIGHTS, carouselPool, carouselReport, factsOf, rankByRules, type PickedFrom } from './recap-carousel';
 import { looksAlike } from '../sources/winnow/picture-rules';
 import { byTime, resolveRecap, type ResolvedRecap } from './recap-slots';
@@ -114,12 +114,12 @@ export function replaceCandidates(doc: RecapDoc, resolved: ResolvedRecap, key: s
 }
 
 /** The most pictures the carousel's count may ask: a dump's or sheet's places, else the highlights. */
-export const countMax = (doc: RecapDoc) => (doc.template === 'dump' || doc.template === 'sheets' ? Math.min(60, MAX_SLIDES * 4) : MAX_HIGHLIGHTS);
+export const countMax = (doc: RecapDoc) => (isListTemplate(doc.template) ? Math.min(60, MAX_SLIDES * 4) : MAX_HIGHLIGHTS);
 
 /** How many pictures the carousel holds now: his selection's when frozen, else the count asked. */
 export function carouselCount(doc: RecapDoc): number {
   if (doc.carousel.chosen) return doc.carousel.chosen.length;
-  return doc.template === 'dump' || doc.template === 'sheets' ? doc.count : doc.carousel.highlights;
+  return isListTemplate(doc.template) ? doc.count : doc.carousel.highlights;
 }
 
 /**
@@ -134,8 +134,8 @@ export function carouselCount(doc: RecapDoc): number {
  */
 export function withCount(doc: RecapDoc, n: number, now: number = Date.now()): RecapDoc {
   const want = Math.max(1, Math.min(countMax(doc), Math.round(n)));
-  const places = doc.template === 'dump' || doc.template === 'sheets' ? { count: want } : {};
-  const carousel = { ...doc.carousel, ...(doc.template === 'dump' || doc.template === 'sheets' ? {} : { highlights: want }) };
+  const places = isListTemplate(doc.template) ? { count: want } : {};
+  const carousel = { ...doc.carousel, ...(isListTemplate(doc.template) ? {} : { highlights: want }) };
   const chosen = doc.carousel.chosen;
   if (!chosen) return withRecap(doc, { ...places, carousel }, now);
   const rank = rankByRules(doc.carousel.rules.prefer);
@@ -185,7 +185,7 @@ function nextBest(doc: RecapDoc, resolved: ResolvedRecap, chosen: readonly strin
 }
 
 /** True when the recap draws a carousel of pictures: a dump, a sheet, or highlights after the first slide. */
-export const hasCarouselPictures = (doc: RecapDoc) => doc.template === 'dump' || doc.template === 'sheets' || (doc.carousel.after === 'highlights' && doc.template !== 'wrapped');
+export const hasCarouselPictures = (doc: RecapDoc) => isListTemplate(doc.template) || (doc.carousel.after === 'highlights' && doc.template !== 'wrapped');
 
 /**
  * Pictures he ADDED by hand (the picker's «Add to the recap», his files) JOIN
@@ -203,7 +203,7 @@ export function withJoined(doc: RecapDoc, keys: readonly string[], now: number =
   for (const k of keys) if (inScope.has(k) && !shown.has(k) && !chosen.includes(k)) chosen = atItsMoment(doc, chosen, k);
   // Nothing joined: nothing changes — the selection does not freeze for nothing.
   if (chosen.length === was.length) return doc;
-  const sheetOrDump = doc.template === 'dump' || doc.template === 'sheets';
+  const sheetOrDump = isListTemplate(doc.template);
   const n = Math.min(countMax(doc), chosen.length);
   return withRecap(
     doc,
@@ -248,7 +248,7 @@ export function withHandPicked(doc: RecapDoc, keys: readonly string[], now: numb
   const shown = new Set(resolveRecap(doc).slots.flatMap((s) => (!s.flow && s.picture ? [s.picture.key] : [])));
   const chosen = [...new Set(keys)].filter((k) => byKey.has(k) && !shown.has(k)).slice(0, countMax(doc));
   if (!chosen.length) return doc;
-  const sheetOrDump = doc.template === 'dump' || doc.template === 'sheets';
+  const sheetOrDump = isListTemplate(doc.template);
   const days = chosen.flatMap((k) => (byKey.get(k)!.day ? [byKey.get(k)!.day!] : [])).sort();
   const range =
     sheetOrDump && doc.range && days.length

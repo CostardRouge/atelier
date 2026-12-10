@@ -21,7 +21,7 @@ export const inFamily = (pageKey: string) => pageKey.startsWith('p:') || pageKey
 /** True when the recap has slides after its first that the family scope speaks for. */
 export function hasFamily(doc: RecapDoc): boolean {
   if (doc.template === 'dump') return true;
-  if (doc.template === 'sheets' || doc.template === 'wrapped' || doc.template === 'second') return false;
+  if (doc.template === 'sheets' || doc.template === 'wrapped' || doc.template === 'second' || doc.template === 'nest') return false;
   return doc.carousel.after !== 'none';
 }
 

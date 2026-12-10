@@ -15,7 +15,7 @@
 import { addDays, enumerateDays, type IsoDate } from '../roadtrip/trip-days';
 import { mulberry32 } from '../lib/prng';
 import { agoLabel, dayAgo, isoWeek, monthDays, monthName, parseAgo, shortDate, weekDays, dayMonth } from './recap-days';
-import { GRID_SHAPES, MAX_SLIDES, type RecapDoc, type RecapPicture } from './recap-doc';
+import { GRID_SHAPES, MAX_SLIDES, isListTemplate, type RecapDoc, type RecapPicture } from './recap-doc';
 import { carouselPool, rankByRules } from './recap-carousel';
 import { WRAPPED_STATS, statPictures, wrappedStats, type WrappedStatKey, type WrappedStats } from './recap-wrapped';
 import { PIN, placeName, placeWords, routeLine } from './recap-places';
@@ -135,7 +135,7 @@ function daySlots(doc: RecapDoc): { id: string; day: IsoDate | null; label: stri
 export function placeCount(doc: RecapDoc): number {
   if (doc.template === 'single') return 1;
   if (doc.template === 'grid') return GRID_SHAPES[doc.grid].count;
-  if (doc.template === 'dump' || doc.template === 'sheets') return Math.min(doc.count, MAX_SLIDES * 4);
+  if (isListTemplate(doc.template)) return Math.min(doc.count, MAX_SLIDES * 4);
   if (doc.template === 'wrapped') return Math.min(doc.count, WRAPPED_COLLAGE_MAX);
   return 0;
 }
@@ -247,7 +247,7 @@ export function resolveRecap(doc: RecapDoc): ResolvedRecap {
     });
   } else {
     inScope = doc.range ? pool.filter((p) => p.day !== null && p.day >= doc.range!.from && p.day <= doc.range!.to) : pool;
-    const carousel = doc.template === 'dump' || doc.template === 'sheets';
+    const carousel = isListTemplate(doc.template);
     const ranked = rankPictures(inScope, preferClips);
     const frozen = carousel ? doc.carousel.chosen : null;
     if (frozen) {
@@ -319,7 +319,7 @@ function wrappedSlots(doc: RecapDoc, inScope: readonly RecapPicture[], stats: Wr
  */
 function highlightSlots(doc: RecapDoc, inScope: readonly RecapPicture[], own: readonly RecapSlot[], byKey: ReadonlyMap<string, RecapPicture>, cleared: ReadonlySet<string>, pinnedKeys: ReadonlySet<string>): RecapSlot[] {
   // A dump and a sheet ARE their highlights.
-  if (doc.template === 'dump' || doc.template === 'sheets' || doc.carousel.after !== 'highlights') return [];
+  if (isListTemplate(doc.template) || doc.carousel.after !== 'highlights') return [];
   const ranked0 = rankPictures(inScope);
   if (doc.carousel.chosen) {
     // His selection, frozen by a correction: exactly these.

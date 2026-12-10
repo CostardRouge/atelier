@@ -12,6 +12,7 @@ import {
   withAnchor,
   withCaption,
   withCleared,
+  isListTemplate,
   withPick,
   withPicture,
   withRecap,
@@ -53,6 +54,7 @@ import type { RecapPage } from '../../shared/recap/recap-layout';
 import PicturePlace from './PicturePlace';
 import type { PlaceFacts } from '../../shared/recap/recap-places';
 import LoopTrimmer from './LoopTrimmer';
+import { NestLayoutSection } from './NestPanels';
 import { DEFAULT_FRAME, MAX_ROTATE, isDefaultFrame, rotateFrame, type Frame } from '../../shared/recap/recap-frame';
 import { EXIF_LABEL, EXIF_PARTS, type ExifPart } from '../../shared/recap/recap-cellwords';
 import type { Drawable } from '../../shared/recap/recap-paint';
@@ -487,8 +489,6 @@ export function ExifChips({ parts, onParts, label }: { parts: readonly ExifPart[
 // ---- layout --------------------------------------------------------------------------
 
 export function LayoutSection({ doc, change, page, pages, onPage }: { doc: RecapDoc; change: Change; page: RecapPage | undefined; pages: readonly RecapPage[]; onPage: (index: number) => void }) {
-  const c = doc.cells;
-  const set = (patch: Partial<RecapDoc['cells']>) => change((d) => withRecap(d, { cells: { ...d.cells, ...patch } }));
   return (
     <>
       <InspectorSection id="recap-format" title="Format">
@@ -526,9 +526,20 @@ export function LayoutSection({ doc, change, page, pages, onPage }: { doc: Recap
           {doc.template === 'wrapped' && (
             <SliderRow label="The last slide's pictures" value={doc.count} min={1} max={WRAPPED_COLLAGE_MAX} step={1} reset={9} onChange={(count) => change((d) => withRecap(d, { count }))} />
           )}
-          {(doc.template === 'dump' || doc.template === 'sheets') && <CountRow doc={doc} change={change} />}
+          {isListTemplate(doc.template) && <CountRow doc={doc} change={change} />}
         </div>
       </InspectorSection>
+      {doc.template === 'nest' ? <NestLayoutSection doc={doc} change={change} /> : <CellsSections doc={doc} change={change} page={page} pages={pages} onPage={onPage} />}
+    </>
+  );
+}
+
+/** Everything a template of cells sets beside its format: what the cells say, every slide's gap and corners, the places, the shadow. */
+function CellsSections({ doc, change, page, pages, onPage }: { doc: RecapDoc; change: Change; page: RecapPage | undefined; pages: readonly RecapPage[]; onPage: (index: number) => void }) {
+  const c = doc.cells;
+  const set = (patch: Partial<RecapDoc['cells']>) => change((d) => withRecap(d, { cells: { ...d.cells, ...patch } }));
+  return (
+    <>
       {/* What a cell says, for the first slide, the slides after it, or the slide on the stage (lab 17). */}
       <CellsSection doc={doc} change={change} page={page} pages={pages} onPage={onPage} />
       {/* What every slide shares — the rest moved into Cells' scopes (lab 17). */}
@@ -686,7 +697,7 @@ export function CountRow({ doc, change, label = 'Pictures' }: { doc: RecapDoc; c
       min={1}
       max={countMax(doc)}
       step={1}
-      reset={doc.template === 'dump' || doc.template === 'sheets' ? 12 : 8}
+      reset={isListTemplate(doc.template) ? 12 : 8}
       hint={doc.carousel.chosen ? 'Your selection stays as you made it: more adds the next best of the pool, each at its moment; fewer puts the least liked on the bench (↺ brings one back).' : undefined}
       onChange={(v) => change((d) => withCount(d, v))}
     />

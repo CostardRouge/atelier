@@ -13,6 +13,7 @@ import { slideLabel } from '../../shared/recap/recap-chooser';
 import { tripPlaceFacts } from '../../shared/recap/recap-places';
 import { tripOf } from '../../shared/recap/recap-opener-trip';
 import { CarouselSection, SheetSection } from './CarouselPanel';
+import { NestMotionSection } from './NestPanels';
 import { filledOf, naturalLength, pageAt, planFilm } from '../../shared/recap/recap-motion';
 import { defileTicks, hasOpenerSlide, openerRest, planOpener } from '../../shared/recap/recap-opener-plan';
 import { inOpener } from '../../shared/recap/recap-opener-paint';
@@ -1003,7 +1004,7 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
               files={files}
               onPlay={playOpener}
             />
-            <MotionSection doc={doc} change={change} />
+            {doc.template === 'nest' ? <NestMotionSection doc={doc} change={change} /> : <MotionSection doc={doc} change={change} />}
           </>
         );
       case 'export':
@@ -1131,6 +1132,7 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
       onFrame={setFrame}
       onDropOut={dropOnSlide}
       pan={playing}
+      onNestSpot={(key, spot) => change((d) => withRecap(d, { nest: { ...d.nest, hand: { ...d.nest.hand, [key]: spot } } }))}
     />
   );
 

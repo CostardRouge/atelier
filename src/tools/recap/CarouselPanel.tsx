@@ -10,7 +10,7 @@ import {
   type SlideLayout,
   type SlideTitles,
 } from '../../shared/recap/recap-carousel';
-import { withRecap, type RecapDoc, type RecapPicture } from '../../shared/recap/recap-doc';
+import { isListTemplate, withRecap, type RecapDoc, type RecapPicture } from '../../shared/recap/recap-doc';
 import { replaceCandidates, withMovedFlow, withRemoved, withReplaced, withRestored, withRuleAgain, withSwappedFlow } from '../../shared/recap/recap-selection';
 import { leaves } from '../../shared/sources/winnow/picture-rules';
 import PictureRulesFields from '../../shared/ui/PictureRulesFields';
@@ -60,7 +60,7 @@ export function CarouselSection({
 }) {
   const c = doc.carousel;
   // A dump and a sheet ARE their highlights: their tray, no «after the first slide».
-  const dump = doc.template === 'dump' || doc.template === 'sheets';
+  const dump = isListTemplate(doc.template);
   const flow = resolved.slots.filter((s) => (dump || s.flow) && s.picture);
   const frozen = c.chosen !== null;
   const bursts = useMemo(() => burstsOf(resolved.inScope), [resolved.inScope]);

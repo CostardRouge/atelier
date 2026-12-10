@@ -13,6 +13,7 @@ import type { Box, CellPart, RecapLayout, RecapPage } from './recap-layout';
 import type { OpenerPlan } from './recap-opener-plan';
 import { beatGrid, onTheBeat } from './recap-beat';
 import { secondPlan } from './recap-second';
+import { nestPlan } from './recap-nest';
 import { bandSeconds, type BandSpan } from './recap-bands';
 
 /** A window of the film, in seconds. */
@@ -166,6 +167,7 @@ function planPage(doc: RecapDoc, page: RecapPage, start: number, first: boolean,
 
 /** How a template's pages are timed: one second a day has its own clock (`recap-second.ts`). */
 function pagesPlanner(doc: RecapDoc): (doc: RecapDoc, layout: RecapLayout, clipLength: ClipLength, filled: Filled) => FilmPlan {
+  if (doc.template === 'nest') return (d, l) => nestPlan(d.nest, l);
   return doc.template === 'second' ? (d, l, c) => secondPlan(d, l, c) : planPages;
 }
 
@@ -231,7 +233,8 @@ function planBody(doc: RecapDoc, layout: RecapLayout, clipLength: ClipLength, fi
   const natural = planPages(doc, layout, clipLength, filled);
   if (doc.length !== null && doc.length > 0) {
     const want = Math.max(1, doc.length - lead);
-    if (natural.total > want) return { ...scalePlan(natural, want / natural.total), total: want };
+    // A Nest's moves stretch with its length, its holds with them: the hold is its own (`nest.hold`), not the motion's.
+    if (natural.total > want || (doc.template === 'nest' && natural.total < want)) return { ...scalePlan(natural, want / natural.total), total: want };
     if (natural.total < want) {
       const n = Math.max(1, natural.pages.length);
       const longer = planPages({ ...doc, motion: { ...doc.motion, hold: doc.motion.hold + (want - natural.total) / n } }, layout, clipLength, filled);

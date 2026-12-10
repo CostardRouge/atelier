@@ -338,10 +338,10 @@ async function seedTrip(page, post) {
   );
 }
 
-/** A month recap over October 2026: `n` located pictures, their prints kept, its opener `opener`. */
-async function seedRecap(page, n, opener, background = null) {
+/** A month recap over October 2026 (or another template over the month): `n` located pictures, their prints kept, its opener `opener`. */
+async function seedRecap(page, n, opener, background = null, template = 'month') {
   return page.evaluate(
-    async ({ places, n, opener, background }) => {
+    async ({ places, n, opener, background, template }) => {
       const B = new URL('src/', document.baseURI).pathname;
       const rd = await import(`${B}shared/recap/recap-doc.ts`);
       const rs = await import(`${B}tools/recap/recap-store.ts`);
@@ -349,7 +349,7 @@ async function seedRecap(page, n, opener, background = null) {
       const rot = await import(`${B}shared/recap/recap-opener-trip.ts`);
       const ts = await import(`${B}shared/roadtrip/trip-store.ts`);
       const trip = (await ts.listTrips()).find((t) => t.name === 'West coast');
-      let doc = rd.createRecapDoc('month', 'local', { title: 'October', anchor: '2026-10-01' });
+      let doc = rd.createRecapDoc(template, 'local', { title: 'October', anchor: '2026-10-01' });
       const pics = [];
       for (let i = 0; i < n; i++) {
         const [place, lat, lon] = places[Math.floor((i / n) * places.length)];
@@ -367,10 +367,12 @@ async function seedRecap(page, n, opener, background = null) {
       doc = rd.withPictures(doc, pics);
       doc = rd.withRecap(doc, { opener: { ...ro.readOpener({ kind: opener }), ...(trip ? { tripCopy: rot.openerTripFrom(trip) } : {}) } });
       if (background) doc = rd.withRecap(doc, { background: { ...doc.background, ...background } });
+      // A list chosen by hand (a Nest): every picture, in their order.
+      if (doc.carousel.byHand) doc = rd.withRecap(doc, { range: { from: '2026-10-01', to: '2026-10-31' }, count: n, carousel: { ...doc.carousel, chosen: pics.map((p) => p.key) } });
       await rs.putRecap(doc);
       return { id: doc.id };
     },
-    { places: PLACES, n, opener, background },
+    { places: PLACES, n, opener, background, template },
   );
 }
 
@@ -941,6 +943,15 @@ const SCENARIOS = {
   /** Recap, the film playing over a blurred picture of the period (the ground every page is drawn on). */
   async 'recap-blur'(page, cdp) {
     const { id } = await seedRecap(page, 28, 'none', { kind: 'blur', blur: 40, veil: 0.2 });
+    await page.goto(new URL(`#/recap/october-${id.slice(0, 8)}`, BASE).href);
+    await page.waitForTimeout(3000);
+    const play = await measure(page, cdp, 'RecapEditor', 4000, () => page.keyboard.press('Space'));
+    await page.keyboard.press('Space');
+    return { play };
+  },
+  /** Recap, a Nest of eight pictures playing: the chain under the camera, the magnified one softened, the move blurred. */
+  async 'recap-nest'(page, cdp) {
+    const { id } = await seedRecap(page, 8, 'none', null, 'nest');
     await page.goto(new URL(`#/recap/october-${id.slice(0, 8)}`, BASE).href);
     await page.waitForTimeout(3000);
     const play = await measure(page, cdp, 'RecapEditor', 4000, () => page.keyboard.press('Space'));

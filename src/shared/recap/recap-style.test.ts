@@ -33,6 +33,17 @@ describe('a template kept as one’s style', () => {
     expect(hasStyle(withRecap(b, { format: 'square' }), style)).toBe(false);
   });
 
+  it('a Nest’s camera and rule travel, its spots placed by hand stay with its pictures', () => {
+    const a = createRecapDoc('nest', 'local', { now: 1 });
+    const kept = withRecap(a, { nest: { ...a.nest, size: 22, place: 'hand', direction: 'dive', hand: { 'a>b': { x: 0.3, y: 0.3, s: 0.2 } } } });
+    const b = withStyle(createRecapDoc('nest', 'local', { now: 2 }), JSON.parse(JSON.stringify(styleOf(kept))), 3);
+    expect(b.nest.size).toBe(22);
+    expect(b.nest.place).toBe('hand');
+    expect(b.nest.direction).toBe('dive');
+    expect(b.nest.hand).toEqual({});
+    expect(b.carousel.byHand).toBe(true);
+  });
+
   it('ignores a style of another template, or none', () => {
     const week = createRecapDoc('week', 'local', { anchor: '2026-11-02', now: 1 });
     const style = styleOf(withRecap(createRecapDoc('month', 'local', { now: 1 }), { format: 'square' }));

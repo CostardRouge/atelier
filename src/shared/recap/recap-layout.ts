@@ -654,6 +654,8 @@ export function layoutRecap(doc: RecapDoc, resolved: ResolvedRecap, today: strin
     pages = wrappedPages(doc, resolved, W, H);
   } else if (doc.template === 'second') {
     pages = secondPages(doc, resolved, W, H);
+  } else if (doc.template === 'nest') {
+    pages = nestPages(doc, resolved, W, H);
   } else if (doc.template === 'dump') {
     const ids = resolved.slots.map((s) => s.id);
     pages = [coverPage(doc, resolved, ids[0], W, H), ...flowPages(doc, resolved, ids.slice(1), 1, W, H)];
@@ -708,6 +710,29 @@ function secondPages(doc: RecapDoc, resolved: ResolvedRecap, W: number, H: numbe
       wordPart('subheading', `date:${s.id}`, s.day ? shortDay(s.day) : '', m, top, W - 2 * m, size, 'mono', { upper: true, tracking: 0.1 }),
       ...(i === 0 ? headingParts(doc, resolved, W, titleTop, 'left', m, W - 2 * m).parts : []),
     ],
+  }));
+}
+
+/**
+ * A Nest (`recap-nest.ts`): a page per picture in its order, the picture edge
+ * to edge — the page is where the camera HOLDS it, the one before already
+ * inside it; the painter draws the chain, never the cell alone. The title,
+ * when shown, low over the first.
+ */
+function nestPages(doc: RecapDoc, resolved: ResolvedRecap, W: number, H: number): RecapPage[] {
+  const { bottom } = insets(doc.format, H);
+  const m = Math.round(W * 0.065);
+  const titleSize = Math.round(W * DISPLAY_SIZE[doc.font]);
+  const titleTop = H - bottom - Math.round(W * 0.06) - Math.round(titleSize * 1.15) - (doc.subheading.show ? Math.round(W * 0.034) : 0);
+  const title = headingParts(doc, resolved, W, titleTop, 'left', m, W - 2 * m).parts;
+  const shown = resolved.slots.filter((s) => s.picture);
+  if (!shown.length) return [{ key: 'first', width: W, height: H, bleed: false, parts: title }];
+  return shown.map((s, i) => ({
+    key: i === 0 ? 'first' : `q:${s.id}`,
+    width: W,
+    height: H,
+    bleed: true,
+    parts: [{ kind: 'cell' as const, id: s.id, box: { x: 0, y: 0, w: W, h: H }, col: 0, row: 0, index: i, number: String(i + 1), words: 'bottom' as const }, ...(i === 0 ? title : [])],
   }));
 }
 

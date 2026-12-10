@@ -24,6 +24,7 @@ import { readDelivery, type RecapDelivery } from './recap-delivery';
 import { defaultCarousel, readCarousel, type RecapCarousel } from './recap-carousel';
 import { readOpener, type RecapOpener } from './recap-opener';
 import { readPlaces, type RecapPlaces } from './recap-places';
+import { readNest, type RecapNest } from './recap-nest';
 import { readPublish, type RecapPublish } from './recap-publish';
 import { readBeat, type RecapBeat } from './recap-beat';
 import { BAND_HOLD, BAND_MOTIONS, type BandMotion } from './recap-bands';
@@ -45,10 +46,13 @@ export const MAX_SLIDES = 20;
 export const MIN_LENGTH = 3;
 export const MAX_LENGTH = 90;
 
-export type RecapTemplate = 'month' | 'onThisDay' | 'week' | 'grid' | 'single' | 'dump' | 'sheets' | 'wrapped' | 'second';
-export const TEMPLATES: readonly RecapTemplate[] = ['month', 'onThisDay', 'week', 'grid', 'single', 'dump', 'sheets', 'wrapped', 'second'];
+export type RecapTemplate = 'month' | 'onThisDay' | 'week' | 'grid' | 'single' | 'dump' | 'sheets' | 'wrapped' | 'second' | 'nest';
+export const TEMPLATES: readonly RecapTemplate[] = ['month', 'onThisDay', 'week', 'grid', 'single', 'dump', 'sheets', 'wrapped', 'second', 'nest'];
 /** The templates about a PERIOD (two clicks: its first day, its last), not a month, a week or a day. */
-export const PERIOD_TEMPLATES: readonly RecapTemplate[] = ['grid', 'single', 'dump', 'sheets', 'wrapped', 'second'];
+export const PERIOD_TEMPLATES: readonly RecapTemplate[] = ['grid', 'single', 'dump', 'sheets', 'wrapped', 'second', 'nest'];
+/** The templates that ARE a list of pictures — a dump's slides, a sheet's length, a nest's chain: their carousel is their pictures. */
+export const LIST_TEMPLATES: readonly RecapTemplate[] = ['dump', 'sheets', 'nest'];
+export const isListTemplate = (template: RecapTemplate) => LIST_TEMPLATES.includes(template);
 
 export type RecapFormat = 'story' | 'portrait' | 'square';
 export const FORMATS: Record<RecapFormat, { width: number; height: number; label: string; ratio: string }> = {
@@ -321,6 +325,8 @@ export interface RecapDoc {
   opener: RecapOpener;
   /** Where the places are said: a pin in a cell's corner, runs of days, `{place}` (`recap-places.ts`). */
   places: RecapPlaces;
+  /** A Nest's camera, insets and placement (`recap-nest.ts`); kept, unused, by every other template. */
+  nest: RecapNest;
   /** Whether its exports are signed «Made with Atelier · Recap», in which corner, on which slides (`shared/signature/`). */
   signature: DocSignature;
   /** Its post: the caption, its approval, what was sent to Postiz (`recap-publish.ts`). */
@@ -390,8 +396,10 @@ interface Recipe {
   font: RecapFont;
   /** How many pictures it starts with, when it spreads a period (12 otherwise). */
   count?: number;
-  /** `hand`: its carousel starts empty and chosen by hand in the Winnow picker (Nest, when it lands). */
+  /** `hand`: its carousel starts empty and chosen by hand in the Winnow picker (Nest). */
   selection?: 'hand';
+  /** Its title starts hidden (a Nest is pictures only, as the trend plays it). */
+  titleOff?: boolean;
 }
 
 export const RECIPES: Record<RecapTemplate, Recipe> = {
@@ -497,6 +505,21 @@ export const RECIPES: Record<RecapTemplate, Recipe> = {
     // `hold` is the second each day lasts; no entrance — a cut on every frame.
     motion: { title: 'fade', entrance: 'none', order: 'inOrder', stagger: 0, hold: 1 },
     font: 'mono',
+  },
+  nest: {
+    label: 'Nest',
+    rule: 'Each picture lands inside the next as the camera pulls back',
+    format: 'story',
+    heading: '{month}',
+    subheading: '',
+    background: 'ink',
+    cells: { number: false, gap: 0, radius: 0, shadow: 0 },
+    motion: { title: 'fade', entrance: 'none', order: 'inOrder', stagger: 0 },
+    font: 'sans',
+    count: 8,
+    // The lab's recommendation (2026-12-10): the pictures chosen and ordered by hand, which lands in which is the point.
+    selection: 'hand',
+    titleOff: true,
   },
 };
 
@@ -766,7 +789,7 @@ export function readRecapDoc(raw: unknown, sourceIdFallback: string, now: number
     picks,
     cleared: Array.isArray(r.cleared) ? [...new Set(r.cleared.filter((x): x is string => typeof x === 'string' && x.length <= 120))].slice(0, 400) : [],
     captions: readStringMap(r.captions, 80),
-    heading: readText(r.heading, { text: recipe.heading, show: true }),
+    heading: readText(r.heading, { text: recipe.heading, show: !recipe.titleOff }),
     subheading: readText(r.subheading, { text: recipe.subheading, show: Boolean(recipe.subheading) }),
     cta: readText(r.cta, { text: '{videos} inside — swipe', show: false }),
     font: oneOf(r.font, ['sans', 'serif', 'mono'] as const, recipe.font),
@@ -784,6 +807,7 @@ export function readRecapDoc(raw: unknown, sourceIdFallback: string, now: number
     carousel: readCarousel(r.carousel, template),
     opener: readOpener(r.opener),
     places: readPlaces(r.places),
+    nest: readNest(r.nest),
     signature: readDocSignature(r.signature),
     publish: readPublish(r.publish),
     createdAt,
@@ -804,7 +828,7 @@ export function createRecapDoc(
   const now = opts.now ?? Date.now();
   const recipe = RECIPES[template];
   // Chosen by hand: an empty frozen selection — the rule picks nothing, his ticks fill it.
-  const byHand = (opts.byHand ?? recipe.selection === 'hand') && (template === 'dump' || template === 'sheets');
+  const byHand = (opts.byHand ?? recipe.selection === 'hand') && isListTemplate(template);
   const doc = readRecapDoc(
     {
       id: newRecapId(),

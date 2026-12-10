@@ -11,7 +11,7 @@
  * Pure and DOM-free.
  */
 
-import { readRecapDoc, withRecap, type RecapDoc, type RecapPicture } from './recap-doc';
+import { isListTemplate, readRecapDoc, withRecap, type RecapDoc, type RecapPicture } from './recap-doc';
 import type { RecapOpener } from './recap-opener';
 import { isGivenTrip, openerTripFrom, openerTripFromText, orderTrips, tripFacts, tripStale } from './recap-opener-trip';
 import type { TripDoc } from '../roadtrip/trip-types';
@@ -45,6 +45,7 @@ export const SETTABLE: Record<string, string> = {
   clipSlides: 'true: each clip gets a carousel slide of its own and its cell says which',
   opener: '{kind: "none"|"defile"|"badge"|"drive"|"map"|"showcase"|"card" (the last four are Trips\' Virée, Itinerary, Vitrine and Trip card: they drive the trip the recap keeps a copy of — recap.openerTrips, recap.openerTrip, recap.openerTripFile; recap.get says it as opener.tripKept — or its located pictures alone); seconds: 0.6–8; easing: "ease-out"|"ease-out-hard"|"linear"|"ease-in"|"ease-in-out" (Défilé); tape, ticks: booleans (Défilé); picture: a pool key or null (Badge: the best); lines: {date, place, camera: booleans}; title: the Badge\'s big line or null (its place, else the title); slide: true = also the carousel\'s first slide (Badge, one of Trips\' openers); options: {drive|map|showcase|card: that variant\'s own settings, as Trips\' panel writes them (stopsOn, secondsPerPicture, ground, camera…)}} — the first seconds of the Reel, before the first page; the length counts them',
   places: '{cells: "off"|"changes"|"every"|"first" (the town in a pill with the pin: off, where the place changes from the cell before, on every cell, on the first picture of each place); corner: "bottomLeft"|"topLeft"|"topRight"|"bottomRight"; runs: boolean (a month\'s or a week\'s runs of days in one place under the calendar, off by default); titlePin: boolean ({place} in a text leads with the pin); writing: "name"|"code"|"full"|"paren" (Albany · Albany, WA · Albany, Western Australia · Albany (WA), as Trips writes a place); country: "never"|"changes"|"always" (the country after the place on the pills: never, on the first and after a border, always)} — the place is Winnow\'s geocoding, read at fill, or one given by hand (recap.place)',
+  nest: '{direction: "pull"|"dive"; move: 0.3–3 s; hold: 0–2 s (a picture held whole before its move); ease: "expo"|"smooth"|"linear"; loop: boolean (the first picture holds the last); size: 4–45 (% of the width, the inset at the end); opacity: 0–100; fadeFrom: 0–95 (% of the move); levels: "all"|"last"; tilt: 0–15°; border: 0–16 px; borderColour: "white"|"paper"|"black"; radius: 0–30 %; shadow: 0–100; place: "colour"|"hand"|"chance" (where a picture lands in the next: the closest colour, by hand, by chance); colourBy: "dominant"|"mean"; calm: 0–100 (calm areas preferred); margin: 0–20 %; safe: boolean (clear of a Reel\'s buttons, story only); seed: 0–9999 (chance draws again); defocus: 0–24 px; blur: 0–100 (motion blur); hand: {"<inner key>><outer key>": {x, y: the centre, 0–1; s: 0.03–0.9 the size}} the spots placed by hand, used when place is "hand"} — the Nest template only; its pictures are the carousel, in order (recap.choose)',
   length: 'the film’s length in seconds, 3–90, or null for the recap’s own (entrances, clips, hold); set, it wins over the sound’s whole loops',
 };
 
@@ -353,7 +354,7 @@ export function poolList(doc: RecapDoc, resolved: ResolvedRecap, q: PoolQuery, a
  * pictures, a key is not in its pool, or a key is twice.
  */
 export function chooseCarousel(doc: RecapDoc, keys: readonly string[]): { ok: true; doc: RecapDoc } | { ok: false; error: string } {
-  if (!(doc.template === 'dump' || doc.template === 'sheets' || (doc.carousel.after === 'highlights' && doc.template !== 'wrapped'))) {
+  if (!(isListTemplate(doc.template) || (doc.carousel.after === 'highlights' && doc.template !== 'wrapped'))) {
     return { ok: false, error: `this ${doc.template} recap has no carousel of pictures — a month's is its highlights (recap.set carousel.after: "highlights"), a dump's and a sheet's are their pictures` };
   }
   if (!keys.length) return { ok: false, error: 'give one key at least — recap.pool lists them' };
