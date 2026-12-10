@@ -15,6 +15,8 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
   Auto) to 150 %, 100 % being Auto's own answer. It moves every lit verb's sliders together, keeps their switches
   on, and past 100 % holds back before anything burns. Your last Amount is the next Auto's on this device, *Auto on
   each* included; the bar says it when it is not 100 %.
+- Recap: the Winnow picker's **Use these N** makes the pictures you ticked the recap's carousel — exactly
+  those, in the order you ticked them. A photo dump's period widens to their days when they run past it.
 
 ### Fixed
 

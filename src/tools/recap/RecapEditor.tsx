@@ -23,7 +23,7 @@ import { PAINT_FONTS, paintRecap, type Drawable, type PaintSources } from '../..
 import { DEFAULT_FRAME, isDefaultFrame, type Frame } from '../../shared/recap/recap-frame';
 import { backgroundChoices, type ClipChoice } from '../../shared/recap/recap-clips';
 import ClipDrawer from './ClipDrawer';
-import { heldAssets, withJoined, withRemoved, withSwappedFlow } from '../../shared/recap/recap-selection';
+import { countMax, hasCarouselPictures, heldAssets, withHandPicked, withJoined, withRemoved, withSwappedFlow } from '../../shared/recap/recap-selection';
 import StyleSection from './StyleSection';
 import { backgroundPicture, resolveRecap, templateDays, type DeviceAliases } from '../../shared/recap/recap-slots';
 import { todayIso } from '../../shared/roadtrip/trip-days';
@@ -626,6 +626,9 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
     winnow: () => (client && instance ? { client, instance } : null),
   });
 
+  // «Use these N» is offered where the recap draws a carousel of pictures — the ticks become it (`withHandPicked`).
+  const carouselRecap = hasCarouselPictures(doc);
+  const carouselMost = countMax(doc);
   const pickerHost = useMemo<PickerHost | null>(() => {
     if (!instance) return null;
     // Held = what the recap SHOWS, never its pool: an auto-filled month would leave nothing of it to tick.
@@ -644,6 +647,21 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
       openTicks: 'none',
       accepts: (row: WinnowAssetRow) => row.media_type === 'photo' || row.media_type === 'video',
       actions: [
+        ...(!target && carouselRecap
+          ? [
+              {
+                key: 'use',
+                label: (n: number) => (n ? `Use these ${Math.min(n, carouselMost).toLocaleString()}` : 'Use these'),
+                enabled: (rows: readonly WinnowAssetRow[]) => rows.length > 0,
+                run: async (rows: WinnowAssetRow[]) => {
+                  const pics = rows.map((r) => pictureOfRow(r, instance));
+                  // Ticked by hand: they ARE the carousel now, in the order he ticked them.
+                  change((d) => withHandPicked(withPictures(d, pics), pics.map((p) => p.key)));
+                  return true;
+                },
+              },
+            ]
+          : []),
         {
           key: 'add',
           label: (n: number) => (target ? (n > 1 ? `Put the first on ${target.label}, add ${n - 1}` : `Put it on ${target.label}`) : n ? `Add ${n.toLocaleString()} to the recap` : 'Add to the recap'),
@@ -662,7 +680,7 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
         },
       ],
     };
-  }, [instance, doc.pictures, doc.range, doc.anchor, doc.title, resolved, change, selection]);
+  }, [instance, doc.pictures, doc.range, doc.anchor, doc.title, resolved, change, selection, carouselRecap, carouselMost]);
 
   const setAlias = useCallback((model: string, name: string) => {
     setAliases((a) => {

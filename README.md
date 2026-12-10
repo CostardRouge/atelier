@@ -31,7 +31,9 @@ Today it ships twelve tools, converging into a few editors:
 - **Recap** *(work in progress)* — turn your pictures into recaps to post: a
   month as a calendar of its days, the same day a year, a month and a week ago,
   a week, a grid, a single picture or a photo dump over a carousel. The recap
-  fills itself from your Winnow (or your files), each picture can be developed
+  fills itself from your Winnow (or your files) — or takes exactly the pictures
+  you tick in the Winnow picker, in the order you ticked them (*Use these N*) —
+  each picture can be developed
   with Develop's own sheet, and it exports as a Reel with its sound, as PNGs, or
   as a whole carousel.
 - **DJI Telemetry** — view DJI drone flight telemetry in sync with the video it

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRecapDoc, withPictures, withRecap, type RecapPicture } from './recap-doc';
 import { carouselReport } from './recap-carousel';
-import { carouselCount, flowKeys, heldAssets, replaceCandidates, withCount, withJoined, withMovedFlow, withRemoved, withReplaced, withRestored, withRuleAgain, withSwappedFlow } from './recap-selection';
+import { carouselCount, flowKeys, heldAssets, withHandPicked, replaceCandidates, withCount, withJoined, withMovedFlow, withRemoved, withReplaced, withRestored, withRuleAgain, withSwappedFlow } from './recap-selection';
 import { resolveRecap } from './recap-slots';
 
 const pic = (i: number, extra: Partial<RecapPicture> = {}): RecapPicture => ({
@@ -160,5 +160,49 @@ describe('what the picker draws as held', () => {
     // A pooled picture is not held, so the picker lets it be ticked — and ticking it joins.
     const pooled = doc.pictures.find((p) => !held.has(p.asset!))!;
     expect(withJoined(doc, [pooled.key], 2).carousel.chosen).toContain(pooled.key);
+  });
+});
+
+describe('the ticks become the carousel («Use these N»)', () => {
+  const twenty = Array.from({ length: 20 }, (_, i) => pic(i));
+
+  it('holds exactly his ticks, in the order he ticked them, the count with them', () => {
+    const doc = dump(twenty, 6);
+    const ticks = ['p12', 'p3', 'p17', 'p3', 'p8'];
+    const next = withHandPicked(doc, ticks, 2);
+    expect(next.carousel.chosen).toEqual(['p12', 'p3', 'p17', 'p8']);
+    expect(next.count).toBe(4);
+    expect(flowKeys(resolveRecap(next))).toEqual(['p12', 'p3', 'p17', 'p8']);
+    expect(carouselCount(next)).toBe(4);
+  });
+
+  it('stretches the period to the ticks, skips what the pool does not know, keeps the bench clear', () => {
+    const before = pic(40, { day: '2026-09-29' });
+    let doc = dump([...twenty, before], 6);
+    doc = withRecap(doc, { carousel: { ...doc.carousel, left: ['p40', 'p2'] } });
+    const next = withHandPicked(doc, ['p40', 'nope', 'p5'], 2);
+    expect(next.carousel.chosen).toEqual(['p40', 'p5']);
+    expect(next.range).toEqual({ from: '2026-09-29', to: '2026-10-31' });
+    expect(next.carousel.left).toEqual(['p2']);
+  });
+
+  it('changes nothing when the recap draws no carousel or nothing is known', () => {
+    const doc = dump(twenty, 6);
+    expect(withHandPicked(doc, ['nope'], 2)).toBe(doc);
+    const week = withPictures(createRecapDoc('week', 'local', { anchor: '2026-10-05', now: 1 }), twenty);
+    expect(withHandPicked(week, ['p1'], 2)).toBe(week);
+  });
+
+  it('a month\'s highlights become his ticks, none the first page shows', () => {
+    // A second picture on two days, which the day cells cannot both show.
+    const extra = [pic(50, { day: '2026-10-02', minute: 300 }), pic(51, { day: '2026-10-10', minute: 300 })];
+    const month = withPictures(createRecapDoc('month', 'local', { anchor: '2026-10-01', now: 1 }), [...twenty, ...extra]);
+    const r = resolveRecap(month);
+    const onPage = new Set(r.slots.flatMap((s) => (!s.flow && s.picture ? [s.picture.key] : [])));
+    const offPage = ['p51', 'p50', 'p1', 'p9'].filter((k) => !onPage.has(k));
+    expect(offPage).toHaveLength(2);
+    const next = withHandPicked(month, ['p1', 'p51', 'p9', 'p50'], 2);
+    expect(next.carousel.chosen).toEqual(['p1', 'p51', 'p9', 'p50'].filter((k) => !onPage.has(k)));
+    expect(next.carousel.highlights).toBe(next.carousel.chosen!.length);
   });
 });

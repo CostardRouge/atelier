@@ -228,3 +228,37 @@ export function heldAssets(pictures: readonly RecapPicture[], resolved: Resolved
   for (const p of pictures) if (p.instance === instance && p.asset != null && shown.has(p.key)) held.add(p.asset);
   return held;
 }
+
+/**
+ * «Use these N» (the picking study's commit 2, `docs/recap-picking-study.md`
+ * §3 A.2): the pictures he ticked BECOME the carousel — exactly these, in the
+ * order he ticked them (his call: the nest is a sequence he composes), the
+ * count set to their number. A frozen selection like any correction, so ✕ ⇄ ↺
+ * and a drag work on it after. A period (a dump's, a sheet's) stretches to the
+ * ticks' days, so a folder straddling the month's edge keeps its pictures in
+ * scope. A key unknown to the pool, twice, or one the first page already shows
+ * is skipped; past `countMax` the last ticked stay out. No carousel, or nothing
+ * left: the doc unchanged.
+ */
+export function withHandPicked(doc: RecapDoc, keys: readonly string[], now: number = Date.now()): RecapDoc {
+  if (!hasCarouselPictures(doc)) return doc;
+  const byKey = new Map(doc.pictures.map((p) => [p.key, p]));
+  const shown = new Set(resolveRecap(doc).slots.flatMap((s) => (!s.flow && s.picture ? [s.picture.key] : [])));
+  const chosen = [...new Set(keys)].filter((k) => byKey.has(k) && !shown.has(k)).slice(0, countMax(doc));
+  if (!chosen.length) return doc;
+  const sheetOrDump = doc.template === 'dump' || doc.template === 'sheets';
+  const days = chosen.flatMap((k) => (byKey.get(k)!.day ? [byKey.get(k)!.day!] : [])).sort();
+  const range =
+    sheetOrDump && doc.range && days.length
+      ? { from: days[0] < doc.range.from ? days[0] : doc.range.from, to: days[days.length - 1] > doc.range.to ? days[days.length - 1] : doc.range.to }
+      : doc.range;
+  return withRecap(
+    doc,
+    {
+      ...(sheetOrDump ? { count: chosen.length } : {}),
+      ...(range !== doc.range ? { range } : {}),
+      carousel: { ...doc.carousel, ...(sheetOrDump ? {} : { highlights: chosen.length }), chosen, left: doc.carousel.left.filter((k) => !chosen.includes(k)) },
+    },
+    now,
+  );
+}
