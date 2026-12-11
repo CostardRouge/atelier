@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { downloadBlob } from '../../shared/media/save';
 import { useAvcEncodeSupport } from '../../shared/media/use-encode-support';
 import { FORMATS, MAX_LENGTH, MIN_LENGTH, withRecap, type RecapDoc } from '../../shared/recap/recap-doc';
 import { slugOf } from '../../shared/recap/recap-file';
+import { paceOf, paceWords, type Pace } from '../../shared/recap/recap-pace';
 import type { RecapLayout } from '../../shared/recap/recap-layout';
 import type { FilmPlan } from '../../shared/recap/recap-motion';
 import type { Drawable, PaintSources } from '../../shared/recap/recap-paint';
@@ -255,7 +256,7 @@ const LENGTHS = [7, 15, 30] as const;
  * hold), the socials' usual 7, 15 or 30 s, or any. Longer holds longer; shorter
  * plays the whole film faster; set, it wins over the sound's whole loops.
  */
-function LengthSection({ doc, natural, change }: { doc: RecapDoc; natural: number; change: Change }) {
+function LengthSection({ doc, natural, change, pace }: { doc: RecapDoc; natural: number; change: Change; pace: Pace | null }) {
   const value = doc.length;
   const mode = value === null ? 'auto' : (LENGTHS as readonly number[]).includes(value) ? String(value) : 'other';
   const set = (length: number | null) => change((d) => withRecap(d, { length }));
@@ -281,6 +282,13 @@ function LengthSection({ doc, natural, change }: { doc: RecapDoc; natural: numbe
           <p className="m-0 text-2xs text-muted">
             {value > natural ? 'Everything stays on longer.' : value < natural ? 'The whole film plays faster to fit.' : 'Its own length.'}
             {doc.sound?.fit ? ' The sound is cut to it, with its fade.' : ''}
+          </p>
+        )}
+        {/* Each picture's time on screen: the film never trims itself to keep it — the line says it, he adjusts. */}
+        {pace && (
+          <p className={`m-0 font-mono text-2xs tabular-nums ${pace.fast ? 'text-warn' : 'text-muted'}`} role="status">
+            {paceWords(pace)}
+            {pace.fast && <span className="font-sans"> — fast: take some pictures out, or give it more time</span>}
           </p>
         )}
       </div>
@@ -357,6 +365,7 @@ export default function RecapExportPanel({
   const base = slugOf(doc.title) || 'recap';
   const { width: W, height: H, ratio } = FORMATS[doc.format];
   const filled = resolved.slots.filter((s) => s.picture).length;
+  const pace = useMemo(() => paceOf(film, layout, filled), [film, layout, filled]);
   const input = () => ({ doc, resolved, layout, film, stills: ctx.sources.still, aliases: ctx.aliases, clipSlides, original: ctx.original, stillOriginal: ctx.stillOriginal });
   const report = (task: ReturnType<typeof startTask>) => (p: FilmProgress) => {
     setProgress((cur) => (cur ? { ...cur, p } : cur));
@@ -531,7 +540,7 @@ export default function RecapExportPanel({
   return (
     <>
       <div className={visible ? 'contents' : 'hidden'}>
-        <LengthSection doc={doc} natural={natural} change={change} />
+        <LengthSection doc={doc} natural={natural} change={change} pace={pace} />
         <QualitySection doc={doc} change={change} seconds={film.total} originals={ctx.originals} />
         {/* What is SET follows where it goes (lab 18): the files' choice under Save, the networks' under Publish. */}
         {mode === 'save' && (
