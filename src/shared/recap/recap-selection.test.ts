@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRecapDoc, readRecapDoc, withPictures, withRecap, type RecapPicture } from './recap-doc';
 import { carouselReport } from './recap-carousel';
-import { carouselCount, flowKeys, heldAssets, oneFolder, withHandPicked, replaceCandidates, withCount, withJoined, withMovedFlow, withRemoved, withReplaced, withRestored, withRuleAgain, withSwappedFlow } from './recap-selection';
+import { carouselCount, deleteTarget, flowKeys, heldAssets, oneFolder, withHandPicked, replaceCandidates, withCount, withJoined, withMovedFlow, withRemoved, withReplaced, withRestored, withRuleAgain, withSwappedFlow } from './recap-selection';
 import { resolveRecap } from './recap-slots';
 
 const pic = (i: number, extra: Partial<RecapPicture> = {}): RecapPicture => ({
@@ -242,5 +242,24 @@ describe('a carousel chosen by hand', () => {
     expect(oneFolder([7, 8])).toBeNull();
     expect(oneFolder([7, null])).toBeNull();
     expect(oneFolder([])).toBeNull();
+  });
+});
+
+describe('what Delete removes', () => {
+  const slot = (id: string, key: string | null) => ({ id, day: null, label: id, picture: key ? pic(Number(key.slice(1)), { key }) : null, pinned: false, cleared: false, candidates: [] });
+  const page = (...ids: string[]) => ({ key: 'p', width: 1080, height: 1920, bleed: true, parts: ids.map((id, i) => ({ kind: 'cell' as const, id, box: { x: 0, y: 0, w: 1, h: 1 }, col: i, row: 0, index: i, number: String(i + 1), words: 'inside' as const })) });
+  const slots = [slot('n:0', 'p0'), slot('n:1', 'p1'), slot('n:2', 'p2'), slot('n:3', null)];
+
+  it('is the cell in hand when the page shown holds it', () => {
+    expect(deleteTarget(page('n:1', 'n:2'), slots, 'n:2')?.id).toBe('n:2');
+  });
+  it('is the page’s only picture when the hold is elsewhere or none', () => {
+    expect(deleteTarget(page('n:1'), slots, 'n:0')?.id).toBe('n:1');
+    expect(deleteTarget(page('n:1', 'n:3'), slots, null)?.id).toBe('n:1');
+  });
+  it('is nothing when several pictures are shown and none is in hand, or the cell in hand is empty', () => {
+    expect(deleteTarget(page('n:1', 'n:2'), slots, 'n:0')).toBeNull();
+    expect(deleteTarget(page('n:3'), slots, 'n:3')).toBeNull();
+    expect(deleteTarget(undefined, slots, 'n:1')).toBeNull();
   });
 });

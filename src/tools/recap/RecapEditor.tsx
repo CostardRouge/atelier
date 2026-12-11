@@ -24,7 +24,7 @@ import { PAINT_FONTS, paintRecap, type Drawable, type PaintSources } from '../..
 import { DEFAULT_FRAME, isDefaultFrame, type Frame } from '../../shared/recap/recap-frame';
 import { backgroundChoices, type ClipChoice } from '../../shared/recap/recap-clips';
 import ClipDrawer from './ClipDrawer';
-import { countMax, hasCarouselPictures, heldAssets, oneFolder, withHandPicked, withJoined, withRemoved, withSwappedFlow } from '../../shared/recap/recap-selection';
+import { countMax, deleteTarget, hasCarouselPictures, heldAssets, oneFolder, withHandPicked, withJoined, withRemoved, withSwappedFlow } from '../../shared/recap/recap-selection';
 import StyleSection from './StyleSection';
 import { backgroundPicture, resolveRecap, templateDays, type DeviceAliases } from '../../shared/recap/recap-slots';
 import { todayIso } from '../../shared/roadtrip/trip-days';
@@ -572,13 +572,14 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
         return true;
       case 'delete': {
         // The inspector's own verb for the place in hand: one fewer in a carousel, an empty place elsewhere.
-        // Only the picture SEEN: paused, and on the page the stage shows — never a cell held on another page (his
-        // report: Delete seemed to remove pictures at random after the film had played on).
-        const pic = slot?.picture;
-        if (!slot || !pic || playing) return false;
-        if (!layout.pages[Math.min(page, pageCount - 1)]?.parts.some((p) => p.kind === 'cell' && p.id === slot.id)) return false;
-        if (slot.flow) change((d) => withRemoved(d, resolved, pic.key));
-        else change((d) => withCleared(d, slot.id));
+        // Only a picture SEEN (`deleteTarget`): never a cell held on another page — his report: Delete removed pictures
+        // at random after the film had played on, then did nothing at times once that was refused.
+        const target = deleteTarget(layout.pages[Math.min(pageNow.current, pageCount - 1)], resolved.slots, selectedCell);
+        const pic = target?.picture;
+        if (!target || !pic) return false;
+        if (target.flow) change((d) => withRemoved(d, resolved, pic.key));
+        else change((d) => withCleared(d, target.id));
+        if (selectedCell !== target.id) setSelection({ kind: 'cell', id: target.id });
         return true;
       }
       default:

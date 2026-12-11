@@ -22,7 +22,7 @@ const GROUPS: readonly ShortcutGroup[] = [
       { keys: 'click · tap', what: 'select a place, a text or the background — the inspector follows' },
       { keys: 'drag a picture', what: 'onto another place to swap them, onto a slide of the strip to send it there' },
       { keys: 'drag the heading', what: 'move it' },
-      { keys: '[Delete]', what: 'paused, empty the place in hand on the slide shown — in a carousel, one picture fewer' },
+      { keys: '[Delete]', what: 'take out the picture shown — the one in hand, or the slide’s only one; in a carousel, one picture fewer' },
       { keys: '[Esc]', what: 'let go of what is selected' },
     ],
   },

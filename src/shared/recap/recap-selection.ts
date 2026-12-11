@@ -11,7 +11,8 @@
 import { MAX_SLIDES, isListTemplate, withRecap, type RecapDoc, type RecapPicture } from './recap-doc';
 import { MAX_HIGHLIGHTS, carouselPool, carouselReport, factsOf, rankByRules, type PickedFrom } from './recap-carousel';
 import { looksAlike } from '../sources/winnow/picture-rules';
-import { byTime, resolveRecap, type ResolvedRecap } from './recap-slots';
+import { byTime, resolveRecap, type RecapSlot, type ResolvedRecap } from './recap-slots';
+import type { RecapPage } from './recap-layout';
 
 /** The carousel's pictures as the person sees them: its flow places' pictures, by key, in their places' order. */
 export function flowKeys(resolved: ResolvedRecap): string[] {
@@ -269,4 +270,19 @@ export function withHandPicked(doc: RecapDoc, keys: readonly string[], now: numb
 export function oneFolder(sessions: readonly (number | null | undefined)[]): number | null {
   const first = sessions[0];
   return typeof first === 'number' && first > 0 && sessions.every((s) => s === first) ? first : null;
+}
+
+/**
+ * What Delete removes: a picture SEEN on the page the stage shows — the cell in
+ * hand when it is there, else the page's only picture (a Nest's page, a dump's
+ * full slide: the slide IS the picture in hand), else nothing. Never a cell held
+ * on another page (his report of 2026-12-10: Delete removed pictures «at
+ * random» once the film had played on), and never nothing on a one-picture
+ * slide whose hold was lost (his report of 2026-12-11: «parfois ça fonctionne pas»).
+ */
+export function deleteTarget(page: RecapPage | undefined, slots: readonly RecapSlot[], selected: string | null): RecapSlot | null {
+  if (!page) return null;
+  const onPage = new Set(page.parts.flatMap((p) => (p.kind === 'cell' ? [p.id] : [])));
+  const filled = slots.filter((s) => onPage.has(s.id) && s.picture);
+  return filled.find((s) => s.id === selected) ?? (filled.length === 1 ? filled[0] : null);
 }

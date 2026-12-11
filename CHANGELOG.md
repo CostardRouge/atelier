@@ -9,6 +9,11 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 
 ## [Unreleased]
 
+### Fixed
+
+- Recap: Delete always takes out the picture shown — the one in hand, or the slide's only picture when nothing on
+  it is in hand (a Nest, a full slide) — also while the film plays; it could do nothing at times.
+
 ## [1.16.1] - 2026-12-10 — Jet
 
 ### Changed
