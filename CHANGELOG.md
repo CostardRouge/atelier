@@ -14,6 +14,10 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 - Winnow picker: *Search further* at the foot of a description's results (« bird ») asks Winnow for the next 200
   closest, as many times as you like, when the first answer is not enough.
 
+### Changed
+
+- Recap: a Nest's motion blur shows while the stage plays, not only in the exported film and when scrubbing.
+
 ### Fixed
 
 - Recap: Delete always takes out the picture shown — the one in hand, or the slide's only picture when nothing on

@@ -46,10 +46,48 @@ const MISSING = '#1b1813';
 const BORDERS = { white: '#ffffff', black: '#111111', paper: '#f4f0e7' } as const;
 /**
  * Sub-frames of the motion blur: eight in a file; four on the editor's stage at
- * rest (a scrub, the strip); none while the stage PLAYS — two already cost a
- * phone (`check-perf.mjs recap-nest` at ×4: p95 83 ms against 50 without).
+ * rest (a scrub, the strip). While the stage PLAYS a second render per frame
+ * already cost a phone (`check-perf.mjs recap-nest` at ×4: p95 83 ms against
+ * 50 without), so the shutter is made of the frames the stage shows anyway: each
+ * one laid over the last at a weight from the time between them (`playTrail`).
  */
-const BLUR_FRAMES = { playing: 1, still: 4, file: 8 } as const;
+const BLUR_FRAMES = { still: 4, file: 8 } as const;
+
+/** The playing stage's trail: the last frame laid, at which film time, on which canvas size. */
+let trail: { t: number; w: number; h: number } | null = null;
+
+/**
+ * The motion blur while the stage plays, at the cost of one render: the frame is
+ * laid over the frames before it at weight `a`, an exponential shutter whose mean
+ * delay (`dt (1 − a) / a`) is a box shutter's (`shut / 2`) — so `a = 2dt / (2dt + shut)`.
+ * A jump (a seek, a loop, a dropped second) or a still camera starts it again sharp.
+ */
+function playTrail(g: Ctx2D, base: Matrix, sc: Scene, st: NestState | null, t: number, shut: number, moving: boolean): void {
+  const cw = g.canvas.width;
+  const ch = g.canvas.height;
+  const tmp = moving ? scratch('frame', cw, ch) : null;
+  const acc = moving ? scratch('trail', cw, ch) : null;
+  if (!tmp || !acc) {
+    trail = null;
+    render(g, base, sc, st);
+    return;
+  }
+  const dt = trail && trail.w === cw && trail.h === ch ? t - trail.t : -1;
+  const a = dt > 0 && dt < 0.25 ? Math.min(1, (2 * dt) / (2 * dt + shut)) : 1;
+  tmp.g.setTransform(1, 0, 0, 1, 0, 0);
+  tmp.g.globalAlpha = 1;
+  render(tmp.g, base, sc, st);
+  acc.g.setTransform(1, 0, 0, 1, 0, 0);
+  acc.g.globalAlpha = a;
+  acc.g.drawImage(tmp.canvas, 0, 0);
+  acc.g.globalAlpha = 1;
+  trail = { t, w: cw, h: ch };
+  g.save();
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.globalAlpha = 1;
+  g.drawImage(acc.canvas, 0, 0);
+  g.restore();
+}
 
 type Matrix = [number, number, number, number, number, number];
 
@@ -370,9 +408,14 @@ export function paintNest(g: Ctx2D, doc: RecapDoc, resolved: ResolvedRecap, layo
   const shut = doc.nest.blur / 100 / 30;
   const before = shut > 0 && st ? stateAt(doc, layout, film, n, t - shut) : null;
   const moving = Boolean(st && before && (st.k !== before.k || Math.abs(st.e - before.e) > 1e-4));
+  if (stage && playing) {
+    playTrail(g, base, sc, st, t, shut, moving);
+    return page;
+  }
+  trail = null;
   const cw = g.canvas.width;
   const ch = g.canvas.height;
-  const K = !stage ? BLUR_FRAMES.file : playing ? BLUR_FRAMES.playing : BLUR_FRAMES.still;
+  const K = !stage ? BLUR_FRAMES.file : BLUR_FRAMES.still;
   const tmp = moving && K > 1 ? scratch('frame', cw, ch) : null;
   const acc = moving && K > 1 ? scratch('sum', cw, ch) : null;
   if (!tmp || !acc) {
