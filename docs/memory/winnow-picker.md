@@ -439,6 +439,14 @@ hands 200 at most». `BROAD_SLACK` is a starting value from ViT-B-32's typical d
 ranks the WHOLE library and pages (`stub.cjs {searchPage: n}`), driven at 900 rows: Broad read 3 pages and kept 225,
 Precise 200, an old instance 200 with the note.
 
+**«Search further» reads on, page by page, on his press (2026-12-11, his ask: «bird» showed a few results,
+«augmenter la portée … une sorte de pagination»).** At the grid's foot, once every tile of a description is drawn,
+*Search further — 200 more* asks the next `PRECISE` of the ranking from `offset = rows held` and APPENDS them (ids
+deduplicated), past the reach's own stop (`ranking.more`: the instance pages AND it said `next_offset` or the reach
+dropped rows it read). One press, one page: the cost is his to choose, never automatic. A new description, half or
+reach starts again from the reach. Shown only where `searchPaging` pages; never on the map view. Driven in the pane
+on an in-page fetch stub (650 ranked rows): 200 → 400 → 600 → 650, the button gone at the end.
+
 **WHY the index refuses is said, never «no index» (2026-11-03, his next report: the picker said «No image index on
 this Winnow», Winnow's own Search page «Unexpected token '<', "<!DOCTYPE"», the URL a Cloudflare-branded 502).**
 Winnow's route answers several refusals, and they were all one message: `enabled: false` with no reason = ML or CLIP

@@ -32,7 +32,7 @@ import PickerLogbook from './PickerLogbook';
 import PickerMap from './PickerMap';
 import PickerRail from './PickerRail';
 import type { DescribeState, SubjectLists } from './PickerSubject';
-import { kept, pageFor, wantsMore, type Reach } from './describe-reach';
+import { PRECISE, kept, pageFor, wantsMore, type Reach } from './describe-reach';
 import { instanceNames } from '../winnow-names';
 import { readFlightLog } from './flight-logs';
 import { logFailureOf, type LogFailure } from './log-failures';
@@ -452,6 +452,8 @@ export default function WinnowPicker({
     model: string | null;
     /** Broad wanted more than this instance hands (it does not page). */
     short: boolean;
+    /** The library holds more past these, and this instance pages: «Search further» can read on. */
+    more: boolean;
   } | null>(null);
   useEffect(() => {
     if (!rankKey) return;
@@ -467,14 +469,38 @@ export default function WinnowPicker({
         }
         if (ctl.signal.aborted) return;
         const short = reach === 'broad' && !paging.pages && rows.length >= limit;
-        setRanking({ key: rankKey, rows: kept(rows, reach), enabled: found.enabled, reason: found.reason, indexed: found.indexed, library: found.library, model: found.model, short });
+        const keep = kept(rows, reach);
+        const more = found.enabled && paging.pages && (found.nextOffset !== null || keep.length < rows.length);
+        setRanking({ key: rankKey, rows: keep, enabled: found.enabled, reason: found.reason, indexed: found.indexed, library: found.library, model: found.model, short, more });
       } catch (err) {
         if (ctl.signal.aborted) return;
-        setRanking({ key: rankKey, rows: [], enabled: false, reason: err instanceof Error ? err.message : String(err), indexed: null, library: null, model: null, short: false });
+        setRanking({ key: rankKey, rows: [], enabled: false, reason: err instanceof Error ? err.message : String(err), indexed: null, library: null, model: null, short: false, more: false });
       }
     })();
     return () => ctl.abort();
   }, [client, rankKey, describing, half, reach, paging]);
+  // «Search further» (his ask of 2026-12-11: «bird» showed a few results, «augmenter la portée … une sorte de
+  // pagination»): the next `PRECISE` of the ranking, past the reach's own stop, appended — each press one page more,
+  // so the cost is his to choose. The rows already shown stay; a new description starts again from its reach.
+  const [furtherBusy, setFurtherBusy] = useState(false);
+  const searchFurther = useCallback(async () => {
+    const cur = ranking;
+    if (!cur || cur.key !== rankKey || !cur.more || furtherBusy) return;
+    setFurtherBusy(true);
+    try {
+      const found = await client.search(describing, { limit: Math.min(PRECISE, paging.pageSize), offset: cur.rows.length, ...(half ? { half } : {}) });
+      setRanking((now) => {
+        if (!now || now.key !== cur.key) return now;
+        const seen = new Set(now.rows.map((r) => r.id));
+        const fresh = found.items.filter((r) => !seen.has(r.id));
+        return { ...now, rows: [...now.rows, ...fresh], more: found.nextOffset !== null && fresh.length > 0 };
+      });
+    } catch (err) {
+      setRanking((now) => (now && now.key === cur.key ? { ...now, more: false, reason: err instanceof Error ? err.message : String(err) } : now));
+    } finally {
+      setFurtherBusy(false);
+    }
+  }, [ranking, rankKey, furtherBusy, client, describing, paging.pageSize, half]);
   const ranked = rankKey && ranking?.key === rankKey ? ranking : null;
   const rankedRows = useMemo(() => (ranked?.enabled ? describedRows(ranked.rows, facets) : null), [ranked, facets]);
   const distances = useMemo(() => new Map((ranked?.rows ?? []).map((r) => [r.id, r.distance])), [ranked]);
@@ -1523,6 +1549,20 @@ export default function WinnowPicker({
                     </section>
                   ));
                 })()
+              )}
+              {/* A description read to its end of what it holds: the next page of the ranking, on his press. */}
+              {ranked?.more && view !== 'map' && limit >= shownItems.length && (
+                <div className="flex justify-center py-3">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={furtherBusy}
+                    onClick={() => void searchFurther()}
+                    title={`Ask ${connection.id} for the next ${PRECISE} closest to «${describing}», further from it`}
+                  >
+                    {furtherBusy ? 'Searching further…' : `Search further — ${PRECISE} more`}
+                  </Button>
+                </div>
               )}
             </div>
           </div>
