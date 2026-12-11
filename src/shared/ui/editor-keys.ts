@@ -23,7 +23,7 @@
  *   focused: a slider just dragged is nudged by its own arrows.
  * - **Delete**, **Home**, **End** and a **character** (`?`, `h`, `+`, `0`…)
  *   yield to a place where text is typed, and a character to a select too
- *   (its type-ahead).
+ *   (its type-ahead) — never Delete, which a select does nothing with.
  *
  * A modified press (⌘, Ctrl, Alt) is never an editor's: ⌘Z is the history's,
  * ⌥→ the browser's. Pure and DOM-free: the hook feeds it a plain record.
@@ -141,7 +141,9 @@ export function editorKeyOf(press: EditorKeyPress): EditorKey | null {
       return targetHoldsText(t) ? null : out('escape');
     case 'Delete':
     case 'Backspace':
-      return targetHoldsText(t) ? null : out('delete');
+      // Only text being typed keeps it: a select a click left focused does nothing with Delete, and took it from the
+      // editor (his report of 2026-12-11: Delete at the keyboard did not always remove the picture, ✕ always did).
+      return targetTakesText(t) ? null : out('delete');
     case 'Home':
       return targetOwnsArrows(t) ? null : out('home');
     case 'End':

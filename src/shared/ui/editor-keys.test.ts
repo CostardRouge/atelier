@@ -88,6 +88,9 @@ describe('editorKeyOf', () => {
 
   it('leaves a select its list: Enter, Escape, the arrows and its type-ahead', () => {
     for (const key of ['Enter', 'Escape', 'ArrowDown', 'h', ' ']) expect(editorKeyOf(press(key, { target: select }))).toBeNull();
+    // Delete does nothing in a select: it stays the editor's.
+    expect(editorKeyOf(press('Delete', { target: select }))?.name).toBe('delete');
+    expect(editorKeyOf(press('Backspace', { target: select }))?.name).toBe('delete');
   });
 
   it('leaves the arrows to an ARIA widget that walks with them', () => {
