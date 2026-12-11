@@ -23,6 +23,17 @@ export function flowKeys(resolved: ResolvedRecap): string[] {
 export const isFrozen = (doc: RecapDoc) => doc.carousel.chosen !== null;
 
 /**
+ * The number a frozen selection writes back: a dump's, a sheet's or a Nest's `count`, else the highlights — so the
+ * number the recap says is always the pictures it shows (his ask of 2026-12-12: «ça devrait changer ce paramètre
+ * automatiquement … si j'en supprime, si j'en rajoute»), and «Let the rule choose again» starts from it.
+ */
+function numberOf(doc: RecapDoc, chosen: readonly string[]): { count?: number } {
+  const n = Math.max(1, Math.min(countMax(doc), chosen.length));
+  return isListTemplate(doc.template) ? { count: n } : {};
+}
+const highlightsOf = (doc: RecapDoc, chosen: readonly string[]) => (isListTemplate(doc.template) ? {} : { highlights: Math.max(1, Math.min(countMax(doc), chosen.length)) });
+
+/**
  * `keys` with `key` put back at its moment: before the first picture taken
  * after it — the order he set by hand elsewhere untouched.
  */
@@ -37,7 +48,7 @@ const atItsMoment = (doc: RecapDoc, keys: readonly string[], key: string): strin
 /** ✕: the picture leaves the carousel, which holds one fewer; it waits on the bench. */
 export function withRemoved(doc: RecapDoc, resolved: ResolvedRecap, key: string, now: number = Date.now()): RecapDoc {
   const chosen = (doc.carousel.chosen ?? flowKeys(resolved)).filter((k) => k !== key);
-  return withRecap(doc, { carousel: { ...doc.carousel, chosen, left: [...doc.carousel.left.filter((k) => k !== key), key] } }, now);
+  return withRecap(doc, { ...numberOf(doc, chosen), carousel: { ...doc.carousel, ...highlightsOf(doc, chosen), chosen, left: [...doc.carousel.left.filter((k) => k !== key), key] } }, now);
 }
 
 /** ⇄: `by` takes `key`'s place; `key` waits on the bench. */
@@ -50,8 +61,11 @@ export function withReplaced(doc: RecapDoc, resolved: ResolvedRecap, key: string
 
 /** ↺: a removed picture back in the carousel, at its moment. */
 export function withRestored(doc: RecapDoc, resolved: ResolvedRecap, key: string, now: number = Date.now()): RecapDoc {
-  const chosen = atItsMoment(doc, doc.carousel.chosen ?? flowKeys(resolved), key);
-  return withRecap(doc, { carousel: { ...doc.carousel, chosen, left: doc.carousel.left.filter((k) => k !== key) } }, now);
+  const was = doc.carousel.chosen ?? flowKeys(resolved);
+  // Full (`countMax`): nothing comes back until one goes.
+  if (was.length >= countMax(doc) && !was.includes(key)) return doc;
+  const chosen = atItsMoment(doc, was, key);
+  return withRecap(doc, { ...numberOf(doc, chosen), carousel: { ...doc.carousel, ...highlightsOf(doc, chosen), chosen, left: doc.carousel.left.filter((k) => k !== key) } }, now);
 }
 
 /** Two pictures of the carousel trade places (a drag in the tray, or on the stage): the order is his from then on. */
@@ -203,18 +217,18 @@ export function withJoined(doc: RecapDoc, keys: readonly string[], now: number =
   const shown = new Set(resolved.slots.flatMap((s) => (!s.flow && s.picture ? [s.picture.key] : [])));
   const was = doc.carousel.chosen ?? flowKeys(resolved);
   let chosen = [...was];
-  for (const k of keys) if (byKey.has(k) && !shown.has(k) && !chosen.includes(k)) chosen = atItsMoment(doc, chosen, k);
+  // Never past `countMax`: what does not fit stays in the pool, and the host says so (`shownCount`).
+  for (const k of keys) if (chosen.length < countMax(doc) && byKey.has(k) && !shown.has(k) && !chosen.includes(k)) chosen = atItsMoment(doc, chosen, k);
   // Nothing joined: nothing changes — the selection does not freeze for nothing.
   if (chosen.length === was.length) return doc;
   const sheetOrDump = isListTemplate(doc.template);
-  const n = Math.min(countMax(doc), chosen.length);
   const range = sheetOrDump ? stretched(doc.range, chosen.flatMap((k) => (byKey.get(k)?.day ? [byKey.get(k)!.day!] : []))) : doc.range;
   return withRecap(
     doc,
     {
-      ...(sheetOrDump ? { count: Math.max(doc.count, n) } : {}),
+      ...numberOf(doc, chosen),
       ...(range !== doc.range ? { range } : {}),
-      carousel: { ...doc.carousel, ...(sheetOrDump ? {} : { highlights: Math.max(doc.carousel.highlights, n) }), chosen, left: doc.carousel.left.filter((k) => !chosen.includes(k)) },
+      carousel: { ...doc.carousel, ...highlightsOf(doc, chosen), chosen, left: doc.carousel.left.filter((k) => !chosen.includes(k)) },
     },
     now,
   );

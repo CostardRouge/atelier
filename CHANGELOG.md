@@ -16,6 +16,10 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 
 ### Changed
 
+- Recap: the number of pictures follows the ones you pick — it rises and falls with each one added or taken out, and a
+  recap chosen by you shows it as a number rather than a slider; by the rule, it says when the pool holds fewer.
+- Recap: a recap holds 60 pictures at most, and now says so — «Use the first 60 of 100» in the picker, a notice when
+  an «Add» did not fit — instead of leaving the rest out silently.
 - Recap: a Nest's motion blur shows while the stage plays, not only in the exported film and when scrubbing.
 
 ### Fixed

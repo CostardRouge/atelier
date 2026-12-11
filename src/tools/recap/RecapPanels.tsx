@@ -28,8 +28,8 @@ import {
 } from '../../shared/recap/recap-doc';
 import { agoKey, agoLabel, parseAgo, shortDate, weekStartOf } from '../../shared/recap/recap-days';
 import WhenCalendar, { type When } from './WhenCalendar';
-import { WRAPPED_COLLAGE_MAX, deviceLabel, poolDevices, type DeviceAliases, type RecapSlot, type ResolvedRecap } from '../../shared/recap/recap-slots';
-import { carouselCount, countMax, withCount, withRemoved, withReplaced } from '../../shared/recap/recap-selection';
+import { WRAPPED_COLLAGE_MAX, deviceLabel, poolDevices, resolveRecap, type DeviceAliases, type RecapSlot, type ResolvedRecap } from '../../shared/recap/recap-slots';
+import { carouselCount, countMax, flowKeys, withCount, withRemoved, withReplaced } from '../../shared/recap/recap-selection';
 import type { WinnowClient } from '../../shared/sources/winnow/client';
 import Button from '../../shared/ui/Button';
 import PictureCard from '../../shared/ui/PictureCard';
@@ -690,6 +690,20 @@ export function BackgroundSection({
  */
 export function CountRow({ doc, change, label = 'Pictures' }: { doc: RecapDoc; change: Change; label?: string }) {
   const n = carouselCount(doc);
+  // By the rule, the count is a WISH: the pool may hold fewer under the conditions — said, never drawn as empty places.
+  const shown = useMemo(() => (doc.carousel.chosen ? n : flowKeys(resolveRecap(doc)).length), [doc, n]);
+  if (doc.carousel.byHand) {
+    // Chosen by hand, the number IS his pictures (his ask of 2026-12-12): it follows every one added or taken out.
+    return (
+      <div className="flex flex-col gap-0.5">
+        <div className="flex items-baseline justify-between gap-2 text-xs">
+          <span>{label}</span>
+          <span className="font-mono tabular-nums">{n.toLocaleString()}</span>
+        </div>
+        <p className="m-0 text-2xs text-muted">Chosen by you — add or take out pictures to change it ({countMax(doc)} at most).</p>
+      </div>
+    );
+  }
   return (
     <SliderRow
       label={label}
@@ -698,7 +712,14 @@ export function CountRow({ doc, change, label = 'Pictures' }: { doc: RecapDoc; c
       max={countMax(doc)}
       step={1}
       reset={isListTemplate(doc.template) ? 12 : 8}
-      hint={doc.carousel.chosen ? 'Your selection stays as you made it: more adds the next best of the pool, each at its moment; fewer puts the least liked on the bench (↺ brings one back).' : undefined}
+      hint={
+        doc.carousel.chosen
+          ? 'Your selection stays as you made it: more adds the next best of the pool, each at its moment; fewer puts the least liked on the bench (↺ brings one back).'
+          : shown < n
+            ? `The pool holds ${shown.toLocaleString()} under these conditions — the recap shows ${shown.toLocaleString()}.`
+            : undefined
+      }
+      hintShown={!doc.carousel.chosen && shown < n}
       onChange={(v) => change((d) => withCount(d, v))}
     />
   );

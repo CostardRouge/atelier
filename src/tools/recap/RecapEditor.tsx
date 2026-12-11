@@ -634,9 +634,12 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
   const addedSaid = (pics: readonly RecapPicture[]): string => {
     const keys = pics.map((p) => p.key);
     const n = new Set(keys).size;
-    const seen = shownCount(withAdded(withPictures(latest?.() ?? doc, pics), keys), keys);
+    const after = withAdded(withPictures(latest?.() ?? doc, pics), keys);
+    const seen = shownCount(after, keys);
     if (seen >= n) return '';
-    return seen ? ` ${seen} shown, ${n - seen} kept in the pool — no free place left.` : ` Kept in the pool — no free place for ${n === 1 ? 'it' : 'them'}.`;
+    // A carousel full to the most a recap holds says so — never a silent cut (his «une centaine»).
+    const why = hasCarouselPictures(after) && (after.carousel.chosen?.length ?? 0) >= countMax(after) ? `a recap holds ${countMax(after)} pictures at most` : 'no free place left';
+    return seen ? ` ${seen} shown, ${n - seen} kept in the pool — ${why}.` : ` Kept in the pool — ${why}.`;
   };
   const addedSaidRef = useRef(addedSaid);
   addedSaidRef.current = addedSaid;
@@ -688,13 +691,15 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
     const target = selection?.kind === 'cell' ? (resolved.slots.find((s) => s.id === selection.id) ?? null) : null;
     const use = {
       key: 'use',
-      label: (n: number) => (n ? `Use these ${Math.min(n, carouselMost).toLocaleString()}` : 'Use these'),
+      label: (n: number) => (n > carouselMost ? `Use the first ${carouselMost} of ${n.toLocaleString()}` : n ? `Use these ${n.toLocaleString()}` : 'Use these'),
       enabled: (rows: readonly WinnowAssetRow[]) => rows.length > 0,
       run: async (rows: WinnowAssetRow[]) => {
         const pics = rows.map((r) => pictureOfRow(r, instance));
         const folder = oneFolder(rows.map((r) => r.session_id));
         // Ticked by hand: they ARE the carousel now, in the order he ticked them; one folder is remembered.
         change((d) => withHandPicked(withPictures(d, pics), pics.map((p) => p.key), Date.now(), folder ? { instance, session: folder } : null));
+        // Past the most a recap holds, the first ticked are kept — said, never a silent cut.
+        if (rows.length > carouselMost) setNotice(`The first ${carouselMost} ticked are the carousel — ${(rows.length - carouselMost).toLocaleString()} left out: a recap holds ${carouselMost} pictures at most.`);
         return true;
       },
     };

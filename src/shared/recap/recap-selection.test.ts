@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRecapDoc, readRecapDoc, withPictures, withRecap, type RecapPicture } from './recap-doc';
 import { carouselReport } from './recap-carousel';
-import { carouselCount, deleteTarget, flowKeys, heldAssets, oneFolder, withHandPicked, replaceCandidates, shownCount, withAdded, withCount, withJoined, withPlaced, withMovedFlow, withRemoved, withReplaced, withRestored, withRuleAgain, withSwappedFlow } from './recap-selection';
+import { carouselCount, countMax, deleteTarget, flowKeys, heldAssets, oneFolder, withHandPicked, replaceCandidates, shownCount, withAdded, withCount, withJoined, withPlaced, withMovedFlow, withRemoved, withReplaced, withRestored, withRuleAgain, withSwappedFlow } from './recap-selection';
 import { resolveRecap } from './recap-slots';
 
 const pic = (i: number, extra: Partial<RecapPicture> = {}): RecapPicture => ({
@@ -291,5 +291,27 @@ describe('what Delete removes', () => {
     expect(deleteTarget(page('n:1', 'n:2'), slots, 'n:0')).toBeNull();
     expect(deleteTarget(page('n:3'), slots, 'n:3')).toBeNull();
     expect(deleteTarget(undefined, slots, 'n:1')).toBeNull();
+  });
+});
+
+describe('the number follows the pictures chosen', () => {
+  it('rises and falls with each one added or taken out, never past the most a recap holds', () => {
+    const all = Array.from({ length: 70 }, (_, i) => pic(i));
+    let doc = dump(all, 12);
+    doc = withHandPicked(doc, all.slice(0, 10).map((p) => p.key), 2);
+    expect(doc.count).toBe(10);
+    const r = resolveRecap(doc);
+    const fewer = withRemoved(doc, r, 'p3', 3);
+    expect(fewer.count).toBe(9);
+    const more = withJoined(fewer, ['p40', 'p41'], 4);
+    expect(more.count).toBe(11);
+    // Full: what does not fit stays in the pool.
+    const full = withJoined(more, all.map((p) => p.key), 5);
+    expect(full.carousel.chosen).toHaveLength(countMax(full));
+    expect(full.count).toBe(countMax(full));
+    const outside = all.find((p) => !full.carousel.chosen!.includes(p.key))!.key;
+    expect(withRestored(full, resolveRecap(full), outside, 6)).toBe(full);
+    // «Let the rule choose again» starts from his number.
+    expect(withRuleAgain(full, 7).count).toBe(countMax(full));
   });
 });
