@@ -8,7 +8,7 @@
  * Pure.
  */
 
-import { MAX_SLIDES, isListTemplate, withRecap, type RecapDoc, type RecapPicture } from './recap-doc';
+import { MAX_SLIDES, isListTemplate, withPick, withRecap, type RecapDoc, type RecapPicture } from './recap-doc';
 import { MAX_HIGHLIGHTS, carouselPool, carouselReport, factsOf, rankByRules, type PickedFrom } from './recap-carousel';
 import { looksAlike } from '../sources/winnow/picture-rules';
 import { byTime, resolveRecap, type RecapSlot, type ResolvedRecap } from './recap-slots';
@@ -191,29 +191,69 @@ export const hasCarouselPictures = (doc: RecapDoc) => isListTemplate(doc.templat
 /**
  * Pictures he ADDED by hand (the picker's «Add to the recap», his files) JOIN
  * the carousel, each at its moment, the count growing with them — a choice of
- * his, so the selection freezes like any correction. A picture the first page
- * shows, or outside the recap's days, stays in the pool only.
+ * his, so the selection freezes like any correction. A picture of another day
+ * joins too (his report of 2026-12-11: «Add» did nothing on a new recap, its
+ * ticks all outside its month): a dump's, a sheet's or a Nest's period
+ * stretches to it, as «Use these N» does. One the first page shows stays put.
  */
 export function withJoined(doc: RecapDoc, keys: readonly string[], now: number = Date.now()): RecapDoc {
   if (!hasCarouselPictures(doc) || !keys.length) return doc;
+  const byKey = new Map(doc.pictures.map((p) => [p.key, p]));
   const resolved = resolveRecap(doc);
-  const inScope = new Set(resolved.inScope.map((p) => p.key));
   const shown = new Set(resolved.slots.flatMap((s) => (!s.flow && s.picture ? [s.picture.key] : [])));
   const was = doc.carousel.chosen ?? flowKeys(resolved);
   let chosen = [...was];
-  for (const k of keys) if (inScope.has(k) && !shown.has(k) && !chosen.includes(k)) chosen = atItsMoment(doc, chosen, k);
+  for (const k of keys) if (byKey.has(k) && !shown.has(k) && !chosen.includes(k)) chosen = atItsMoment(doc, chosen, k);
   // Nothing joined: nothing changes — the selection does not freeze for nothing.
   if (chosen.length === was.length) return doc;
   const sheetOrDump = isListTemplate(doc.template);
   const n = Math.min(countMax(doc), chosen.length);
+  const range = sheetOrDump ? stretched(doc.range, chosen.flatMap((k) => (byKey.get(k)?.day ? [byKey.get(k)!.day!] : []))) : doc.range;
   return withRecap(
     doc,
     {
       ...(sheetOrDump ? { count: Math.max(doc.count, n) } : {}),
+      ...(range !== doc.range ? { range } : {}),
       carousel: { ...doc.carousel, ...(sheetOrDump ? {} : { highlights: Math.max(doc.carousel.highlights, n) }), chosen, left: doc.carousel.left.filter((k) => !chosen.includes(k)) },
     },
     now,
   );
+}
+
+/** A period stretched to hold `days` — the same object when it already does (or there is none). */
+function stretched(range: RecapDoc['range'], days: readonly string[]): RecapDoc['range'] {
+  if (!range || !days.length) return range;
+  const sorted = [...days].sort();
+  const from = sorted[0] < range.from ? sorted[0] : range.from;
+  const to = sorted[sorted.length - 1] > range.to ? sorted[sorted.length - 1] : range.to;
+  return from === range.from && to === range.to ? range : { from, to };
+}
+
+/**
+ * Pictures added by hand to a recap WITHOUT a carousel (a month, a week, a
+ * single picture…) with no place in hand: each one the rule does not already
+ * show lands on an EMPTY place — its own day's first, else the first empty in
+ * order (a day pinned from another, as «Choose for» does). What finds no empty
+ * place stays in the pool. Returns the doc and how many landed.
+ */
+export function withPlaced(doc: RecapDoc, keys: readonly string[], now: number = Date.now()): { doc: RecapDoc; placed: number } {
+  const byKey = new Map(doc.pictures.map((p) => [p.key, p]));
+  const resolved = resolveRecap(doc);
+  const shown = new Set(resolved.slots.flatMap((s) => (s.picture ? [s.picture.key] : [])));
+  const empty = resolved.slots.filter((s) => !s.flow && !s.picture);
+  let next = doc;
+  let placed = 0;
+  for (const k of keys) {
+    const p = byKey.get(k);
+    if (!p || shown.has(k)) continue;
+    if (!empty.length) break;
+    const at = Math.max(0, empty.findIndex((s) => s.day !== null && s.day === p.day));
+    const [slot] = empty.splice(at, 1);
+    next = withPick(next, slot.id, k, now);
+    shown.add(k);
+    placed++;
+  }
+  return { doc: next, placed };
 }
 
 /**
@@ -285,4 +325,19 @@ export function deleteTarget(page: RecapPage | undefined, slots: readonly RecapS
   const onPage = new Set(page.parts.flatMap((p) => (p.kind === 'cell' ? [p.id] : [])));
   const filled = slots.filter((s) => onPage.has(s.id) && s.picture);
   return filled.find((s) => s.id === selected) ?? (filled.length === 1 ? filled[0] : null);
+}
+
+/**
+ * Pictures added by hand with no place in hand — the picker's «Add», his files:
+ * they join the carousel where the recap draws one (`withJoined`), else land on
+ * its empty places (`withPlaced`).
+ */
+export function withAdded(doc: RecapDoc, keys: readonly string[], now: number = Date.now()): RecapDoc {
+  return hasCarouselPictures(doc) ? withJoined(doc, keys, now) : withPlaced(doc, keys, now).doc;
+}
+
+/** How many of `keys` the recap SHOWS — what an «Add» can say it did. */
+export function shownCount(doc: RecapDoc, keys: readonly string[]): number {
+  const shown = new Set(resolveRecap(doc).slots.flatMap((s) => (s.picture ? [s.picture.key] : [])));
+  return new Set(keys.filter((k) => shown.has(k))).size;
 }

@@ -24,7 +24,7 @@ import { PAINT_FONTS, paintRecap, type Drawable, type PaintSources } from '../..
 import { DEFAULT_FRAME, isDefaultFrame, type Frame } from '../../shared/recap/recap-frame';
 import { backgroundChoices, type ClipChoice } from '../../shared/recap/recap-clips';
 import ClipDrawer from './ClipDrawer';
-import { countMax, deleteTarget, hasCarouselPictures, heldAssets, oneFolder, withHandPicked, withJoined, withRemoved, withSwappedFlow } from '../../shared/recap/recap-selection';
+import { countMax, deleteTarget, hasCarouselPictures, heldAssets, oneFolder, shownCount, withAdded, withHandPicked, withRemoved, withSwappedFlow } from '../../shared/recap/recap-selection';
 import StyleSection from './StyleSection';
 import { backgroundPicture, resolveRecap, templateDays, type DeviceAliases } from '../../shared/recap/recap-slots';
 import { todayIso } from '../../shared/roadtrip/trip-days';
@@ -630,6 +630,16 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
     if (client && instance) void fill();
   }, [daysKey, client, instance, fill]);
 
+  /** What an «Add» did, said only when some of it could not be shown (no free place): it is kept in the pool. */
+  const addedSaid = (pics: readonly RecapPicture[]): string => {
+    const keys = pics.map((p) => p.key);
+    const n = new Set(keys).size;
+    const seen = shownCount(withAdded(withPictures(latest?.() ?? doc, pics), keys), keys);
+    if (seen >= n) return '';
+    return seen ? ` ${seen} shown, ${n - seen} kept in the pool — no free place left.` : ` Kept in the pool — no free place for ${n === 1 ? 'it' : 'them'}.`;
+  };
+  const addedSaidRef = useRef(addedSaid);
+  addedSaidRef.current = addedSaid;
   const addFiles = useCallback(async () => {
     const picked = await pickFiles('image/*,video/*,.heic,.heif,.dng,.jxl');
     if (!picked.length) return;
@@ -642,10 +652,9 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
       next.set(p.key, f);
     }
     setFiles(next);
-    // Files he chose join the carousel, each at its moment (`withJoined`).
-    change((d) => withJoined(withPictures(d, pics), pics.map((p) => p.key)));
-    const undated = pics.filter((p) => !p.day).length;
-    setNotice(`${pics.length} file${pics.length === 1 ? '' : 's'} added${undated ? ` · ${undated} without a date stay out of the days` : ''} — read here, never uploaded.`);
+    // Files he chose join the carousel, each at its moment, or fill the empty places (`withAdded`).
+    change((d) => withAdded(withPictures(d, pics), pics.map((p) => p.key)));
+    setNotice(`${pics.length} file${pics.length === 1 ? '' : 's'} added — read here, never uploaded.${addedSaidRef.current(pics)}`);
   }, [files, change]);
 
   useRecapCommands({
@@ -698,10 +707,12 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
           let next = withPictures(d, pics);
           // Picked by hand for the slot on screen: the first one lands there, whatever day it was taken.
           if (target && pics[0]) next = withPick(next, target.id, pics[0].key);
-          // Added by hand: they join the carousel, each at its moment, the count growing with them.
-          else next = withJoined(next, pics.map((p) => p.key));
+          // Added by hand: they join the carousel, each at its moment, the count growing with them — or, with no carousel,
+          // fill the empty places. Whatever finds no place stays in the pool, and the notice says so.
+          else next = withAdded(next, pics.map((p) => p.key));
           return next;
         });
+        if (!target) setNotice(`${pics.length.toLocaleString()} picture${pics.length === 1 ? '' : 's'} added from ${instance}.${addedSaidRef.current(pics)}`);
         return true;
       },
     };

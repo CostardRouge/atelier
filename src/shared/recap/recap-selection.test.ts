@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRecapDoc, readRecapDoc, withPictures, withRecap, type RecapPicture } from './recap-doc';
 import { carouselReport } from './recap-carousel';
-import { carouselCount, deleteTarget, flowKeys, heldAssets, oneFolder, withHandPicked, replaceCandidates, withCount, withJoined, withMovedFlow, withRemoved, withReplaced, withRestored, withRuleAgain, withSwappedFlow } from './recap-selection';
+import { carouselCount, deleteTarget, flowKeys, heldAssets, oneFolder, withHandPicked, replaceCandidates, shownCount, withAdded, withCount, withJoined, withPlaced, withMovedFlow, withRemoved, withReplaced, withRestored, withRuleAgain, withSwappedFlow } from './recap-selection';
 import { resolveRecap } from './recap-slots';
 
 const pic = (i: number, extra: Partial<RecapPicture> = {}): RecapPicture => ({
@@ -142,9 +142,39 @@ describe('the number of pictures (his ask, 2026-11-06)', () => {
     const keys = joined.carousel.chosen!;
     const days = keys.map((k) => joined.pictures.find((p) => p.key === k)!.day!);
     expect([...days].sort()).toEqual(days);
-    // Outside the days: the pool only.
+    // Outside the days: it joins too, and the dump's period stretches to it (his report: «Add» did nothing).
     const far = pic(31, { day: '2025-01-01' });
-    expect(withJoined(withPictures(doc, [far]), [far.key], 3).carousel.chosen).toBeNull();
+    const farJoined = withJoined(withPictures(doc, [far]), [far.key], 3);
+    expect(farJoined.carousel.chosen).toContain('p31');
+    expect(farJoined.range).toEqual({ from: '2025-01-01', to: '2026-10-31' });
+    expect(flowKeys(resolveRecap(farJoined))).toContain('p31');
+  });
+
+  it('an empty recap chosen by hand takes what «Add» brings, whatever its days', () => {
+    let doc = dump([], 6);
+    doc = withRecap(doc, { carousel: { ...doc.carousel, chosen: [], byHand: true } }, 2);
+    const added = [pic(40, { day: '2026-12-02' }), pic(41, { day: '2026-12-03' })];
+    const after = withAdded(withPictures(doc, added), added.map((p) => p.key), 3);
+    expect(flowKeys(resolveRecap(after))).toEqual(['p40', 'p41']);
+    expect(shownCount(after, ['p40', 'p41'])).toBe(2);
+  });
+});
+
+describe('adding to a recap with no carousel', () => {
+  it('lands each picture on an empty place — its own day first — and keeps the rest in the pool', () => {
+    let doc = createRecapDoc('month', 'local', { anchor: '2026-10-01', now: 1 });
+    doc = withRecap(doc, { carousel: { ...doc.carousel, after: 'none' } }, 2);
+    const own = pic(50, { day: '2026-10-07' });
+    const other = pic(51, { day: '2025-03-03' });
+    const pooled = withPictures(doc, [own, other], 3);
+    const { doc: after, placed } = withPlaced(pooled, [own.key, other.key], 3);
+    // The October day already shows its own picture by the rule; the other lands on the first empty place.
+    expect(placed).toBe(1);
+    const r = resolveRecap(after);
+    expect(r.slots.find((s) => s.day === '2026-10-07')?.picture?.key).toBe('p50');
+    expect(r.slots.find((s) => s.picture?.key === 'p51')?.pinned).toBe(true);
+    expect(shownCount(after, ['p50', 'p51'])).toBe(2);
+    expect(withAdded(pooled, [own.key, other.key], 3)).toEqual(after);
   });
 });
 
