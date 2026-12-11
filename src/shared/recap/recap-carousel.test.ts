@@ -106,3 +106,34 @@ describe('a carousel’s slides', () => {
     expect(layout.pages.map((p) => p.key)).toEqual(['first', 'w:0', 'w:1', 'w:2', 'w:3']);
   });
 });
+
+describe('a dump never lays what it cannot show', () => {
+  const many = (n: number) => Array.from({ length: n }, (_, i) => pic(`d${i}`, `2026-10-${String(1 + (i % 28)).padStart(2, '0')}`, { minute: 600 + i }));
+  const dumpOf = (count: number, have: number) => {
+    const d = createRecapDoc('dump', 'local', { anchor: '2026-10-01', now: 1 });
+    return withRecap(withPictures(d, many(have)), { range: { from: '2026-10-01', to: '2026-10-31' }, count }, 2);
+  };
+  const laid = (count: number, have: number) => {
+    const doc = dumpOf(count, have);
+    const r = resolveRecap(doc);
+    const layout = layoutRecap(doc, r);
+    const cells = layout.pages.flatMap((p) => p.parts.flatMap((q) => (q.kind === 'cell' ? [q.id] : [])));
+    return { pages: layout.pages.length, cells, empty: cells.filter((id) => !r.slots.find((s) => s.id === id)?.picture).length };
+  };
+
+  it('forty asked, ten in the pool: ten pictures on their slides, no empty place', () => {
+    const { pages, cells, empty } = laid(40, 10);
+    expect(new Set(cells).size).toBe(10);
+    expect(empty).toBe(0);
+    expect(pages).toBe(5);
+  });
+
+  it('sixty fit their twenty slides: the rhythm gives way rather than drop one', () => {
+    expect(new Set(laid(60, 60).cells).size).toBe(60);
+    const fl = flowLayouts(59);
+    expect(fl.length).toBeLessThanOrEqual(19);
+    expect(fl.reduce((n, f) => n + f.take, 0)).toBe(59);
+    // Room to spare: the rhythm as it was.
+    expect(flowLayouts(39).map((f) => f.layout).slice(0, 5)).toEqual(flowLayouts(15).map((f) => f.layout).slice(0, 5));
+  });
+});

@@ -402,6 +402,9 @@ const FLOW_SHAPES: Record<SlideLayout, (typeof SHAPES)[keyof typeof SHAPES]> = {
   six: { cols: 2, rows: 3, cells: Array.from({ length: 6 }, (_, i) => [i % 2, Math.floor(i / 2), 1, 1] as [number, number, number, number]) },
 };
 
+/** The flow layouts from the fewest pictures to the most: what the rhythm gives way to when slides run short. */
+const DENSER: readonly SlideLayout[] = ['two', 'three', 'four', 'six'];
+
 /**
  * The flow slides' layouts for `count` pictures: each its own set by hand
  * (`fixed`, by its place), else the rhythm — the last fitted to what is
@@ -414,7 +417,12 @@ export function flowLayouts(count: number, fixed: Readonly<Record<string, SlideL
   let k = 0;
   while (left > 0 && out.length < room) {
     const set = fixed[`p:${k}`];
-    const layout: SlideLayout = set ?? (left <= 4 ? FIT[left] : RHYTHM[k % RHYTHM.length]);
+    // The rhythm gives way only when what it leaves would not fit the slides left at four a slide: a picture past the
+    // last slide was dropped unsaid (a dump of 60 laid 50). Then the smallest layout holding its share takes its place.
+    const rhythm: SlideLayout = left <= 4 ? FIT[left] : RHYTHM[k % RHYTHM.length];
+    const fits = left - SLIDE_LAYOUT_COUNT[rhythm] <= (room - out.length - 1) * 4;
+    const share = Math.ceil(left / (room - out.length));
+    const layout: SlideLayout = set ?? (fits ? rhythm : (DENSER.find((l) => SLIDE_LAYOUT_COUNT[l] >= share) ?? 'six'));
     const take = Math.min(SLIDE_LAYOUT_COUNT[layout], left);
     out.push({ layout, take, auto: !set });
     left -= take;
@@ -657,7 +665,10 @@ export function layoutRecap(doc: RecapDoc, resolved: ResolvedRecap, today: strin
   } else if (doc.template === 'nest') {
     pages = nestPages(doc, resolved, W, H);
   } else if (doc.template === 'dump') {
-    const ids = resolved.slots.map((s) => s.id);
+    // Only the places that HAVE a picture: a count the pool cannot fill is never laid as empty slides (his report of
+    // 2026-12-12 — forty asked, ten found, sixteen slides). An empty dump keeps its cover's place.
+    const filled = resolved.slots.filter((s) => s.picture).map((s) => s.id);
+    const ids = filled.length ? filled : resolved.slots.slice(0, 1).map((s) => s.id);
     pages = [coverPage(doc, resolved, ids[0], W, H), ...flowPages(doc, resolved, ids.slice(1), 1, W, H)];
   } else {
     const first =

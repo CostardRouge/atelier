@@ -24,6 +24,8 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 
 ### Fixed
 
+- Recap: a photo dump asked for more pictures than its pool holds no longer shows empty slides, and one of 60 pictures
+  shows all 60 — the last ten could be left out.
 - Recap: Delete always takes out the picture shown — the one in hand, or the slide's only picture when nothing on
   it is in hand (a Nest, a full slide) — also while the film plays; it could do nothing at times.
 - Recap: *Add* in the Winnow picker (and *Add files*) now always puts the pictures in the recap — a picture from
