@@ -16,7 +16,7 @@ import { isWithinRoute, navigate, useHashRoute } from '../../app/use-hash-route'
 import useHistory, { type DocumentHistory } from '../../shared/history/use-history';
 import { CommandError } from '../../shared/commands/registry';
 import { useRegisterCommands } from '../../shared/commands/use-commands';
-import { TEMPLATES, cleanRecapTitle, createRecapDoc, defaultTitle, withRecap, type RecapDoc, type RecapTemplate } from '../../shared/recap/recap-doc';
+import { TEMPLATES, cleanRecapTitle, createRecapDoc, defaultTitle, withPeriod, type RecapDoc, type RecapTemplate } from '../../shared/recap/recap-doc';
 import { recapSummary } from '../../shared/recap/recap-summary';
 import { isIsoDate, todayIso } from '../../shared/roadtrip/trip-days';
 import { documentSourcesFor } from '../../shared/sources/document-gallery';
@@ -306,7 +306,7 @@ export default function RecapTool() {
         const to = day(p.to);
         // A period's recap is about its first day, as the gallery's.
         let doc = await styled(createRecapDoc(template, DEFAULT_SOURCE_ID, { anchor: day(p.anchor) ?? from ?? undefined }));
-        if (from || to) doc = withRecap(doc, { range: from && to && from > to ? { from: to, to: from } : { from: from ?? to!, to: to ?? from! } });
+        if (from || to) doc = withPeriod(doc, from && to && from > to ? { from: to, to: from } : { from: from ?? to!, to: to ?? from! });
         const names = (await listRecaps()).map((m) => m.title);
         const asked = typeof p.title === 'string' ? cleanRecapTitle(p.title) : '';
         doc = { ...doc, title: uniqueDocName(asked || defaultTitle(doc), names) };

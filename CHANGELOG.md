@@ -16,11 +16,18 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
   keys are never put in your storage.
 - Recap: Export › Length says how long each picture (or slide) stays on screen, and warns when the film gets too fast
   to read.
+- Recap: a new recap's period is chosen by day, week, month, year or longer. Press one, drag (or Shift-click) across
+  several, or give two dates; each shows how many files your Winnow holds. Shortcuts under the calendar take today, last
+  week, the busiest month, everything, or your last trip. Month, Week and On this day keep their own span.
+- Recap: `{period}` writes the recap's days on the picture as shortly as it can — «2026», «May → Aug 2026».
 - Winnow picker: *Search further* at the foot of a description's results (« bird ») asks Winnow for the next 200
   closest, as many times as you like, when the first answer is not enough.
 
 ### Changed
 
+- Recap: the window that makes a recap has two halves — a much bigger preview that plays the whole film and is titled
+  with your period, and the settings beside it. The calendar's title is two lists, the month and the year, and your
+  choice follows them. It opens on the precision you used last for that template, a Nest on the year.
 - Sources: *Your storage* and its *Sign in with Sésame* sit at the top of the page, before the address to type.
 - Recap: the number of pictures follows the ones you pick — it rises and falls with each one added or taken out, and a
   recap chosen by you shows it as a number rather than a slider; by the rule, it says when the pool holds fewer.
@@ -30,6 +37,9 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 
 ### Fixed
 
+- Recap: a recap of a whole year or longer is titled with it, not with its first month. Past 5,000
+  files it reads your picks and stars first, then a sample spread over the period, and says so.
+- Recap: a Wrapped made early in the year no longer stops December from suggesting the year's.
 - Recap: a photo dump asked for more pictures than its pool holds no longer shows empty slides, and one of 60 pictures
   shows all 60 — the last ten could be left out.
 - Recap: Delete always takes out the picture shown — the one in hand, or the slide's only picture when nothing on

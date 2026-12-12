@@ -31,7 +31,7 @@ import { BAND_HOLD, BAND_MOTIONS, type BandMotion } from './recap-bands';
 import { readSheet, type RecapSheet } from './recap-sheet';
 import { ARRANGES, DATE_FORMATS, DATE_PLACES, DEFAULT_EXIF_PARTS, readExifParts, type Arrange, type DateFormat, type ExifPart, type NumberAt } from './recap-cellwords';
 import { isIsoDate, todayIso, type IsoDate } from '../roadtrip/trip-days';
-import { agoKey, isoWeek, monthName, monthStart, parseAgo, shortDate, weekStartOf } from './recap-days';
+import { agoKey, isoWeek, monthName, monthStart, parseAgo, periodWords, shortDate, weekStartOf } from './recap-days';
 import { addDays } from '../roadtrip/trip-days';
 import { readDocSignature, type DocSignature } from '../signature/signature';
 
@@ -165,7 +165,7 @@ export interface RecapPicture {
 }
 
 export interface RecapText {
-  /** May hold `{month}`, `{year}`, `{week}`, `{date}`, `{count}`, `{days}`, `{place}`, `{places}` — counted for you (`fillText`). */
+  /** May hold `{period}`, `{month}`, `{year}`, `{week}`, `{date}`, `{count}`, `{days}`, `{place}`, `{places}` — counted for you (`fillText`). */
   text: string;
   show: boolean;
 }
@@ -441,7 +441,7 @@ export const RECIPES: Record<RecapTemplate, Recipe> = {
     label: 'Bento grid',
     rule: 'The best of a period',
     format: 'portrait',
-    heading: '{month}',
+    heading: '{period}',
     subheading: '{count} shots',
     background: 'ink',
     cells: { number: false, gap: 0.006, shadow: 0.35 },
@@ -463,7 +463,7 @@ export const RECIPES: Record<RecapTemplate, Recipe> = {
     label: 'Photo dump',
     rule: 'The best of a period, over a carousel',
     format: 'portrait',
-    heading: '{month}',
+    heading: '{period}',
     subheading: '{count} shots · swipe',
     background: 'paper',
     cells: { number: false, gap: 0.012, shadow: 0.35 },
@@ -474,7 +474,7 @@ export const RECIPES: Record<RecapTemplate, Recipe> = {
     label: 'The Sheets',
     rule: 'A period as one long sheet, cut into slides',
     format: 'portrait',
-    heading: '{month}',
+    heading: '{period}',
     subheading: '{count} shots · swipe →',
     background: 'ink',
     cells: { number: false, gap: 0.01, shadow: 0.3 },
@@ -486,7 +486,7 @@ export const RECIPES: Record<RecapTemplate, Recipe> = {
     label: 'Wrapped',
     rule: 'A year (or a month) in numbers, a slide each',
     format: 'story',
-    heading: '{year}, wrapped',
+    heading: '{period}, wrapped',
     subheading: '{count} pictures · {days} days',
     background: 'ink',
     cells: { number: false, gap: 0.008, shadow: 0.35, radius: 0.04 },
@@ -498,8 +498,8 @@ export const RECIPES: Record<RecapTemplate, Recipe> = {
     label: 'One second a day',
     rule: 'A second of each day: a clip, a Live Photo or a still',
     format: 'story',
-    heading: '{month}',
-    subheading: '{year} · one second a day',
+    heading: '{period}',
+    subheading: 'One second a day',
     background: 'ink',
     cells: { number: false, gap: 0, radius: 0, shadow: 0 },
     // `hold` is the second each day lasts; no entrance — a cut on every frame.
@@ -510,7 +510,7 @@ export const RECIPES: Record<RecapTemplate, Recipe> = {
     label: 'Nest',
     rule: 'Each picture lands inside the next as the camera pulls back',
     format: 'story',
-    heading: '{month}',
+    heading: '{period}',
     subheading: '',
     background: 'ink',
     cells: { number: false, gap: 0, radius: 0, shadow: 0 },
@@ -864,6 +864,21 @@ export function withPictures(doc: RecapDoc, added: readonly RecapPicture[], now:
   return withRecap(doc, { pictures: [...doc.pictures, ...fresh].slice(0, MAX_RECAP_PICTURES) }, now);
 }
 
+/**
+ * Room for `n` more pictures: past the pool's ceiling, the ones the rule read
+ * for days the recap no longer covers go first — never a picture he chose,
+ * placed, added from a file or put behind the pages. Without it a recap moved
+ * to another year kept the old year's pool and read nothing of the new one.
+ */
+export function withRoomFor(doc: RecapDoc, n: number, now: number = Date.now()): RecapDoc {
+  const over = doc.pictures.length + n - MAX_RECAP_PICTURES;
+  const range = doc.range;
+  if (over <= 0 || !range) return doc;
+  const held = new Set([...Object.values(doc.picks), ...(doc.carousel.chosen ?? []), ...doc.carousel.left, doc.background.video ?? '', doc.background.picture ?? '', doc.opener.picture ?? '']);
+  const pictures = doc.pictures.filter((p) => p.loose || p.origin !== 'winnow' || held.has(p.key) || (p.day !== null && p.day >= range.from && p.day <= range.to));
+  return pictures.length === doc.pictures.length ? doc : withRecap(doc, { pictures }, now);
+}
+
 /** Pictures taken out of the pool, and out of every pick that named them. */
 export function withoutPictures(doc: RecapDoc, keys: Iterable<string>, now: number = Date.now()): RecapDoc {
   const gone = new Set(keys);
@@ -930,21 +945,30 @@ export function withAnchor(doc: RecapDoc, anchor: IsoDate, now: number = Date.no
   return withRecap(doc, { anchor: next, picks: {}, cleared: [], captions: {} }, now);
 }
 
+/**
+ * The recap moved to another period: the choices made for the old days go. A
+ * title that writes one month alone («{month}», what a period's title was
+ * before `{period}`) names the whole period once it is longer than a month.
+ */
+export function withPeriod(doc: RecapDoc, range: { from: IsoDate; to: IsoDate }, now: number = Date.now()): RecapDoc {
+  if (doc.range?.from === range.from && doc.range.to === range.to) return doc;
+  const longer = range.from.slice(0, 7) !== range.to.slice(0, 7);
+  const heading = longer && doc.heading.text.trim() === '{month}' ? { ...doc.heading, text: '{period}' } : doc.heading;
+  return withRecap(doc, { anchor: range.from, range, heading, picks: {}, cleared: [], captions: {} }, now);
+}
+
 /** A picture's key, for a Winnow asset. */
 export const winnowKey = (instance: string, asset: number): string => `w:${instance}:${asset}`;
 /** A picture's key, for a local file: what finds the same file again when it is added once more. */
 export const localKey = (name: string, size: number, lastModified: number): string => `l:${name}:${size}:${lastModified}`;
 
-/** "October 2026", "4 Nov 2026", "26 Oct 2026 → 1 Nov 2026" — what a recap is about. */
+/** "October 2026", "2026", "4 Nov 2026", "26 Oct → 1 Nov 2026" — what a recap is about. */
 export function aboutLine(doc: Pick<RecapDoc, 'template' | 'anchor' | 'range'>): string {
   if (doc.template === 'month') return `${monthName(doc.anchor)} ${doc.anchor.slice(0, 4)}`;
   if (doc.template === 'week') return `${shortDate(doc.anchor)} → ${shortDate(addDays(doc.anchor, 6) ?? doc.anchor)}`;
   if (doc.template === 'onThisDay') return shortDate(doc.anchor);
   if (!doc.range) return 'every picture';
-  const { from, to } = doc.range;
-  // A whole calendar month says its name.
-  if (from.endsWith('-01') && from.slice(0, 7) === to.slice(0, 7) && addDays(to, 1)?.endsWith('-01')) return `${monthName(from)} ${from.slice(0, 4)}`;
-  return `${shortDate(from)} → ${shortDate(to)}`;
+  return periodWords(doc.range.from, doc.range.to);
 }
 
 /** The title a new recap takes before it is made unique: a month by its name, the others by template and day. */

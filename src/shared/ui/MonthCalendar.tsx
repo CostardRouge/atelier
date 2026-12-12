@@ -25,7 +25,7 @@ export interface DaySpanLike {
 
 export type CalendarSize = 'compact' | 'roomy';
 
-const MONTH_NAMES = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(2000, i, 1)).toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' }));
+export const MONTH_NAMES = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(2000, i, 1)).toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' }));
 
 /** The busy dress: dimmed, pulsing, and nothing to click. */
 export const busyClass = 'opacity-50 animate-pulse motion-reduce:animate-none pointer-events-none';
@@ -77,19 +77,22 @@ export function yearsOffered(month: string, today: string, bounds: DaySpanLike |
 
 // The browser's own arrow sat against the right edge: drawn here instead, as far in from the right as the text is from the left.
 const selectClass = {
-  compact: 'h-6 pl-1.5 pr-5 text-2xs',
-  roomy: 'h-9 pointer-coarse:h-11 pl-2.5 pr-8 text-sm max-[820px]:text-base',
+  compact: 'h-6 pl-1.5 pr-5 text-2xs font-mono bg-paper',
+  roomy: 'h-9 pointer-coarse:h-11 pl-2.5 pr-8 text-sm max-[820px]:text-base font-mono bg-paper',
+  // The calendar's title IS its lists (the new-recap window): read as a title, as wide as its word.
+  title: 'h-10 pointer-coarse:h-11 pl-3 pr-8 text-lg @max-[26rem]:text-base @max-[26rem]:pl-2.5 @max-[26rem]:pr-7 font-semibold tracking-tight bg-paper-2 [field-sizing:content] hover:border-accent',
 };
 const chevronClass = {
   compact: 'right-1.5 [&>svg]:w-2.5 [&>svg]:h-2.5',
   roomy: 'right-2.5 [&>svg]:w-3.5 [&>svg]:h-3.5',
+  title: 'right-2.5 @max-[26rem]:right-2 [&>svg]:w-3.5 [&>svg]:h-3.5',
 };
 
 /** A native list, its arrow drawn by us with the same margin on both sides. */
-function Picker({ scale, className, children, ...rest }: Omit<SelectHTMLAttributes<HTMLSelectElement>, 'size'> & { scale: CalendarSize }) {
+export function CalendarList({ scale, className, children, ...rest }: Omit<SelectHTMLAttributes<HTMLSelectElement>, 'size'> & { scale: CalendarSize | 'title' }) {
   return (
     <span className={`relative inline-flex min-w-0 ${className ?? ''}`}>
-      <select {...rest} className={`${selectClass[scale]} w-full appearance-none min-w-0 rounded-md border border-line bg-paper text-ink font-mono cursor-pointer focus:outline-none focus:border-accent`}>
+      <select {...rest} className={`${selectClass[scale]} w-full appearance-none min-w-0 rounded-md border border-line text-ink cursor-pointer focus:outline-none focus:border-accent`}>
         {children}
       </select>
       <span aria-hidden="true" className={`pointer-events-none absolute top-1/2 -translate-y-1/2 text-muted ${chevronClass[scale]}`}>
@@ -146,7 +149,7 @@ export function MonthHeader({
         <span className={size === 'compact' ? '[&>svg]:w-3 [&>svg]:h-3' : ''}>{Icons.back}</span>
       </button>
       <span className="flex-1 min-w-0 flex items-center justify-center gap-1">
-        <Picker scale={size} aria-label="Month" value={m} onChange={(e) => go(`${y}-${e.target.value}`)} className="flex-1 max-w-[9.5rem]">
+        <CalendarList scale={size} aria-label="Month" value={m} onChange={(e) => go(`${y}-${e.target.value}`)} className="flex-1 max-w-[9.5rem]">
           {MONTH_NAMES.map((name, i) => {
             const key = `${y}-${String(i + 1).padStart(2, '0')}`;
             const out = Boolean((minKey && key < minKey) || (maxKey && key > maxKey));
@@ -156,14 +159,14 @@ export function MonthHeader({
               </option>
             );
           })}
-        </Picker>
-        <Picker scale={size} aria-label="Year" value={y} onChange={(e) => go(`${e.target.value}-${m}`)}>
+        </CalendarList>
+        <CalendarList scale={size} aria-label="Year" value={y} onChange={(e) => go(`${e.target.value}-${m}`)}>
           {years.map((yr) => (
             <option key={yr} value={String(yr)}>
               {yr}
             </option>
           ))}
-        </Picker>
+        </CalendarList>
       </span>
       <button type="button" onClick={() => go(shiftMonth(month, 1))} disabled={!canNext} aria-label="The month after" className={arrow}>
         <span className={size === 'compact' ? '[&>svg]:w-3 [&>svg]:h-3' : ''}>{Icons.forward}</span>
@@ -236,6 +239,8 @@ export function CalendarGrid({ month, counts = null, busy = false, picked, today
             onPointerEnter={() => onHover?.(date)}
             onFocus={() => onHover?.(date)}
             onBlur={() => onHover?.(null)}
+            data-from={date}
+            data-to={date}
             aria-pressed={on}
             aria-label={`${WEEKDAYS[weekdayIndex(date) ?? 0]} ${formatIsoDate(date)}, ${count ? `${count} files` : counts ? 'nothing' : 'no count'}`}
             title={`${date}${count ? ` · ${count} files` : ''}`}

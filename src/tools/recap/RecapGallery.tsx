@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { downloadBlob } from '../../shared/media/save';
 import { useObjectUrl } from '../../shared/media/use-object-url';
-import { RECIPES, TEMPLATES, aboutLine, cleanRecapTitle, createRecapDoc, defaultTitle, withRecap, type RecapDoc, type RecapTemplate } from '../../shared/recap/recap-doc';
+import { RECIPES, TEMPLATES, aboutLine, cleanRecapTitle, createRecapDoc, defaultTitle, withPeriod, type RecapDoc, type RecapTemplate } from '../../shared/recap/recap-doc';
 import { RECAP_FILE_ACCEPT, RECAP_FILE_EXTENSION, backupFileName, parseRecapFile, recapFileName, serializeRecapFile, toRecapFile } from '../../shared/recap/recap-file';
 import type { RecapSummary } from '../../shared/recap/recap-summary';
 import { todayIso } from '../../shared/roadtrip/trip-days';
 import { listTrips } from '../../shared/roadtrip/trip-store';
+import type { Precision } from '../../shared/recap/recap-period';
 import { pickFile } from '../../shared/sources/file-sources';
 import { DEFAULT_SOURCE_ID, sourceById, type SourceInfo } from '../../shared/sources/source';
 import { sourceLabel } from '../../shared/sources/document-gallery';
@@ -35,6 +36,8 @@ import PlannedSection from './PlannedSection';
 
 /** The suggestions hidden by «Not this month», by key — kept on this device. */
 const HIDDEN_KEY = 'suggest:hidden';
+/** The precision each template's period was last chosen at: the new-recap window opens on it. */
+const PRECISION_KEY = 'new:precision';
 
 function formatBytes(n: number): string {
   if (n < 1024 * 1024) return `${Math.max(1, Math.round(n / 1024))} KB`;
@@ -269,8 +272,10 @@ export default function RecapGallery({ openRecapId, onOpen }: { openRecapId: str
   // The gallery's three sections (lab 10): Suggestions, Your recaps, New recap — each opens and closes, remembered here.
   const sections = useSectionState(listedCount > 0);
   const [hidden, setHidden] = useState<Set<string>>(() => new Set());
+  const [precisions, setPrecisions] = useState<Partial<Record<RecapTemplate, Precision>>>({});
   useEffect(() => {
     void getValue<string[]>(HIDDEN_KEY).then((keys) => keys && setHidden(new Set(keys)));
+    void getValue<Partial<Record<RecapTemplate, Precision>>>(PRECISION_KEY).then((kept) => kept && setPrecisions(kept));
   }, []);
   // The trips kept on this device bound a series (never fetched): nothing is suggested before they are read, so no card flashes past a trip's end.
   const [trips, setTrips] = useState<TripSpan[] | null>(null);
@@ -307,11 +312,16 @@ export default function RecapGallery({ openRecapId, onOpen }: { openRecapId: str
       setNotice(null);
       // From the template's style kept on this device, when there is one.
       let doc = await styled(createRecapDoc(choice.template, choice.sourceId, { anchor: choice.anchor, byHand: choice.byHand }));
-      if (choice.range) doc = withRecap(doc, { range: choice.range });
+      if (choice.range) {
+        doc = withPeriod(doc, choice.range);
+        const kept = { ...precisions, [choice.template]: choice.precision };
+        setPrecisions(kept);
+        void setValue(PRECISION_KEY, kept);
+      }
       doc = { ...doc, title: uniqueDocName(defaultTitle(doc), namesIn(choice.sourceId)) };
       if (await createOn(doc, 'created')) onOpen(doc);
     },
-    [setNotice, namesIn, createOn, onOpen],
+    [setNotice, namesIn, createOn, onOpen, precisions],
   );
 
   /** The same recap moved on: next month, next week, or a plain copy. */
@@ -570,7 +580,7 @@ export default function RecapGallery({ openRecapId, onOpen }: { openRecapId: str
         </div>
       </GallerySection>
 
-      {asking && <NewRecapDialog template={asking} sources={documentSources} onCancel={() => setAsking(null)} onCreate={(c) => void create(c)} />}
+      {asking && <NewRecapDialog template={asking} sources={documentSources} trips={trips ?? []} kept={precisions[asking] ?? null} onCancel={() => setAsking(null)} onCreate={(c) => void create(c)} />}
       {importing && (
         <ImportDocumentModal
           title="Import a recap file"

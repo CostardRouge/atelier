@@ -3650,8 +3650,17 @@ nothing to suggest the section stays, and says why in one line.
 
 **Templates.** *New recap* is a **catalogue**: each card is the template drawn
 by the real painter over colour fields, and plays its entrance when you hover
-or focus it. A click asks what the recap is about — which month, which week,
-which day, which period — and makes it:
+or focus it. A click opens a window in two halves: on one side the template
+plays its **whole film**, titled with what you choose, on the other you say what
+the recap is about. *Month calendar*, *Week* and *On this day* keep the span their
+name says; the others take a **period** by **Day, Week, Month, Year or Longer**.
+Press a day, a week, a month or a year, drag across several (or Shift-click the
+last one); *Longer* takes two dates, or the first month then the last. The
+calendar's title is two lists, the month and the year, and your choice follows
+them. With a Winnow connected each shows how many files it holds. Under the
+calendar, **shortcuts**: the latest ones, the busiest, everything, your last trip
+kept in Trips. The window opens on what you used last for that template, and the
+inspector's *Period* is the same calendar. The templates:
 
 - **Month calendar** — one picture a day for a month, under its weekdays (the
   trend: a calendar over a looping video);
@@ -3715,7 +3724,9 @@ the heading to move it. The **filter** keeps only some devices — *your iPhone,
 your Sony, your drone*, named once per device — or only photos or only clips.
 
 **Pictures.** With a Winnow connected, a new recap **fills itself** from the
-days it is about (references only: a picture is fetched when a cell shows it);
+days it is about (references only: a picture is fetched when a cell shows it). Past 5,000 files —
+a year, often — it reads your picks and stars first, then a sample spread over
+the period, says so, and the numbers it writes count what was read;
 *Pick…* opens the shared Winnow picker, and *Add files…* reads photos and clips
 from this device — never uploaded. The copy a cell draws (a JPEG of at most
 2048 px) is kept on this device, so a recap reopens and exports without its
@@ -3740,7 +3751,7 @@ density of the page that enlarges it (4096 px at most), and never takes a
 RAW's small camera render in place of the copy already on the stage.
 
 **The inspector.** Six tabs — *Pictures*, *Text* (heading, subheading and a call
-to action, with words counted for you: `{month}`, `{count}`, `{days}`,
+to action, with words counted for you: `{period}`, `{month}`, `{count}`, `{days}`,
 `{videos}`…), *Layout* (9:16, 4:5 or 1:1; what each cell says — its date, how
 many shots that day, the camera's line — which settings it says, for every
 cell or one picture, on one line, stacked or packed to fit, never past its cell —,

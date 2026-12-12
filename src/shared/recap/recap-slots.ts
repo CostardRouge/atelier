@@ -14,7 +14,7 @@
 
 import { addDays, enumerateDays, type IsoDate } from '../roadtrip/trip-days';
 import { mulberry32 } from '../lib/prng';
-import { agoLabel, dayAgo, isoWeek, monthDays, monthName, parseAgo, shortDate, weekDays, dayMonth } from './recap-days';
+import { agoLabel, dayAgo, isoWeek, monthDays, monthName, parseAgo, periodWords, shortDate, weekDays, dayMonth } from './recap-days';
 import { GRID_SHAPES, MAX_SLIDES, isListTemplate, type RecapDoc, type RecapPicture } from './recap-doc';
 import { carouselPool, rankByRules } from './recap-carousel';
 import { WRAPPED_STATS, statPictures, wrappedStats, type WrappedStatKey, type WrappedStats } from './recap-wrapped';
@@ -120,7 +120,7 @@ function daySlots(doc: RecapDoc): { id: string; day: IsoDate | null; label: stri
   if (doc.template === 'month') return monthDays(doc.anchor).map((d) => ({ id: d, day: d, label: dayMonth(d) }));
   if (doc.template === 'week') return weekDays(doc.anchor).map((d) => ({ id: d, day: d, label: dayMonth(d) }));
   // One second a day: every day of its period, the days with nothing skipped when it is laid out.
-  if (doc.template === 'second') return doc.range ? enumerateDays(doc.range.from, doc.range.to).slice(0, 400).map((d) => ({ id: d, day: d, label: dayMonth(d) })) : [];
+  if (doc.template === 'second') return doc.range ? enumerateDays(doc.range.from, doc.range.to).slice(0, MAX_SECOND_DAYS).map((d) => ({ id: d, day: d, label: dayMonth(d) })) : [];
   if (doc.template === 'onThisDay') {
     return doc.rungs.flatMap((r) => {
       const ago = parseAgo(r);
@@ -140,11 +140,16 @@ export function placeCount(doc: RecapDoc): number {
   return 0;
 }
 
+/** A period's days at most: some fifty years, the whole of a library. */
+const MAX_PERIOD_DAYS = 20000;
+/** One second a day's days at most: its film is as many seconds. */
+export const MAX_SECOND_DAYS = 400;
+
 /** The days a template reads — what a fill from an instance asks for. */
 export function templateDays(doc: RecapDoc): IsoDate[] {
   const days = daySlots(doc).flatMap((s) => (s.day ? [s.day] : []));
   if (days.length) return days;
-  if (doc.range) return enumerateDays(doc.range.from, doc.range.to).slice(0, 400);
+  if (doc.range) return enumerateDays(doc.range.from, doc.range.to).slice(0, MAX_PERIOD_DAYS);
   return [];
 }
 
@@ -342,6 +347,22 @@ function highlightSlots(doc: RecapDoc, inScope: readonly RecapPicture[], own: re
   }).filter((s) => s.picture || s.pinned || s.cleared);
 }
 
+/** What the recap is about, in words: its month, its week, its day, its period — with no period, the months its pictures span. */
+function periodOf(doc: RecapDoc, inScope: readonly RecapPicture[]): string {
+  if (doc.template === 'month') return `${monthName(doc.anchor)} ${doc.anchor.slice(0, 4)}`;
+  if (doc.template === 'week') return periodWords(doc.anchor, addDays(doc.anchor, 6) ?? doc.anchor);
+  if (doc.template === 'onThisDay') return shortDate(doc.anchor);
+  if (doc.range) return periodWords(doc.range.from, doc.range.to);
+  let min: IsoDate | null = null;
+  let max: IsoDate | null = null;
+  for (const p of inScope) {
+    if (!p.day) continue;
+    if (!min || p.day < min) min = p.day;
+    if (!max || p.day > max) max = p.day;
+  }
+  return min && max ? periodWords(`${min.slice(0, 7)}-01`, monthDays(max).pop() ?? max) : '';
+}
+
 function textVars(doc: RecapDoc, inScope: readonly RecapPicture[], days: number, slots: readonly RecapSlot[]): Record<string, string> {
   const count = inScope.length;
   const a = doc.anchor;
@@ -353,6 +374,7 @@ function textVars(doc: RecapDoc, inScope: readonly RecapPicture[], days: number,
   const end = doc.template === 'week' ? (addDays(a, 6) ?? a) : (doc.range?.to ?? a);
   const clips = slots.filter((s) => s.picture?.kind === 'video').length;
   return {
+    period: periodOf(doc, inScope),
     month: monthName(month),
     year: month.slice(0, 4),
     week: String(isoWeek(a)),
@@ -375,7 +397,7 @@ export function fillText(text: string, vars: Readonly<Record<string, string>>): 
 }
 
 /** The words a heading can hold, for the editor's hint. */
-export const TEXT_WORDS = ['month', 'year', 'week', 'date', 'from', 'to', 'count', 'days', 'videos', 'place', 'places'] as const;
+export const TEXT_WORDS = ['period', 'month', 'year', 'week', 'date', 'from', 'to', 'count', 'days', 'videos', 'place', 'places'] as const;
 
 /** A seeded shuffle of `0 … n-1` — `random` order, the same every play. */
 export function seededOrder(n: number, seed: number): number[] {

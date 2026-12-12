@@ -76,9 +76,11 @@ export function recapMonth(doc: Pick<RecapDoc, 'template' | 'anchor' | 'range'>)
 }
 
 /** The year a Wrapped is about, when its period is a whole year. */
-function recapYear(doc: Pick<RecapDoc, 'template' | 'range'>): string | null {
+function recapYear(doc: Pick<RecapDoc, 'template' | 'range' | 'createdAt'>): string | null {
   if (doc.template !== 'wrapped' || !doc.range) return null;
   const y = doc.range.from.slice(0, 4);
+  // One made while the year was under way is not the year's: December still suggests it.
+  if (doc.createdAt < Date.UTC(Number(y), 11, 1)) return null;
   return doc.range.from === `${y}-01-01` && doc.range.to.startsWith(y) && doc.range.to >= `${y}-12-01` ? y : null;
 }
 

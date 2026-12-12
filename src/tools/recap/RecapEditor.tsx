@@ -3,7 +3,7 @@ import { navigate } from '../../app/use-hash-route';
 import DevelopSheet from '../../shared/develop/DevelopSheet';
 import { useLutStack } from '../../shared/lut/use-lut-stack';
 import { gradeKey, type SavedGrade } from '../../shared/lut/saved-grade';
-import { cleanRecapTitle, withCleared, withPick, withPicture, withPictures, withRecap, withSwap, type RecapDoc, type RecapPicture } from '../../shared/recap/recap-doc';
+import { cleanRecapTitle, withCleared, withPick, withPicture, withPictures, withRecap, withRoomFor, withSwap, type RecapDoc, type RecapPicture } from '../../shared/recap/recap-doc';
 import { carouselSlides, clipSlideNumbers, layoutRecap, pageOfSlot, styleRoleOfText, type CarouselSlide } from '../../shared/recap/recap-layout';
 import SlideStrip from './SlideStrip';
 import PlacesTray from './PlacesTray';
@@ -588,28 +588,42 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
   });
 
   // ---- bringing pictures in ------------------------------------------------------------
+  const fillRun = useRef<AbortController | null>(null);
+  const autoFilled = useRef(false);
+  useEffect(
+    () => () => {
+      fillRun.current?.abort();
+      autoFilled.current = false;
+    },
+    [],
+  );
   const fill = useCallback(async (): Promise<string> => {
     if (!client || !instance) return 'no Winnow is connected';
+    // One fill at a time: the days moved again, the one under way is given up.
+    fillRun.current?.abort();
+    const run = new AbortController();
+    fillRun.current = run;
     setFilling(true);
     setNotice(null);
     let said: string;
     try {
-      const pics = await fillFromWinnow(doc, client, instance);
+      const { pictures: pics, partOf } = await fillFromWinnow(doc, client, instance, run.signal);
+      if (run.signal.aborted) return 'the days moved: another fill took over';
       const before = doc.pictures.length;
-      change((d) => withPictures(d, pics));
+      change((d) => withPictures(withRoomFor(d, pics.length), pics));
       const added = new Set(pics.map((p) => p.key)).size;
-      said = added ? `${added.toLocaleString()} picture${added === 1 ? '' : 's'} read from ${instance}${before ? ' (the ones already here kept)' : ''} — each cell shows the best of its day.` : `${instance} holds no picture on these days.`;
+      said = added ? `${added.toLocaleString()} picture${added === 1 ? '' : 's'} read from ${instance}${before ? ' (the ones already here kept)' : ''} — each cell shows the best of its day.${partOf ? ` These days hold ${partOf.toLocaleString()} files: your picks and stars were read first, then a sample spread over the period. The numbers it writes count what was read.` : ''}` : `${instance} holds no picture on these days.`;
     } catch (err) {
+      if (run.signal.aborted) return 'the days moved: another fill took over';
       said = err instanceof Error ? `${instance} did not answer: ${err.message}` : `${instance} did not answer.`;
     } finally {
-      setFilling(false);
+      if (fillRun.current === run) setFilling(false);
     }
     setNotice(said);
     return said;
   }, [client, instance, doc, change]);
 
   // A new recap with a Winnow at hand fills itself once: the rule knows which days to read.
-  const autoFilled = useRef(false);
   useEffect(() => {
     if (autoFilled.current || !client || !instance || doc.pictures.length) return;
     autoFilled.current = true;
@@ -626,8 +640,12 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
       return;
     }
     if (filledFor.current === daysKey) return;
-    filledFor.current = daysKey;
-    if (client && instance) void fill();
+    // Let the hand settle: stepping through the years would read each one on the way.
+    const later = setTimeout(() => {
+      filledFor.current = daysKey;
+      if (client && instance) void fill();
+    }, 600);
+    return () => clearTimeout(later);
   }, [daysKey, client, instance, fill]);
 
   /** What an «Add» did, said only when some of it could not be shown (no free place): it is kept in the pool. */

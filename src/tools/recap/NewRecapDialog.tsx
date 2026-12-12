@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { RECIPES, aboutLine, isListTemplate, type RecapTemplate } from '../../shared/recap/recap-doc';
-import { weekStartOf } from '../../shared/recap/recap-days';
-import { addDays, todayIso } from '../../shared/roadtrip/trip-days';
+import { FORMATS, RECIPES, isListTemplate, type RecapTemplate } from '../../shared/recap/recap-doc';
+import { lockedPrecision, openingPeriod, type Precision } from '../../shared/recap/recap-period';
+import type { TripSpan } from '../../shared/recap/recap-suggest';
+import { todayIso } from '../../shared/roadtrip/trip-days';
 import { DEFAULT_SOURCE_ID, type SourceInfo } from '../../shared/sources/source';
 import { useWinnowConnection } from '../../shared/sources/winnow/use-connection';
-import WhenCalendar, { type When } from './WhenCalendar';
+import WhenCalendar, { whenOf, type When } from './WhenCalendar';
 import Segmented from '../../shared/ui/Segmented';
 import useDialogKeys from '../../shared/ui/use-dialog-keys';
 import TemplatePreview from './TemplatePreview';
@@ -16,56 +17,44 @@ export interface NewRecapChoice {
   sourceId: string;
   /** Its carousel chosen by hand in the Winnow picker rather than by the rule (a dump, a sheet). */
   byHand: boolean;
+  /** The precision it was picked at: the next of its template opens on it. */
+  precision: Precision;
 }
 
-const legend = 'font-mono text-2xs tracking-[0.14em] uppercase text-muted';
-
-/** The month `iso` is in, moved by `by` months: its 1st. */
-function shiftMonth(iso: string, by: number): string {
-  const y = Number(iso.slice(0, 4));
-  const m = Number(iso.slice(5, 7)) - 1 + by;
-  const d = new Date(Date.UTC(y, m, 1));
-  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-01`;
-}
-
-/** The last day of the month `iso` is in. */
-function monthEnd(iso: string): string {
-  return addDays(shiftMonth(iso, 1), -1) ?? iso;
-}
+const QUESTION: Partial<Record<RecapTemplate, string>> = { month: 'Which month', week: 'Which week', onThisDay: 'Which day' };
+/** The stage's own room around the preview. */
+const STAGE_MARGIN = 22;
 
 /**
  * What a new recap is ABOUT, asked at the click (`frontend.md`, «a picker
  * asked at the click»): the template's own question — which month, which
- * week, which day, which period — with its card beside it, and where it is
- * kept when an instance can keep recaps. Last month is the default: a recap
- * looks back.
+ * week, which day, which period — and where it is kept when an instance can
+ * keep recaps. Two halves (the new-recap window's lab, his pick of
+ * 2026-12-13): the preview on its stage, playing its whole film and titled
+ * with the period chosen; the settings beside it, or under it on a phone.
+ * It opens on the precision he used last for the template.
  */
 export default function NewRecapDialog({
   template,
   sources,
+  trips,
+  kept,
   onCancel,
   onCreate,
 }: {
   template: RecapTemplate;
   sources: readonly SourceInfo[];
+  /** The trips kept on this device: the last one is a shortcut. */
+  trips: readonly TripSpan[];
+  /** The precision chosen last for this template. */
+  kept: Precision | null;
   onCancel: () => void;
   onCreate: (choice: NewRecapChoice) => void;
 }) {
   const today = todayIso();
-  const lastMonth = shiftMonth(today, -1);
-  // Last month by default — a recap looks back; on this day and a week start from today.
-  const [when, setWhen] = useState<When>(() =>
-    template === 'month'
-      ? { anchor: lastMonth, range: null }
-      : template === 'week'
-        ? { anchor: weekStartOf(today) ?? today, range: null }
-        : template === 'onThisDay'
-          ? { anchor: today, range: null }
-          : template === 'wrapped'
-            ? // A Wrapped is a year by default: this one, so far.
-              { anchor: `${today.slice(0, 4)}-01-01`, range: { from: `${today.slice(0, 4)}-01-01`, to: today } }
-            : { anchor: lastMonth, range: { from: lastMonth, to: monthEnd(lastMonth) } },
-  );
+  const [opening] = useState(() => openingPeriod(template, kept, today));
+  const [when, setWhen] = useState<When>(() => whenOf(template, opening.span));
+  const precision = useRef<Precision>(opening.precision);
   const { connection, client } = useWinnowConnection();
   const [target, setTarget] = useState(sources.some((s) => s.id === DEFAULT_SOURCE_ID) ? DEFAULT_SOURCE_ID : (sources[0]?.id ?? DEFAULT_SOURCE_ID));
   const recipe = RECIPES[template];
@@ -75,12 +64,26 @@ export default function NewRecapDialog({
   const buttonRef = useRef<HTMLButtonElement>(null);
   useEffect(() => buttonRef.current?.focus({ preventScroll: true }), []);
 
-  const choice = (): NewRecapChoice => ({ template, anchor: when.anchor, range: when.range, sourceId: target, byHand: canHand && byHand });
+  const choice = (): NewRecapChoice => ({ template, anchor: when.anchor, range: when.range, sourceId: target, byHand: canHand && byHand, precision: precision.current });
   useDialogKeys({ onCancel, onConfirm: () => onCreate(choice()) });
 
-    return (
+  // The preview as big as its half allows, whatever the format and the screen.
+  const stageRef = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState(0);
+  const { width: fw, height: fh } = FORMATS[recipe.format];
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const fit = () => setHeight(Math.max(0, Math.round(Math.min(520, stage.clientHeight - 2 * STAGE_MARGIN, ((stage.clientWidth - 2 * STAGE_MARGIN) * fh) / fw))));
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(stage);
+    return () => ro.disconnect();
+  }, [fw, fh]);
+
+  return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[rgba(20,18,15,0.45)] backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 max-[760px]:p-2.5 bg-[rgba(20,18,15,0.45)] backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-label={`New ${recipe.label}`}
@@ -88,27 +91,34 @@ export default function NewRecapDialog({
         if (e.target === e.currentTarget) onCancel();
       }}
     >
-      <div className="w-full max-w-[40rem] max-h-[calc(var(--app-h,100dvh)-2rem)] overflow-auto flex gap-5 bg-surface border border-line rounded-paper-lg shadow-paper p-5 max-[560px]:flex-col">
-        <div className="flex-none flex justify-center">
-          <TemplatePreview template={template} anchor={when.anchor} height={220} playing />
+      <div className="w-full max-w-[58.75rem] max-h-[calc(var(--app-h,100dvh)-2rem)] grid grid-cols-[minmax(0,42fr)_minmax(0,58fr)] overflow-hidden bg-surface border border-line rounded-paper-lg shadow-paper max-[760px]:max-h-[calc(var(--app-h,100dvh)-1.25rem)] max-[760px]:block max-[760px]:overflow-y-auto">
+        <div ref={stageRef} className="relative min-h-0 bg-paper-2 max-[760px]:h-[18rem]">
+          <div className="absolute inset-0 grid place-items-center">{height > 0 && <TemplatePreview template={template} anchor={when.anchor} period={when.range} height={height} playing whole />}</div>
         </div>
-        <div className="flex-1 min-w-0 flex flex-col gap-4">
+        <div className="min-w-0 min-h-0 flex flex-col gap-4 px-7 pt-6 min-[761px]:overflow-y-auto max-[760px]:px-4 max-[760px]:pt-4">
           <div>
-            <h2 className="m-0 font-serif text-2xl">{recipe.label}</h2>
+            <h2 className="m-0 font-serif text-3xl leading-tight">{recipe.label}</h2>
             <p className="m-0 mt-1 text-sm text-muted">{recipe.rule}</p>
           </div>
 
-          <div className="flex flex-col gap-1.5">
-            <span className={legend}>{template === 'month' ? 'Which month' : template === 'week' ? 'Which week' : template === 'onThisDay' ? 'Which day' : 'From which period'}</span>
-            <span className="text-sm font-semibold">{aboutLine({ template, anchor: when.anchor, range: when.range })}</span>
-            <WhenCalendar template={template} when={when} client={connection ? client : null} onChange={(w) => setWhen(w)} />
+          {/* Its tallest precision's room, held: the window does not jump as the calendar changes. */}
+          <div className={lockedPrecision(template) ? '' : 'min-[761px]:min-h-[31rem]'}>
+            <WhenCalendar
+              template={template}
+              when={when}
+              kept={opening.precision}
+              client={connection ? client : null}
+              trips={trips}
+              question={QUESTION[template] ?? 'From which period'}
+              onPrecision={(p) => (precision.current = p)}
+              onChange={(w) => setWhen(w)}
+            />
           </div>
 
           {canHand && (
-            <div className="flex flex-col gap-1.5">
-              <span className={legend}>The pictures</span>
+            <div className="flex flex-col gap-2">
+              <span className="text-sm font-semibold">The pictures</span>
               <Segmented<'rule' | 'hand'>
-                size="sm"
                 fill
                 label="Who chooses the pictures"
                 value={byHand ? 'hand' : 'rule'}
@@ -122,8 +132,8 @@ export default function NewRecapDialog({
           )}
 
           {sources.length > 1 && (
-            <label className="flex flex-col gap-1.5">
-              <span className={legend}>Save to</span>
+            <label className="flex flex-col gap-2">
+              <span className="text-sm font-semibold">Save to</span>
               <select value={target} onChange={(e) => setTarget(e.target.value)} className="font-sans text-base px-3.5 py-2 border border-line-strong rounded-paper bg-paper text-ink focus:outline-none focus:border-accent">
                 {sources.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -134,15 +144,15 @@ export default function NewRecapDialog({
             </label>
           )}
 
-          <div className="flex items-center justify-end gap-4 pt-1 mt-auto border-t border-line">
-            <button type="button" onClick={onCancel} className="p-0 mt-4 border-0 bg-transparent text-sm text-muted cursor-pointer hover:text-ink">
+          <div className="sticky bottom-0 z-10 mt-auto flex items-center justify-end gap-4 py-3.5 bg-surface border-t border-line">
+            <button type="button" onClick={onCancel} className="min-h-11 px-1 border-0 bg-transparent text-sm text-muted cursor-pointer hover:text-ink">
               Cancel
             </button>
             <button
               ref={buttonRef}
               type="button"
               onClick={() => onCreate(choice())}
-              className="mt-4 px-[1.1rem] py-2 inline-flex items-center border border-ink rounded-full bg-ink text-paper cursor-pointer text-sm font-semibold transition-colors duration-200 ease-paper hover:bg-accent hover:border-accent"
+              className="min-h-11 px-[1.4rem] inline-flex items-center border border-ink rounded-full bg-ink text-paper cursor-pointer text-sm font-semibold transition-colors duration-200 ease-paper hover:bg-accent hover:border-accent"
             >
               Make it
             </button>

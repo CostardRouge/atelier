@@ -20,7 +20,7 @@ Read before touching `src/shared/recap/` or `src/tools/recap/` — the instrumen
 
 ## The rule fills once; the stage drives the inspector (2026-11-04, R2)
 
-A new recap with a Winnow connected FILLS ITSELF once (`recap-fill.ts`: one `allAssets` window per run of days, rejects left out, references only). A click on the stage selects a cell, a text or the background and the inspector jumps to its tab (Pictures, Text, Background); a drag swaps two cells' pictures (both pinned after) or moves the heading (`headingOffset`). Paused, the stage RESTS at the page's `allOn` (everything on, an edit seen at once); Play starts the film at 0 unless the author scrubbed. The catalogue's cards are the real painter over colour fields (`sample-recap.ts` — no photograph in a public repo) and play their entrance on hover.
+A new recap with a Winnow connected FILLS ITSELF once (`recap-fill.ts`: rejects left out, references only; a long period in part, `recap-when.md`). A click on the stage selects a cell, a text or the background and the inspector jumps to its tab (Pictures, Text, Background); a drag swaps two cells' pictures (both pinned after) or moves the heading (`headingOffset`). Paused, the stage RESTS at the page's `allOn` (everything on, an edit seen at once); Play starts the film at 0 unless the author scrubbed. The catalogue's cards are the real painter over colour fields (`sample-recap.ts` — no photograph in a public repo) and play their entrance on hover.
 
 ## Develop per picture, one look per recap (2026-11-04, R2)
 
@@ -48,7 +48,7 @@ His report: a paused background clip «played a bit and looped». The gallery's 
 
 ## Moving a recap's days fills them, and a default title follows (2026-11-05)
 
-His ask: a click on the month (the period) opens the shared month calendar (`WhenCalendar`): a month recap's header IS its month (the lists teleport it at once), a week takes a clicked day's week, on this day the day, a period two clicks. Whenever `templateDays(doc)` changes after the editor opened, the editor fills the new days from the connected Winnow by itself (`filledFor` key; the pool keeps the old days' pictures). A title still equal to `defaultTitle` follows the new days («October 2026» → «June 2025»); one the author wrote stays.
+His ask: a click on the month (the period) opens the calendar of the new-recap window (`recap-when.md`). Whenever `templateDays(doc)` changes after the editor opened, the editor fills the new days from the connected Winnow by itself (`filledFor` key; the pool keeps the old days' pictures). A title still equal to `defaultTitle` follows the new days («October 2026» → «June 2025»); one the author wrote stays.
 
 ## A frame is a focus and a zoom, and it belongs to the PICTURE (2026-11-05, framing lab)
 
@@ -158,10 +158,6 @@ His ask («les openers de Trips dans les templates de Recap, avec leurs réglage
 ## Drag and drop in every template; a drag is measured from where it began (2026-11-06, his ask)
 
 His ask: drag and drop in ALL the templates, not only the carousel's tray. `PlacesTray` (Pictures › *The places*) lists `ownSlots` of every template but the dump and the sheet (whose places ARE the carousel's tray): tiles in the template's order, seven columns past twelve places, a pinned dot; a drop on another place swaps them (`withSwap`, both pinned — a day may then hold another day's picture, marked so in the slot), on an empty one moves it; a click selects the place and the stage shows it. A stage cell dropped on a strip slide now swaps through the frozen selection when both are carousel places (`dropOnSlide`; pins are not read once frozen). **Two traps, both trays**: (1) the «moved» threshold compared each move with the PREVIOUS position (`x` updated on every move), so a slow drag — a few pixels per event — never started and the drop was ignored; measure from the press (`sx`, `sy`). (2) The release read the drag from the last RENDER; with the stage painting, the moves had not rendered yet — the gesture lives in a ref (`live`) set synchronously with the state.
-
-## A whole-month period follows the month shown (2026-11-06, his report)
-
-His report on One second a day: October 2025 shown in the new-recap calendar, *Make it* made October 2026 — a period template only took a period from TWO day clicks, and the month header only moved the view. `WhenCalendar` now: while the period is exactly one calendar month (`isWholeMonth`), the header's month (arrows, month or year list) MOVES the period with it; a period of his own (two clicks, a year) stays until he clicks; *Take all of <month>* takes the shown month in one click. `aboutLine` names a whole-month range by its month («October 2025»), so the dialog's line and `defaultTitle` say it. Same calendar in the dialog and the inspector's *Period*.
 
 ## The blurred ground's picture: the period's best, his choice, or forced (2026-11-06, his ask)
 

@@ -14,6 +14,7 @@ import {
   withCleared,
   isListTemplate,
   withPick,
+  withPeriod,
   withPicture,
   withRecap,
   type BackgroundKind,
@@ -28,6 +29,8 @@ import {
 } from '../../shared/recap/recap-doc';
 import { agoKey, agoLabel, parseAgo, shortDate, weekStartOf } from '../../shared/recap/recap-days';
 import WhenCalendar, { type When } from './WhenCalendar';
+import type { TripSpan } from '../../shared/recap/recap-suggest';
+import { listTrips } from '../../shared/roadtrip/trip-store';
 import { WRAPPED_COLLAGE_MAX, deviceLabel, poolDevices, resolveRecap, type DeviceAliases, type RecapSlot, type ResolvedRecap } from '../../shared/recap/recap-slots';
 import { carouselCount, countMax, flowKeys, withCount, withRemoved, withReplaced } from '../../shared/recap/recap-selection';
 import type { WinnowClient } from '../../shared/sources/winnow/client';
@@ -81,7 +84,16 @@ const BG_LABEL: Record<BackgroundKind, string> = { paper: 'Paper', ink: 'Ink', c
 export function AboutSection({ doc, change, client }: { doc: RecapDoc; change: Change; client: WinnowClient | null }) {
   const t = doc.template;
   const [open, setOpen] = useState(false);
-  const when: When = { anchor: doc.anchor, range: doc.range };
+  const when = useMemo<When>(() => ({ anchor: doc.anchor, range: doc.range }), [doc.anchor, doc.range]);
+  // The last trip of Trips is one of the calendar's shortcuts, read when it opens.
+  const [trips, setTrips] = useState<TripSpan[]>([]);
+  useEffect(() => {
+    let alive = true;
+    if (open) void listTrips().then((all) => alive && setTrips(all));
+    return () => {
+      alive = false;
+    };
+  }, [open]);
   return (
     <InspectorSection id="recap-about" title={t === 'month' ? 'Month' : t === 'week' ? 'Week' : t === 'onThisDay' ? 'Day' : 'Period'}>
       <div className={row}>
@@ -101,11 +113,11 @@ export function AboutSection({ doc, change, client }: { doc: RecapDoc; change: C
               template={t}
               when={when}
               client={client}
+              trips={trips}
               weekStart={doc.cells.weekStart}
               onChange={(w, done) => {
                 change((d) => {
-                  let next = withAnchor(d, w.anchor);
-                  if (w.range) next = withRecap(next, { range: w.range, picks: {}, cleared: [], captions: {} });
+                  let next = w.range ? withPeriod(d, w.range) : withAnchor(d, w.anchor);
                   // A title still the default follows the days it names; one the author wrote stays.
                   if (next !== d && d.title === defaultTitle(d)) next = { ...next, title: defaultTitle(next) };
                   return next;

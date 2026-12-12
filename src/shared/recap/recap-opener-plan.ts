@@ -216,7 +216,7 @@ export function planOpener(doc: RecapDoc, resolved: ResolvedRecap, aliases: Devi
   if (o.kind === 'none') return null;
   if (isTripOpener(o.kind)) return trip && trip.kind === o.kind ? trip : null;
   const shown = shownPictures(resolved);
-  if (o.kind === 'defile') return planDefile(o, shown, templateDays(doc).length ? templateDays(doc) : dayRun(shown));
+  if (o.kind === 'defile') return planDefile(o, shown, templateDays(doc).length ? templateDays(doc).slice(0, 400) : dayRun(shown));
   return planBadge(o, doc, shown, (p) => badgeCamera(p, aliases), fillText(doc.heading.text, resolved.vars));
 }
 

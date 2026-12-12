@@ -141,6 +141,27 @@ export function dayMonth(iso: IsoDate): string {
   return `${Number(iso.slice(8, 10))} ${monthName(iso)}`;
 }
 
+/**
+ * A run of days in as few words as it takes: «2026», «November 2026»,
+ * «May → Aug 2026», «Nov 2025 → Jan 2026», «7 → 13 Dec 2026», «4 Nov 2026».
+ * What `{period}` writes on a picture and what a recap says it is about.
+ */
+export function periodWords(from: IsoDate, to: IsoDate): string {
+  if (from > to) [from, to] = [to, from];
+  if (from === to) return shortDate(from);
+  const y1 = from.slice(0, 4);
+  const y2 = to.slice(0, 4);
+  const short = (iso: IsoDate) => MONTHS_SHORT[Number(iso.slice(5, 7)) - 1];
+  if (from.endsWith('-01-01') && to.endsWith('-12-31')) return y1 === y2 ? y1 : `${y1} → ${y2}`;
+  if (from.endsWith('-01') && Number(to.slice(8, 10)) === daysInMonth(to)) {
+    if (from.slice(0, 7) === to.slice(0, 7)) return `${monthName(from)} ${y1}`;
+    return `${short(from)}${y1 === y2 ? '' : ` ${y1}`} → ${short(to)} ${y2}`;
+  }
+  const d1 = String(Number(from.slice(8, 10)));
+  const head = from.slice(0, 7) === to.slice(0, 7) ? d1 : y1 === y2 ? `${d1} ${short(from)}` : shortDate(from);
+  return `${head} → ${shortDate(to)}`;
+}
+
 /** ISO week number of `iso` (Monday weeks, the week holding the year's first Thursday is 1). */
 export function isoWeek(iso: IsoDate): number {
   const ms = parseIsoDate(iso);

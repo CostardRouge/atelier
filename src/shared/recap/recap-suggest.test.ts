@@ -114,8 +114,10 @@ describe('the gallery’s suggestions', () => {
     expect(suggestions([w], '2026-11-20')[0]).toMatchObject({ key: 'week:2026-11-02', as: 'as the week of 26 Oct' });
     expect(suggestions([], '2026-12-03').map((x) => x.key)).toEqual(['wrapped:2026']);
     expect(suggestions([], '2027-01-10')[0]).toMatchObject({ key: 'wrapped:2026', range: { from: '2026-01-01', to: '2026-12-31' } });
-    const made = withRecap(createRecapDoc('wrapped', 'local', { now: 1 }), { range: { from: '2026-01-01', to: '2026-12-31' } });
-    expect(suggestions([made], '2026-12-03')).toEqual([]);
+    const made = (at: number) => withRecap(createRecapDoc('wrapped', 'local', { now: at }), { range: { from: '2026-01-01', to: '2026-12-31' } }, at);
+    expect(suggestions([made(Date.UTC(2026, 11, 2))], '2026-12-03')).toEqual([]);
+    // Made in June, over the same whole year: it saw half of it.
+    expect(suggestions([made(Date.UTC(2026, 5, 10))], '2026-12-03').map((x) => x.key)).toEqual(['wrapped:2026']);
   });
 
   it('makes the recap in its model’s dress, on the new month, its old pictures left behind', () => {
