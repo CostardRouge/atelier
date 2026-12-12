@@ -67,7 +67,7 @@ export const NETWORK_EXCEPTIONS: readonly NetworkException[] = [
     host: 'stockage.steeve.website',
     module: 'src/shared/sources/stockage/config.ts',
     when:
-      'Only once you are signed in: the documents you keep there or move there (a trip, a project, a roll, a recap…), each under your account and this app, and what it says it can keep. Never a photo or a clip.',
+      'Only once you are signed in: the documents you keep there or move there (a trip, a project, a roll, a recap…), each under your account and this app, and what it says it can keep; and, when you open Sources, the addresses of the Winnows and the Postiz you connected with your publishing settings, so your other devices find them. Never a photo or a clip, and never a token or an API key.',
   },
   {
     name: 'Audience measurement',

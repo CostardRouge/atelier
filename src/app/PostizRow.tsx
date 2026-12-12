@@ -3,6 +3,7 @@ import { PostizClient, findApi, type PostizChannel } from '../shared/sources/pos
 import { forgetPostiz, publishChannel, publishChannels, putPostiz, updatePostiz, type PostizConnection } from '../shared/sources/postiz/store';
 import NetworkMark from '../shared/sources/postiz/NetworkMark';
 import { networkOf } from '../shared/sources/postiz/networks';
+import { useConnectionsState } from '../shared/sources/stockage/use-connections';
 import { usePostiz } from '../shared/sources/postiz/use-postiz';
 import { DEFAULT_RHYTHM, rhythmSlotLabel, type Rhythm, type RhythmSlot } from '../shared/sources/postiz/rhythm';
 import { Fact, SourceRow, danger, ghost, legend, pill, solid } from './source-row';
@@ -236,7 +237,10 @@ function RhythmEditor({ rhythm, onChange, onError }: { rhythm: Rhythm; onChange:
 }
 
 function PostizConnect() {
-  const [address, setAddress] = useState('');
+  // One connected on another device: its address and choices came with Sésame, its key never does.
+  const { offerPostiz } = useConnectionsState();
+  const [typed, setTyped] = useState<string | null>(null);
+  const address = typed ?? offerPostiz?.apiBase ?? '';
   const [key, setKey] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -247,7 +251,16 @@ function PostizConnect() {
     try {
       const client = await findApi(address, key.trim());
       const channels = await client.channels();
-      putPostiz({ apiBase: client.apiBase, apiKey: key.trim(), channels, channelId: channels.length === 1 ? channels[0].id : null, collaborator: '', rhythm: DEFAULT_RHYTHM, connectedAt: Date.now() });
+      const known = offerPostiz?.apiBase === client.apiBase ? offerPostiz : null;
+      putPostiz({
+        apiBase: client.apiBase,
+        apiKey: key.trim(),
+        channels,
+        channelId: known?.channelId ?? (channels.length === 1 ? channels[0].id : null),
+        collaborator: known?.collaborator ?? '',
+        rhythm: known?.rhythm ?? DEFAULT_RHYTHM,
+        connectedAt: Date.now(),
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -261,7 +274,10 @@ function PostizConnect() {
         Your own Postiz publishes for you — Instagram, TikTok, YouTube, Bluesky, Threads, X. Recap renders a recap, sends it there and schedules it. Paste its address and an API key from its{' '}
         <strong className="font-semibold text-ink-soft">Settings › Public API</strong>; the key stays in this browser until you forget it.
       </span>
-      <input className={`${input} text-base`} value={address} onChange={(e) => setAddress(e.target.value)} placeholder="https://postiz.example" spellCheck={false} aria-label="Postiz address" />
+      <input className={`${input} text-base`} value={address} onChange={(e) => setTyped(e.target.value)} placeholder="https://postiz.example" spellCheck={false} aria-label="Postiz address" />
+      {offerPostiz && typed === null && (
+        <span className="text-xs text-muted">Connected on another device — paste its API key to use it here, with the same rhythm.</span>
+      )}
       <input
         className={input}
         type="password"

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { navigate } from './use-hash-route';
 import {
   WinnowClient,
@@ -38,6 +38,7 @@ const AFTER_CONNECT = '/studio/home';
 import { Fact, SourceRow, danger, ghost, legend, pill, solid } from './source-row';
 import PostizRow from './PostizRow';
 import StockageRow from './StockageRow';
+import { useConnectionsState, useConnectionsSync } from '../shared/sources/stockage/use-connections';
 
 /** The dot + words for a state, in the four shapes an instance can be in. */
 function HealthPill({ health }: { health: SourceHealth }) {
@@ -163,6 +164,10 @@ export default function SourcesScreen({ query }: { query: string }) {
 
   const connections = useSyncExternalStore(subscribeWinnowConnections, listWinnowConnections);
   const { health, check } = useSourceHealth(connections);
+  // Signed in with Sésame, the connections made on another device arrive here.
+  useConnectionsSync();
+  const { needToken } = useConnectionsState();
+  const addressRef = useRef<HTMLInputElement>(null);
 
   const [raw, setRaw] = useState(proposed);
   const [busy, setBusy] = useState(false);
@@ -255,8 +260,8 @@ export default function SourcesScreen({ query }: { query: string }) {
         <p className={legend}>Sources</p>
         <h1 className="m-0 mt-1 font-serif text-3xl leading-tight">Where your work lives</h1>
         <p className="m-0 mt-1.5 text-sm text-muted leading-relaxed">
-          A project, a trip and its media belong to exactly one source. Nothing is sent anywhere —
-          connecting is your click, and only ever to the address you name.
+          A project, a trip and its media belong to exactly one source. Nothing is sent anywhere
+          until you connect one, or sign in to your storage.
         </p>
       </div>
 
@@ -282,6 +287,8 @@ export default function SourcesScreen({ query }: { query: string }) {
             </>
           }
         />
+
+        <StockageRow />
 
         {connections.map((conn) => {
           const state = health.get(conn.id) ?? CHECKING;
@@ -404,12 +411,42 @@ export default function SourcesScreen({ query }: { query: string }) {
             />
           );
         })}
+
+        {needToken.map((entry) => (
+          <SourceRow
+            key={entry.baseUrl}
+            glyph={sourceIdFor(entry.baseUrl).slice(0, 1).toUpperCase()}
+            remote
+            dim
+            name={sourceIdFor(entry.baseUrl)}
+            aside="connected on another device"
+            pill={<span className={`${pill} border-line-strong bg-surface text-ink-soft`}>needs a token here</span>}
+            actions={
+              <button
+                type="button"
+                className={ghost}
+                title="This page is on another site: its sign-in cannot reach here, an app token can"
+                onClick={() => {
+                  setRaw(entry.baseUrl);
+                  addressRef.current?.focus({ preventScroll: true });
+                  // This page flows: it is the document that scrolls, which `revealInScroller` never touches.
+                  const box = addressRef.current?.getBoundingClientRect();
+                  if (box) window.scrollBy({ top: box.top - window.innerHeight / 3 });
+                }}
+              >
+                Connect
+              </button>
+            }
+            facts={null}
+          />
+        ))}
       </div>
 
       <div className="flex flex-col gap-3 border border-dashed border-line-strong rounded-paper-lg px-4 py-4">
         <label className="flex flex-col gap-1.5">
           <span className={legend}>{connections.length > 0 ? 'Connect another' : 'Connect a Winnow'}</span>
           <input
+            ref={addressRef}
             value={raw}
             onChange={(e) => setRaw(e.target.value)}
             onKeyDown={(e) => {
@@ -503,11 +540,6 @@ export default function SourcesScreen({ query }: { query: string }) {
             {error}
           </p>
         )}
-      </div>
-
-      <div className="flex flex-col gap-2">
-        <p className={legend}>Storage</p>
-        <StockageRow />
       </div>
 
       <div className="flex flex-col gap-2">

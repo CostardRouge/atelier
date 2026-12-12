@@ -113,7 +113,13 @@ Today it ships twelve tools, converging into a few editors:
 > `#/sources` (the passkey sign-in of the author's apps): every gallery then
 > offers it beside this browser and your Winnow, a document moves there with
 > the gallery's *Keep on* and reopens on any device signed in — the document
-> only, never a photo or a clip. Signed out, nothing is asked of it.
+> only, never a photo or a clip. Signed out, nothing is asked of it. Opening
+> `#/sources` signed in also keeps your **connections** there: the addresses of
+> your Winnows and your Postiz, with the account, collaborator and rhythm you
+> chose — so another device lists them without typing an address. A token or
+> an API key is never sent: each device signs in to a Winnow itself, and asks
+> for the Postiz key once. Forgetting one stops it from being offered to a new
+> device; it does not disconnect the devices that already have it.
 >
 > The same holds for a **Postiz** of your own, connected on `#/sources` with
 > its address and an API key: only when you press *Schedule* in a recap's

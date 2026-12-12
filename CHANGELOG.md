@@ -11,6 +11,9 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 
 ### Added
 
+- Sources: signed in with Sésame, your connections follow you — a new phone or computer lists the Winnows you
+  connected elsewhere, and knows your Postiz's address, account and rhythm; only its API key is asked again. Tokens and
+  keys are never put in your storage.
 - Recap: Export › Length says how long each picture (or slide) stays on screen, and warns when the film gets too fast
   to read.
 - Winnow picker: *Search further* at the foot of a description's results (« bird ») asks Winnow for the next 200
@@ -18,6 +21,7 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 
 ### Changed
 
+- Sources: *Your storage* and its *Sign in with Sésame* sit at the top of the page, before the address to type.
 - Recap: the number of pictures follows the ones you pick — it rises and falls with each one added or taken out, and a
   recap chosen by you shows it as a number rather than a slider; by the rule, it says when the pool holds fewer.
 - Recap: a recap holds 60 pictures at most, and now says so — «Use the first 60 of 100» in the picker, a notice when

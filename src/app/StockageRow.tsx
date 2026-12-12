@@ -8,6 +8,7 @@ import {
   subscribeSesameSession,
 } from '../shared/sources/stockage/session';
 import { refreshStockageSheet, stockageSheet } from '../shared/sources/stockage/store';
+import { useConnectionsState } from '../shared/sources/stockage/use-connections';
 import { Fact, SourceRow, ghost, pill, solid } from './source-row';
 
 /**
@@ -15,12 +16,14 @@ import { Fact, SourceRow, ghost, pill, solid } from './source-row';
  * kept on a Winnow move to (CostardRouge/stockage). Signing in with Sésame
  * is the act that adds it as a source; every gallery then offers it beside
  * this browser and any Winnow, and a document moves there with the
- * gallery's own *Move to*. Opening this page re-asks what it keeps.
+ * gallery's own *Move to*. Opening this page re-asks what it keeps, and
+ * brings the connections made on another device (`connections-sync.ts`).
  */
 export default function StockageRow() {
   const session = useSyncExternalStore(subscribeSesameSession, getSesameSession);
   const [state, setState] = useState<'asking' | 'ok' | 'down'>('asking');
   const [error, setError] = useState<string | null>(sesameProblem());
+  const connections = useConnectionsState();
 
   useEffect(() => {
     if (!session) return;
@@ -42,7 +45,7 @@ export default function StockageRow() {
         glyph="ST"
         remote
         name="Your storage"
-        aside="your documents on every device, through Sésame"
+        aside="your documents and connections on every device"
         dim
         pill={<span className={`${pill} border-line-strong bg-surface text-ink-soft`}>signed out</span>}
         actions={
@@ -101,14 +104,25 @@ export default function StockageRow() {
       facts={
         <>
           <Fact label="signed in as" value={session.name ?? session.sub} />
+          <Fact
+            label="connections"
+            value={connections.state === 'synced' ? 'up to date' : connections.state === 'failed' ? 'not synced' : 'syncing…'}
+          />
           <Fact label="keeps" value={sheet.documents.openKinds ? 'every document' : (sheet.documents.kinds ?? []).join(', ')} />
           {sheet.version && <Fact label="version" value={sheet.version} />}
         </>
       }
       note={
-        <p className="m-0 mt-1.5 text-xs text-muted leading-snug">
-          A document moves here from a Winnow with its gallery&apos;s <b className="font-medium text-ink-soft">Move to</b>.
-        </p>
+        <>
+          <p className="m-0 mt-1.5 text-xs text-muted leading-snug">
+            A document moves here from a Winnow with its gallery&apos;s <b className="font-medium text-ink-soft">Move to</b>.
+          </p>
+          {connections.problem && (
+            <p className="m-0 mt-1.5 text-xs text-danger leading-snug" role="alert">
+              Your connections did not sync: {connections.problem}
+            </p>
+          )}
+        </>
       }
     />
   );
