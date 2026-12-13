@@ -16,6 +16,7 @@ import {
   subscribeWinnowConnections,
   type WinnowConnection,
 } from '../shared/sources/winnow/store';
+import { opensWithSesame } from '../shared/sources/winnow/sesame-session';
 import { useSourceHealth } from '../shared/sources/winnow/use-source-health';
 import {
   CHECKING,
@@ -38,6 +39,7 @@ const AFTER_CONNECT = '/studio/home';
 import { Fact, SourceRow, danger, ghost, legend, pill, solid } from './source-row';
 import PostizRow from './PostizRow';
 import StockageRow from './StockageRow';
+import { getSesameSession, signInWithSesame } from '../shared/sources/stockage/session';
 import { useConnectionsState, useConnectionsSync } from '../shared/sources/stockage/use-connections';
 
 /** The dot + words for a state, in the four shapes an instance can be in. */
@@ -129,6 +131,21 @@ function AgentBridgeRow() {
         </p>
       }
     />
+  );
+}
+
+/**
+ * Whether signing in with Sésame here would open this Winnow: it is the one
+ * Sésame knows, on this page's site, and no sign-in has been tried for it yet
+ * — one that was and still left it signed out sends to Winnow's own page,
+ * which says why.
+ */
+function sesameOpens(conn: WinnowConnection): boolean {
+  return (
+    conn.auth.mode === 'cookie' &&
+    opensWithSesame(conn.baseUrl) &&
+    sameSite(location.hostname, new URL(conn.baseUrl).hostname) &&
+    !getSesameSession()?.apis
   );
 }
 
@@ -313,7 +330,20 @@ export default function SourcesScreen({ query }: { query: string }) {
               actions={
                 confirming === conn.id ? null : (
                   <>
-                    {state.state === 'signin' && (
+                    {state.state === 'signin' && sesameOpens(conn) && (
+                      <button
+                        type="button"
+                        className={solid}
+                        onClick={() =>
+                          void signInWithSesame('#/sources').catch((err: unknown) =>
+                            setError(err instanceof Error ? err.message : String(err)),
+                          )
+                        }
+                      >
+                        Sign in with Sésame
+                      </button>
+                    )}
+                    {state.state === 'signin' && !sesameOpens(conn) && (
                       <a
                         className={solid}
                         href={client.loginUrl()}

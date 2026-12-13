@@ -14,6 +14,8 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 - Sources: signed in with Sésame, your connections follow you — a new phone or computer lists the Winnows you
   connected elsewhere, and knows your Postiz's address, account and rhythm; only its API key is asked again. Tokens and
   keys are never put in your storage.
+- Sources: one sign-in with Sésame opens your Winnow too. Nothing asks you to sign in there again, on the phone's
+  home screen included. A Winnow that does not take it yet, or an account not linked to Sésame, keeps its own sign-in.
 - Recap: Export › Length says how long each picture (or slide) stays on screen, and warns when the film gets too fast
   to read.
 - Recap: a new recap's period is chosen by day, week, month, year or longer. Press one, drag (or Shift-click) across

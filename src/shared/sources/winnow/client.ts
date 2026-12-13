@@ -36,9 +36,13 @@ import { healCachedUrl } from './cache-heal';
 import { isAbortError, type FetchOptions } from '../fetch-options';
 import { TIMELINE_SYNC_ENABLED } from './features';
 import { sesameAccessToken } from '../stockage/session';
+import { openWinnowSession } from './sesame-session';
 
 export type WinnowAuth =
-  /** Same-site: the browser sends Winnow's session cookie. */
+  /**
+   * Same-site: the browser sends Winnow's session cookie — opened by Sésame's
+   * sign-in when there is one (`sesame-session.ts`).
+   */
   | { mode: 'cookie' }
   /** Another site: an app token the user pasted on `#/sources`. */
   | { mode: 'token'; token: string }
@@ -1045,7 +1049,7 @@ export class WinnowClient {
     );
   }
 
-  private async request(url: string, extra?: RequestInit): Promise<Response> {
+  private async request(url: string, extra?: RequestInit, again = false): Promise<Response> {
     let res: Response;
     // Outside the try: a storage call with no Sésame session is "not signed in", never "unreachable".
     const init = await this.init(extra);
@@ -1070,6 +1074,10 @@ export class WinnowClient {
       }
     }
     if (res.status === 401) {
+      // The guard refused before anything ran, so a write is asked again too.
+      if (!again && this.config.auth.mode === 'cookie' && (await openWinnowSession(this.config.baseUrl, this.fetchImpl))) {
+        return this.request(url, extra, true);
+      }
       throw new WinnowError('unauthenticated', 'Not signed in to this Winnow.', 401);
     }
     if (res.status === 403) {

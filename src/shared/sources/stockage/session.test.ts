@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { isSesameReturn, readSession, safeReturn } from './session';
+import { STOCKAGE_URL, WINNOW_URL, scopeFor } from './config';
+import { isSesameReturn, readSession, refusedForAnApi, safeReturn } from './session';
 
 describe('the Sésame session', () => {
   it('reads a stored session back, and refuses what is not one', () => {
@@ -7,6 +8,25 @@ describe('the Sésame session', () => {
     expect(readSession({ sub: '', accessToken: 't', expiresAt: 1 })).toBeNull();
     expect(readSession({ sub: 's', accessToken: 't' })).toBeNull();
     expect(readSession('nope')).toBeNull();
+  });
+
+  it('keeps which APIs the sign-in was granted, and says when it is too old to know', () => {
+    const held = { sub: 's', accessToken: 't', expiresAt: 1 };
+    expect(readSession(held)?.apis).toBeNull();
+    expect(readSession({ ...held, apis: [WINNOW_URL, 3] })?.apis).toEqual([WINNOW_URL]);
+  });
+
+  it('names the scope of each API asked for', () => {
+    expect(scopeFor([STOCKAGE_URL, WINNOW_URL])).toBe('openid offline_access stockage winnow');
+    expect(scopeFor([STOCKAGE_URL])).toBe('openid offline_access stockage');
+  });
+
+  it('starts again for the store alone only when an API was refused and there is one to drop', () => {
+    const both = [STOCKAGE_URL, WINNOW_URL];
+    expect(refusedForAnApi('?error=invalid_target&state=s', both)).toBe(true);
+    expect(refusedForAnApi('?error=access_denied&state=s', both)).toBe(false);
+    expect(refusedForAnApi('?error=invalid_target&state=s', [STOCKAGE_URL])).toBe(false);
+    expect(refusedForAnApi('?code=c&state=s', both)).toBe(false);
   });
 
   it('lands only on a hash route of ours after a sign-in', () => {

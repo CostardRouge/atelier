@@ -1,5 +1,5 @@
 import type * as OAuth from 'oauth4webapi';
-import { SCOPE, SESAME_CLIENT_ID, SESAME_ISSUER, STOCKAGE_URL } from './config';
+import { APIS, SESAME_CLIENT_ID, SESAME_ISSUER, STOCKAGE_URL, scopeFor } from './config';
 
 /**
  * Signing in to Sésame from the page. Atelier has no server (GitHub Pages),
@@ -14,6 +14,13 @@ import { SCOPE, SESAME_CLIENT_ID, SESAME_ISSUER, STOCKAGE_URL } from './config';
  * `/me` token instead of one the store reads: `resource` on the authorization
  * request AND on every token request (the code and each refresh), the scope
  * `stockage`, and `offline_access` with `prompt=consent` for a refresh token.
+ *
+ * One sign-in asks for SEVERAL APIs (`APIS`: the store, and Winnow): one
+ * `resource` each on the authorization request, then one token request per
+ * API — the store's with the code, another's with the refresh token when it
+ * is needed (`sesameApiToken`). A Sésame that does not know one of them
+ * refuses the whole request (`invalid_target`), so a refused sign-in starts
+ * again for the store alone.
  *
  * The redirect address is the site's ROOT (the base path), with the code in
  * the query: a hash route cannot be a redirect address (an OAuth redirect
@@ -38,6 +45,8 @@ export interface SesameSession {
   expiresAt: number;
   refreshToken: string | null;
   signedInAt: number;
+  /** The APIs this sign-in was granted, by origin; null for one made before they were kept. */
+  apis: string[] | null;
 }
 
 interface Pending {
@@ -45,6 +54,8 @@ interface Pending {
   state: string;
   /** The hash route to land on afterwards. */
   returnTo: string;
+  /** The APIs asked for. */
+  apis: string[];
 }
 
 const client: OAuth.Client = { client_id: SESAME_CLIENT_ID };
@@ -89,6 +100,7 @@ export function readSession(raw: unknown): SesameSession | null {
     expiresAt: r.expiresAt,
     refreshToken: typeof r.refreshToken === 'string' ? r.refreshToken : null,
     signedInAt: typeof r.signedInAt === 'number' ? r.signedInAt : 0,
+    apis: Array.isArray(r.apis) ? r.apis.filter((api): api is string => typeof api === 'string') : null,
   };
 }
 
@@ -155,9 +167,14 @@ export function redirectUri(): string {
   return new URL(import.meta.env.BASE_URL, location.origin).toString();
 }
 
-const resource = (): Record<string, string> => ({ resource: STOCKAGE_URL });
+const resource = (api: string): Record<string, string> => ({ resource: api });
 
-function sessionFrom(oauth: typeof OAuth, tokens: OAuth.TokenEndpointResponse, previous: SesameSession | null): SesameSession {
+function sessionFrom(
+  oauth: typeof OAuth,
+  tokens: OAuth.TokenEndpointResponse,
+  previous: SesameSession | null,
+  apis: string[] | null,
+): SesameSession {
   const claims = oauth.getValidatedIdTokenClaims(tokens);
   const sub = claims?.sub ?? previous?.sub;
   if (!sub) throw new Error('Sésame answered without saying who signed in');
@@ -168,30 +185,35 @@ function sessionFrom(oauth: typeof OAuth, tokens: OAuth.TokenEndpointResponse, p
     expiresAt: Date.now() + (tokens.expires_in ?? 3600) * 1000,
     refreshToken: tokens.refresh_token ?? previous?.refreshToken ?? null,
     signedInAt: previous?.signedInAt ?? Date.now(),
+    apis,
   };
 }
 
 /** Leave for Sésame; it sends the person back to the site's root, then `returnTo`. */
-export async function signInWithSesame(returnTo: string = location.hash): Promise<void> {
+export async function signInWithSesame(
+  returnTo: string = location.hash,
+  apis: string[] = Object.keys(APIS),
+): Promise<void> {
   const as = await authorizationServer();
   if (!as.authorization_endpoint) throw new Error('Sésame does not say where to sign in');
   const oauth = await oauthLibrary();
   const verifier = oauth.generateRandomCodeVerifier();
   const state = oauth.generateRandomState();
-  const pending: Pending = { verifier, state, returnTo: safeReturn(returnTo) };
+  const pending: Pending = { verifier, state, returnTo: safeReturn(returnTo), apis };
   storage('session')?.setItem(PENDING_KEY, JSON.stringify(pending));
   const url = new URL(as.authorization_endpoint);
-  url.search = new URLSearchParams({
+  const query = new URLSearchParams({
     client_id: SESAME_CLIENT_ID,
     redirect_uri: redirectUri(),
     response_type: 'code',
-    scope: SCOPE,
-    ...resource(),
+    scope: scopeFor(apis),
     code_challenge: await oauth.calculatePKCECodeChallenge(verifier),
     code_challenge_method: 'S256',
     state,
     prompt: 'consent',
-  }).toString();
+  });
+  for (const api of apis) query.append('resource', api);
+  url.search = query.toString();
   location.assign(url.toString());
 }
 
@@ -202,6 +224,14 @@ export async function signInWithSesame(returnTo: string = location.hash): Promis
 export function isSesameReturn(search: string, pending: string | null): boolean {
   const params = new URLSearchParams(search);
   return pending !== null && params.has('state') && (params.has('code') || params.has('error'));
+}
+
+/**
+ * Whether Sésame refused the sign-in because of an API it does not know or
+ * does not grant this app, and one asking for the store alone may pass. (pure)
+ */
+export function refusedForAnApi(search: string, asked: readonly string[] | undefined): boolean {
+  return new URLSearchParams(search).get('error') === 'invalid_target' && (asked?.length ?? 0) > 1;
 }
 
 /**
@@ -219,13 +249,18 @@ export async function completeSesameReturn(): Promise<void> {
     const pending = JSON.parse(pendingRaw ?? 'null') as Pending | null;
     if (!pending?.verifier) throw new Error('This sign-in was not started from this tab');
     landing = safeReturn(pending.returnTo);
+    if (refusedForAnApi(location.search, pending.apis)) {
+      await signInWithSesame(landing, [STOCKAGE_URL]);
+      return;
+    }
     const as = await authorizationServer();
     const oauth = await oauthLibrary();
     const params = oauth.validateAuthResponse(as, client, new URL(location.href), pending.state);
     const response = await oauth.authorizationCodeGrantRequest(as, client, oauth.None(), params, redirectUri(), pending.verifier, {
-      additionalParameters: resource(),
+      additionalParameters: resource(STOCKAGE_URL),
     });
-    save(sessionFrom(oauth, await oauth.processAuthorizationCodeResponse(as, client, response), null));
+    const tokens = await oauth.processAuthorizationCodeResponse(as, client, response);
+    save(sessionFrom(oauth, tokens, null, pending.apis ?? [STOCKAGE_URL]));
     lastProblem = null;
   } catch (err) {
     lastProblem = err instanceof Error ? err.message : String(err);
@@ -256,10 +291,10 @@ async function refresh(): Promise<SesameSession | null> {
   const as = await authorizationServer();
   const oauth = await oauthLibrary();
   const response = await oauth.refreshTokenGrantRequest(as, client, oauth.None(), stored.refreshToken, {
-    additionalParameters: resource(),
+    additionalParameters: resource(STOCKAGE_URL),
   });
   try {
-    const next = sessionFrom(oauth, await oauth.processRefreshTokenResponse(as, client, response), stored);
+    const next = sessionFrom(oauth, await oauth.processRefreshTokenResponse(as, client, response), stored, stored.apis);
     save(next);
     return next;
   } catch (err) {
@@ -272,6 +307,11 @@ async function refresh(): Promise<SesameSession | null> {
   }
 }
 
+/** One refresh at a time, across the tabs of this browser. */
+function locked<T>(run: () => Promise<T>): Promise<T> {
+  return typeof navigator !== 'undefined' && navigator.locks ? navigator.locks.request(LOCK, run) : run();
+}
+
 let refreshing: Promise<SesameSession | null> | null = null;
 
 /** A valid access token for the store, refreshed when needed; null when signed out. */
@@ -280,14 +320,42 @@ export async function sesameAccessToken(): Promise<string | null> {
   if (!current) return null;
   if (current.expiresAt - MARGIN_MS > Date.now()) return current.accessToken;
   if (!refreshing) {
-    const run = () => refresh();
-    refreshing = (typeof navigator !== 'undefined' && navigator.locks ? navigator.locks.request(LOCK, run) : run()).finally(
-      () => {
-        refreshing = null;
-      },
-    );
+    refreshing = locked(refresh).finally(() => {
+      refreshing = null;
+    });
   }
   return (await refreshing)?.accessToken ?? null;
+}
+
+/**
+ * An access token for ANOTHER of the APIs this sign-in was granted, asked of
+ * Sésame each time (nothing of it is kept): the caller trades it for that
+ * API's own session. Null when signed out, or when the sign-in was not granted
+ * that API. The refresh token rotates here as in `refresh`, so it runs under
+ * the same lock and the new one is saved before anything else.
+ */
+export function sesameApiToken(api: string): Promise<string | null> {
+  if (!getSesameSession()?.apis?.includes(api)) return Promise.resolve(null);
+  return locked(async () => {
+    const stored = load();
+    if (!stored?.refreshToken || !stored.apis?.includes(api)) return null;
+    const as = await authorizationServer();
+    const oauth = await oauthLibrary();
+    const response = await oauth.refreshTokenGrantRequest(as, client, oauth.None(), stored.refreshToken, {
+      additionalParameters: resource(api),
+    });
+    try {
+      const tokens = await oauth.processRefreshTokenResponse(as, client, response);
+      save({ ...stored, refreshToken: tokens.refresh_token ?? stored.refreshToken });
+      return tokens.access_token;
+    } catch (err) {
+      if (!(err instanceof oauth.ResponseBodyError)) throw err;
+      // No longer granted that API: the store's session is untouched. Any other
+      // refusal is the sign-in itself, over there: signed out here too.
+      save(err.error === 'invalid_target' ? { ...stored, apis: stored.apis.filter((a) => a !== api) } : null);
+      return null;
+    }
+  });
 }
 
 /** Forget the session here and revoke its refresh token. Sésame's own sign-in stays. */

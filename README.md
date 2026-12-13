@@ -118,7 +118,10 @@ Today it ships twelve tools, converging into a few editors:
 > your Winnows and your Postiz, with the account, collaborator and rhythm you
 > chose — so another device lists them without typing an address. A token or
 > an API key is never sent: each device signs in to a Winnow itself, and asks
-> for the Postiz key once. Forgetting one stops it from being offered to a new
+> for the Postiz key once. The author's Winnow needs no second sign-in: signed
+> in with Sésame, Atelier trades a token made for it for Winnow's own session
+> the first time Winnow answers « signed out » (`SESAME_RESOURCE` in Winnow;
+> `VITE_WINNOW_URL` names another instance at build). Forgetting one stops it from being offered to a new
 > device; it does not disconnect the devices that already have it.
 >
 > The same holds for a **Postiz** of your own, connected on `#/sources` with

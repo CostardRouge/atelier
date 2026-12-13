@@ -60,7 +60,7 @@ export const NETWORK_EXCEPTIONS: readonly NetworkException[] = [
     host: 'auth.steeve.website',
     module: 'src/shared/sources/stockage/config.ts',
     when:
-      'Only when you press Sign in with Sésame on Sources: you sign in there with your passkey, and this page receives a token for your storage, kept on this device until you sign out.',
+      'Only when you press Sign in with Sésame on Sources: you sign in there with your passkey, and this page receives a token for your storage, kept on this device until you sign out. While you are signed in, it is asked again for a token that opens your Winnow when Winnow says you are signed out; that one is handed to Winnow and not kept.',
   },
   {
     name: 'Your storage',
@@ -68,6 +68,13 @@ export const NETWORK_EXCEPTIONS: readonly NetworkException[] = [
     module: 'src/shared/sources/stockage/config.ts',
     when:
       'Only once you are signed in: the documents you keep there or move there (a trip, a project, a roll, a recap…), each under your account and this app, and what it says it can keep; and, when you open Sources, the addresses of the Winnows and the Postiz you connected with your publishing settings, so your other devices find them. Never a photo or a clip, and never a token or an API key.',
+  },
+  {
+    name: 'The author’s Winnow',
+    host: 'winnow.steeve.website',
+    module: 'src/shared/sources/stockage/config.ts',
+    when:
+      'Only if you connected it yourself on Sources, like any Winnow. Signed in with Sésame, Atelier also hands it the token made for it, once, when it says you are signed out, so that you do not sign in twice.',
   },
   {
     name: 'Audience measurement',
