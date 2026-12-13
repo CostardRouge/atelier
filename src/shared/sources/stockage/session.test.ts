@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { STOCKAGE_URL, WINNOW_URL, scopeFor } from './config';
-import { isSesameReturn, readSession, refusedForAnApi, safeReturn } from './session';
+import { SESAME_CLIENT_ID, STOCKAGE_URL, WINNOW_URL, scopeFor } from './config';
+import { endSessionUrl, isSesameReturn, readSession, refusedForAnApi, safeReturn, signOutLanding } from './session';
 
 describe('the Sésame session', () => {
   it('reads a stored session back, and refuses what is not one', () => {
@@ -41,5 +41,24 @@ describe('the Sésame session', () => {
     expect(isSesameReturn('?error=access_denied&state=s', '{}')).toBe(true);
     expect(isSesameReturn('?code=c&state=s', null)).toBe(false);
     expect(isSesameReturn('', '{}')).toBe(false);
+  });
+
+  it('closes Sésame’s own sign-in on its page, coming back to the site’s root', () => {
+    const url = new URL(endSessionUrl('https://auth.example/session/end', 'https://atelier.example/', 'signout.x'));
+    expect(url.origin + url.pathname).toBe('https://auth.example/session/end');
+    expect(url.searchParams.get('client_id')).toBe(SESAME_CLIENT_ID);
+    expect(url.searchParams.get('post_logout_redirect_uri')).toBe('https://atelier.example/');
+    expect(url.searchParams.get('state')).toBe('signout.x');
+  });
+
+  it('lands back where the sign-out started, only when the load is its return', () => {
+    const leaving = JSON.stringify({ state: 'signout.x', returnTo: '#/sources' });
+    expect(signOutLanding('?state=signout.x', leaving)).toBe('#/sources');
+    expect(signOutLanding('', leaving)).toBe('#/sources');
+    expect(signOutLanding('?state=other', leaving)).toBeNull();
+    expect(signOutLanding('?code=c&state=signout.x', leaving)).toBeNull();
+    expect(signOutLanding('?state=signout.x', null)).toBeNull();
+    expect(signOutLanding('', 'not json')).toBeNull();
+    expect(signOutLanding('', JSON.stringify({ state: 's', returnTo: 'https://elsewhere' }))).toBe('#/sources');
   });
 });

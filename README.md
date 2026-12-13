@@ -122,7 +122,9 @@ Today it ships twelve tools, converging into a few editors:
 > in with Sésame, Atelier trades a token made for it for Winnow's own session
 > the first time Winnow answers « signed out » (`SESAME_RESOURCE` in Winnow;
 > `VITE_WINNOW_URL` names another instance at build). Forgetting one stops it from being offered to a new
-> device; it does not disconnect the devices that already have it.
+> device; it does not disconnect the devices that already have it. *Sign out*
+> closes Sésame's sign-in too, on its own page, so the next sign-in asks for
+> the passkey again; the Winnow session it opened stays Winnow's.
 >
 > The same holds for a **Postiz** of your own, connected on `#/sources` by
 > signing in to it — *Connect Postiz* registers Atelier with that Postiz,

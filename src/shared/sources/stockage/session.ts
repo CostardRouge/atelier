@@ -34,6 +34,7 @@ import { APIS, SESAME_CLIENT_ID, SESAME_ISSUER, STOCKAGE_URL, scopeFor } from '.
 
 const KEY = 'atelier.sesame.v1';
 const PENDING_KEY = 'atelier.sesame.pending';
+const LEAVING_KEY = 'atelier.sesame.leaving';
 const LOCK = 'atelier-sesame-refresh';
 const MARGIN_MS = 60_000;
 
@@ -358,16 +359,87 @@ export function sesameApiToken(api: string): Promise<string | null> {
   });
 }
 
-/** Forget the session here and revoke its refresh token. Sésame's own sign-in stays. */
-export async function signOutOfSesame(): Promise<void> {
+interface Leaving {
+  state: string;
+  /** The hash route to land on when Sésame sends the person back. */
+  returnTo: string;
+}
+
+/**
+ * Sésame's page that closes its own sign-in, then sends the person back to
+ * `postLogout` (registered in Sésame, as the redirect address is) with
+ * `state`. No `id_token_hint`: Sésame takes the app's `client_id` instead, and
+ * asks the person to confirm. (pure)
+ */
+export function endSessionUrl(endpoint: string, postLogout: string, state: string): string {
+  const url = new URL(endpoint);
+  url.searchParams.set('client_id', SESAME_CLIENT_ID);
+  url.searchParams.set('post_logout_redirect_uri', postLogout);
+  url.searchParams.set('state', state);
+  return url.toString();
+}
+
+/**
+ * Where to land on the load that follows a sign-out sent through Sésame: the
+ * hash route it started from, when the query carries no code and either no
+ * state or this one; null otherwise (a sign-in's return, another flow). (pure
+ * on its input)
+ */
+export function signOutLanding(search: string, leavingRaw: string | null): string | null {
+  if (!leavingRaw) return null;
+  let leaving: Partial<Leaving> | null;
+  try {
+    leaving = JSON.parse(leavingRaw) as Partial<Leaving> | null;
+  } catch {
+    return null;
+  }
+  const params = new URLSearchParams(search);
+  if (params.has('code') || params.has('error')) return null;
+  const state = params.get('state');
+  if (state !== null && state !== leaving?.state) return null;
+  return safeReturn(leaving?.returnTo);
+}
+
+/**
+ * Sign out: forget the session here, revoke its refresh token, then leave for
+ * Sésame so its own sign-in closes too — the next Sign in with Sésame asks for
+ * the passkey again. A Sésame that cannot be reached, or names no such page,
+ * leaves the person signed out here only. Winnow's own session, opened by an
+ * earlier exchange, is Winnow's and stays.
+ */
+export async function signOutOfSesame(returnTo: string = location.hash): Promise<void> {
   const current = getSesameSession();
   save(null);
-  if (!current?.refreshToken) return;
+  let as: OAuth.AuthorizationServer;
   try {
-    const as = await authorizationServer();
-    const oauth = await oauthLibrary();
-    await oauth.processRevocationResponse(await oauth.revocationRequest(as, client, oauth.None(), current.refreshToken));
+    as = await authorizationServer();
   } catch {
-    // Signed out here all the same.
+    return; // Signed out here all the same.
   }
+  if (current?.refreshToken) {
+    try {
+      const oauth = await oauthLibrary();
+      await oauth.processRevocationResponse(await oauth.revocationRequest(as, client, oauth.None(), current.refreshToken));
+    } catch {
+      // Signed out here all the same.
+    }
+  }
+  if (!as.end_session_endpoint) return;
+  const state = `signout.${crypto.randomUUID()}`;
+  const leaving: Leaving = { state, returnTo: safeReturn(returnTo) };
+  storage('session')?.setItem(LEAVING_KEY, JSON.stringify(leaving));
+  location.assign(endSessionUrl(as.end_session_endpoint, redirectUri(), state));
+}
+
+/**
+ * At boot (`main.tsx`), after `completeSesameReturn`: back from Sésame's
+ * sign-out page, drop its query and land on the hash route the sign-out
+ * started from. Does nothing on an ordinary load.
+ */
+export function completeSesameSignOut(): void {
+  const leavingRaw = storage('session')?.getItem(LEAVING_KEY) ?? null;
+  if (!leavingRaw) return;
+  storage('session')?.removeItem(LEAVING_KEY);
+  const landing = signOutLanding(location.search, leavingRaw);
+  if (landing) history.replaceState(null, '', `${location.pathname}${landing}`);
 }

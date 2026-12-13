@@ -60,7 +60,7 @@ export const NETWORK_EXCEPTIONS: readonly NetworkException[] = [
     host: 'auth.steeve.website',
     module: 'src/shared/sources/stockage/config.ts',
     when:
-      'Only when you press Sign in with Sésame on Sources: you sign in there with your passkey, and this page receives a token for your storage, kept on this device until you sign out. While you are signed in, it is asked again for a token that opens your Winnow when Winnow says you are signed out; that one is handed to Winnow and not kept.',
+      'Only when you press Sign in with Sésame on Sources: you sign in there with your passkey, and this page receives a token for your storage, kept on this device until you sign out — signing out also takes you to Sésame’s page, which closes its sign-in and sends you back. While you are signed in, it is asked again for a token that opens your Winnow when Winnow says you are signed out; that one is handed to Winnow and not kept.',
   },
   {
     name: 'Your storage',

@@ -19,6 +19,8 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
   collaborator and rhythm. Pasting an API key still works (*Use an API key*).
 - Sources: one sign-in with Sésame opens your Winnow too. Nothing asks you to sign in there again, on the phone's
   home screen included. A Winnow that does not take it yet, or an account not linked to Sésame, keeps its own sign-in.
+- Sources: *Sign out* of your storage signs you out of Sésame too, so the next sign-in on that device asks for your
+  passkey again.
 - Recap: Export › Length says how long each picture (or slide) stays on screen, and warns when the film gets too fast
   to read.
 - Recap: a new recap's period is chosen by day, week, month, year or longer. Press one, drag (or Shift-click) across
