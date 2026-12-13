@@ -17,8 +17,10 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 - Sources: connect your Postiz by signing in to it — *Connect Postiz* opens your Postiz, you allow Atelier there, and
   you come back connected, with no API key to copy. A refused access offers *Sign in again*, keeping your account,
   collaborator and rhythm. Pasting an API key still works (*Use an API key*).
-- Sources: one sign-in with Sésame opens your Winnow too. Nothing asks you to sign in there again, on the phone's
-  home screen included. A Winnow that does not take it yet, or an account not linked to Sésame, keeps its own sign-in.
+- Sources: one sign-in with Sésame opens your Winnow too, and adds it to Sources by itself — no address to type.
+  Nothing asks you to sign in there again, on the phone's home screen included. A sign-in made before your Winnow was
+  part of it says so, with *Sign in again*. A Winnow that does not take it yet, or an account not linked to Sésame,
+  keeps its own sign-in.
 - Sources: *Sign out* of your storage signs you out of Sésame too, so the next sign-in on that device asks for your
   passkey again.
 - Recap: Export › Length says how long each picture (or slide) stays on screen, and warns when the film gets too fast

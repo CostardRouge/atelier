@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { WINNOW_URL } from '../stockage/config';
+import { STOCKAGE_URL, WINNOW_URL } from '../stockage/config';
 import { WinnowClient } from './client';
-import { forgetWinnowTrades, openWinnowSession } from './sesame-session';
+import { bringsWinnow, connectSignedInWinnow, forgetWinnowTrades, missesWinnow, openWinnowSession } from './sesame-session';
+import { getWinnowConnection, putWinnowConnection, resetWinnowConnectionsForTests } from './store';
 
 const token = vi.hoisted(() => vi.fn<(api: string) => Promise<string | null>>());
 vi.mock('../stockage/session', () => ({ sesameApiToken: token, sesameAccessToken: async () => null }));
@@ -78,5 +79,42 @@ describe('a Winnow opened by the Sésame sign-in', () => {
     const there = winnow();
     const client = new WinnowClient({ baseUrl: WINNOW_URL, auth: { mode: 'cookie' } }, there.fetchImpl);
     await expect(client.capabilities()).rejects.toMatchObject({ kind: 'unauthenticated' });
+  });
+});
+
+describe('a sign-in that brings Winnow', () => {
+  const host = new URL(WINNOW_URL).hostname;
+  // The page's site is the Winnow's, as on the deployed Atelier.
+  const page = `atelier.${host.split('.').slice(1).join('.')}`;
+  const id = new URL(WINNOW_URL).host;
+
+  beforeEach(() => resetWinnowConnectionsForTests());
+
+  it('brings it when granted, to a page its cookie reaches', () => {
+    expect(bringsWinnow([STOCKAGE_URL, WINNOW_URL], page)).toBe(true);
+    expect(bringsWinnow([STOCKAGE_URL], page)).toBe(false);
+    expect(bringsWinnow(null, page)).toBe(false);
+    expect(bringsWinnow([STOCKAGE_URL, WINNOW_URL], 'localhost')).toBe(false);
+  });
+
+  it('says a sign-in left it out, only where it could bring it', () => {
+    expect(missesWinnow([STOCKAGE_URL], page)).toBe(true);
+    expect(missesWinnow(null, page)).toBe(true);
+    expect(missesWinnow([STOCKAGE_URL, WINNOW_URL], page)).toBe(false);
+    expect(missesWinnow([STOCKAGE_URL], 'localhost')).toBe(false);
+  });
+
+  it('connects it here once, and leaves a connection already made as it is', () => {
+    expect(connectSignedInWinnow([STOCKAGE_URL], page, 5)).toBe(false);
+    expect(getWinnowConnection(id)).toBeNull();
+    expect(connectSignedInWinnow([STOCKAGE_URL, WINNOW_URL], page, 5)).toBe(true);
+    expect(getWinnowConnection(id)).toMatchObject({ baseUrl: WINNOW_URL, auth: { mode: 'cookie' }, connectedAt: 5 });
+    expect(connectSignedInWinnow([STOCKAGE_URL, WINNOW_URL], page, 9)).toBe(false);
+    expect(getWinnowConnection(id)?.connectedAt).toBe(5);
+
+    resetWinnowConnectionsForTests();
+    putWinnowConnection({ id, baseUrl: WINNOW_URL, auth: { mode: 'token', token: 't' }, capabilities: null, connectedAt: 1 });
+    expect(connectSignedInWinnow([STOCKAGE_URL, WINNOW_URL], page, 9)).toBe(false);
+    expect(getWinnowConnection(id)?.auth.mode).toBe('token');
   });
 });

@@ -1,5 +1,7 @@
 import { WINNOW_URL } from '../stockage/config';
 import { sesameApiToken } from '../stockage/session';
+import { sameSite, sourceIdFor } from './client';
+import { getWinnowConnection, putWinnowConnection } from './store';
 
 /**
  * Opening a Winnow's session with the Sésame sign-in made in Atelier, so one
@@ -23,6 +25,40 @@ const asked = new Map<string, { at: number; opened: Promise<boolean> }>();
 /** Only the Winnow Sésame knows as an API. (pure) */
 export function opensWithSesame(baseUrl: string): boolean {
   return baseUrl === WINNOW_URL;
+}
+
+/**
+ * Whether a sign-in granted these APIs brings the Winnow Sésame knows to a
+ * page on `pageHost`: it was granted, and its cookie can reach that page — a
+ * page on another site (localhost) keeps an app token. (pure)
+ */
+export function bringsWinnow(apis: readonly string[] | null | undefined, pageHost: string): boolean {
+  return Boolean(apis?.includes(WINNOW_URL)) && sameSite(pageHost, new URL(WINNOW_URL).hostname);
+}
+
+/**
+ * Whether a sign-in made here leaves out the Winnow it could bring: one made
+ * while Sésame did not offer it yet, or before Atelier asked for it. Signing
+ * in again is the way over to one sign-in for both. (pure)
+ */
+export function missesWinnow(apis: readonly string[] | null | undefined, pageHost: string): boolean {
+  return !bringsWinnow(apis, pageHost) && sameSite(pageHost, new URL(WINNOW_URL).hostname);
+}
+
+/**
+ * Right after a Sésame sign-in (`main.tsx`): the Winnow it opens is connected
+ * here, as if added on Sources — one sign-in brings the storage and Winnow
+ * alike, and the sync then carries it to the other devices, over a Forget
+ * made BEFORE this sign-in (the later decision wins). A Forget made after
+ * stands until the next sign-in. A connection already here, by hand or by
+ * token, is left as it is. Answers whether one was added.
+ */
+export function connectSignedInWinnow(apis: readonly string[] | null, pageHost = location.hostname, now = Date.now()): boolean {
+  if (!bringsWinnow(apis, pageHost)) return false;
+  const id = sourceIdFor(WINNOW_URL);
+  if (getWinnowConnection(id)) return false;
+  putWinnowConnection({ id, baseUrl: WINNOW_URL, auth: { mode: 'cookie' }, capabilities: null, connectedAt: now });
+  return true;
 }
 
 /**

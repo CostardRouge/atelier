@@ -239,20 +239,22 @@ export function refusedForAnApi(search: string, asked: readonly string[] | undef
  * At boot (`main.tsx`): finish a sign-in this tab started, then drop the
  * query and land on the hash route it started from. Does nothing on an
  * ordinary load; never throws — a failure lands on `#/sources` with the
- * reason kept for the row to show.
+ * reason kept for the row to show. Answers the session a sign-in just made,
+ * null otherwise.
  */
-export async function completeSesameReturn(): Promise<void> {
+export async function completeSesameReturn(): Promise<SesameSession | null> {
   const pendingRaw = storage('session')?.getItem(PENDING_KEY) ?? null;
-  if (!isSesameReturn(location.search, pendingRaw)) return;
+  if (!isSesameReturn(location.search, pendingRaw)) return null;
   storage('session')?.removeItem(PENDING_KEY);
   let landing = '#/sources';
+  let made: SesameSession | null = null;
   try {
     const pending = JSON.parse(pendingRaw ?? 'null') as Pending | null;
     if (!pending?.verifier) throw new Error('This sign-in was not started from this tab');
     landing = safeReturn(pending.returnTo);
     if (refusedForAnApi(location.search, pending.apis)) {
       await signInWithSesame(landing, [STOCKAGE_URL]);
-      return;
+      return null;
     }
     const as = await authorizationServer();
     const oauth = await oauthLibrary();
@@ -261,13 +263,15 @@ export async function completeSesameReturn(): Promise<void> {
       additionalParameters: resource(STOCKAGE_URL),
     });
     const tokens = await oauth.processAuthorizationCodeResponse(as, client, response);
-    save(sessionFrom(oauth, tokens, null, pending.apis ?? [STOCKAGE_URL]));
+    made = sessionFrom(oauth, tokens, null, pending.apis ?? [STOCKAGE_URL]);
+    save(made);
     lastProblem = null;
   } catch (err) {
     lastProblem = err instanceof Error ? err.message : String(err);
     landing = '#/sources';
   }
   history.replaceState(null, '', `${location.pathname}${landing}`);
+  return made;
 }
 
 /** Why the last sign-in did not finish, for the sources row; null when it did. */

@@ -9,6 +9,7 @@ import {
 } from '../shared/sources/stockage/session';
 import { refreshStockageSheet, stockageSheet } from '../shared/sources/stockage/store';
 import { useConnectionsState } from '../shared/sources/stockage/use-connections';
+import { missesWinnow } from '../shared/sources/winnow/sesame-session';
 import { Fact, SourceRow, ghost, pill, solid } from './source-row';
 
 /**
@@ -117,6 +118,29 @@ export default function StockageRow() {
           <p className="m-0 mt-1.5 text-xs text-muted leading-snug">
             A document moves here from a Winnow with its gallery&apos;s <b className="font-medium text-ink-soft">Move to</b>.
           </p>
+          {missesWinnow(session.apis, location.hostname) && (
+            <p className="m-0 mt-1.5 text-xs text-muted leading-snug">
+              Your Winnow is not part of this sign-in.{' '}
+              <button
+                type="button"
+                className="p-0 border-0 bg-transparent cursor-pointer underline underline-offset-[3px] text-ink-soft hover:text-ink"
+                onClick={() => {
+                  setError(null);
+                  void signInWithSesame('#/sources').catch((err: unknown) =>
+                    setError(err instanceof Error ? err.message : String(err)),
+                  );
+                }}
+              >
+                Sign in again
+              </button>{' '}
+              to bring it.
+            </p>
+          )}
+          {error && (
+            <p className="m-0 mt-1.5 text-xs text-danger leading-snug" role="alert">
+              {error}
+            </p>
+          )}
           {connections.problem && (
             <p className="m-0 mt-1.5 text-xs text-danger leading-snug" role="alert">
               Your connections did not sync: {connections.problem}
