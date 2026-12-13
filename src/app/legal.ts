@@ -56,14 +56,14 @@ export const NETWORK_EXCEPTIONS: readonly NetworkException[] = [
       'Only once you turn it on in Develop’s Lens section: one maker’s file at a time, nothing of yours in the request; what is kept on this device is the matched camera and lens.',
   },
   {
-    name: 'Sésame, the sign-in',
+    name: 'Sésame, the author’s private sign-in',
     host: 'auth.steeve.website',
     module: 'src/shared/sources/stockage/config.ts',
     when:
-      'Only when you press Sign in with Sésame on Sources: you sign in there with your passkey, and this page receives a token for your storage, kept on this device until you sign out — signing out also takes you to Sésame’s page, which closes its sign-in and sends you back. While you are signed in, it is asked again for a token that opens your Winnow when Winnow says you are signed out; that one is handed to Winnow and not kept.',
+      'Only for the people the author invited, and only when you press Sign in with Sésame on Sources — shown on a device that opened it with #/sources?owner or is already signed in: you sign in there with your passkey, and this page receives a token for your storage, kept on this device until you sign out — signing out also takes you to Sésame’s page, which closes its sign-in and sends you back. While you are signed in, it is asked again for a token that opens your Winnow when Winnow says you are signed out; that one is handed to Winnow and not kept.',
   },
   {
-    name: 'Your storage',
+    name: 'The author’s private storage',
     host: 'stockage.steeve.website',
     module: 'src/shared/sources/stockage/config.ts',
     when:

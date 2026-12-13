@@ -7,18 +7,22 @@ import {
   signOutOfSesame,
   subscribeSesameSession,
 } from '../shared/sources/stockage/session';
-import { refreshStockageSheet, stockageSheet } from '../shared/sources/stockage/store';
+import { refreshStockageSheet } from '../shared/sources/stockage/store';
+import { closeOwnerDoor } from '../shared/sources/stockage/owner-door';
+import OverflowMenu from '../shared/ui/OverflowMenu';
 import { useConnectionsState } from '../shared/sources/stockage/use-connections';
 import { missesWinnow } from '../shared/sources/winnow/sesame-session';
 import { Fact, SourceRow, ghost, pill, solid } from './source-row';
 
 /**
- * Sources › *Your storage*: the person's shared storage, where documents
- * kept on a Winnow move to (CostardRouge/stockage). Signing in with Sésame
- * is the act that adds it as a source; every gallery then offers it beside
- * this browser and any Winnow, and a document moves there with the
- * gallery's own *Move to*. Opening this page re-asks what it keeps, and
- * brings the connections made on another device (`connections-sync.ts`).
+ * Sources › *Account* (lab 1, direction A): the author's own sign-in with
+ * Sésame, which brings his storage (CostardRouge/stockage), his Winnow and
+ * his connections. Drawn only behind the owner door (`owner-door.ts`) — a
+ * visitor of the public site never sees it. Signed in, every gallery offers
+ * the storage beside this browser and any Winnow (a document moves there
+ * with the gallery's own *Move to*); opening this page re-asks what it
+ * keeps, and brings the connections made on another device
+ * (`connections-sync.ts`).
  */
 export default function StockageRow() {
   const session = useSyncExternalStore(subscribeSesameSession, getSesameSession);
@@ -39,49 +43,55 @@ export default function StockageRow() {
     };
   }, [session?.sub]);
 
+  const signIn = () => {
+    setError(null);
+    void signInWithSesame('#/sources').catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)));
+  };
+  const errorLine = error && (
+    <p className="m-0 mt-1.5 text-xs text-danger leading-snug" role="alert">
+      {error}
+    </p>
+  );
+
   const dot = 'w-[7px] h-[7px] rounded-full block';
   if (!session) {
     return (
       <SourceRow
-        glyph="ST"
+        glyph="S"
         remote
-        name="Your storage"
-        aside="your documents and connections on every device"
-        dim
-        pill={<span className={`${pill} border-line-strong bg-surface text-ink-soft`}>signed out</span>}
+        name="Owner sign-in"
+        aside="for invited people"
+        pill={null}
         actions={
-          <button
-            type="button"
-            className={solid}
-            onClick={() => {
-              setError(null);
-              void signInWithSesame('#/sources').catch((err: unknown) =>
-                setError(err instanceof Error ? err.message : String(err)),
-              );
-            }}
-          >
-            Sign in with Sésame
-          </button>
+          <>
+            <button type="button" className={solid} onClick={signIn}>
+              Sign in with Sésame
+            </button>
+            <OverflowMenu
+              label="More for the owner sign-in"
+              items={[
+                {
+                  id: 'forget',
+                  label: 'Forget this device as owner',
+                  title: 'Hides this sign-in on this device, as for any visitor; #/sources?owner shows it again',
+                  onSelect: closeOwnerDoor,
+                },
+              ]}
+            />
+          </>
         }
-        facts={<Fact label="address" value={STOCKAGE_SOURCE_ID} />}
-        note={
-          error && (
-            <p className="m-0 mt-1.5 text-xs text-danger leading-snug" role="alert">
-              {error}
-            </p>
-          )
-        }
+        facts={<span>brings your storage, your Winnow and your connections</span>}
+        note={errorLine}
       />
     );
   }
 
-  const sheet = stockageSheet();
   return (
     <SourceRow
-      glyph="ST"
+      glyph="S"
       remote
-      name={STOCKAGE_SOURCE_ID}
-      aside="your storage"
+      name={session.name ?? session.sub}
+      aside="signed in with Sésame"
       pill={
         state === 'ok' ? (
           <span className={`${pill} border-ok-line bg-ok-wash text-ok`}>
@@ -104,43 +114,31 @@ export default function StockageRow() {
       }
       facts={
         <>
-          <Fact label="signed in as" value={session.name ?? session.sub} />
+          <span title="Your documents kept there — a gallery’s Move to brings one from a Winnow">
+            storage <b className="text-ink-soft font-medium">{STOCKAGE_SOURCE_ID}</b>
+          </span>
           <Fact
             label="connections"
             value={connections.state === 'synced' ? 'up to date' : connections.state === 'failed' ? 'not synced' : 'syncing…'}
           />
-          <Fact label="keeps" value={sheet.documents.openKinds ? 'every document' : (sheet.documents.kinds ?? []).join(', ')} />
-          {sheet.version && <Fact label="version" value={sheet.version} />}
         </>
       }
       note={
         <>
-          <p className="m-0 mt-1.5 text-xs text-muted leading-snug">
-            A document moves here from a Winnow with its gallery&apos;s <b className="font-medium text-ink-soft">Move to</b>.
-          </p>
           {missesWinnow(session.apis, location.hostname) && (
             <p className="m-0 mt-1.5 text-xs text-muted leading-snug">
               Your Winnow is not part of this sign-in.{' '}
               <button
                 type="button"
                 className="p-0 border-0 bg-transparent cursor-pointer underline underline-offset-[3px] text-ink-soft hover:text-ink"
-                onClick={() => {
-                  setError(null);
-                  void signInWithSesame('#/sources').catch((err: unknown) =>
-                    setError(err instanceof Error ? err.message : String(err)),
-                  );
-                }}
+                onClick={signIn}
               >
                 Sign in again
               </button>{' '}
               to bring it.
             </p>
           )}
-          {error && (
-            <p className="m-0 mt-1.5 text-xs text-danger leading-snug" role="alert">
-              {error}
-            </p>
-          )}
+          {errorLine}
           {connections.problem && (
             <p className="m-0 mt-1.5 text-xs text-danger leading-snug" role="alert">
               Your connections did not sync: {connections.problem}
