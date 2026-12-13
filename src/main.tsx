@@ -10,6 +10,7 @@ import { LayoutModeProvider } from './shared/ui/use-layout-mode';
 import { installPressFeedback } from './shared/ui/press-dom';
 import { installCommandConsole } from './shared/commands/console';
 import { resumeBridge } from './shared/commands/bridge-client';
+import { completePostizReturn } from './shared/sources/postiz/oauth';
 import { completeSesameReturn } from './shared/sources/stockage/session';
 // The four faces, served from our OWN origin (2026-09-24, his call): they
 // used to come from Google Fonts on every page load, a request to a third
@@ -72,8 +73,10 @@ resumeBridge();
 // was a blank page. This one offers the same panel — try again, reload.
 // Sésame sends a sign-in back to the site's root with a code in the query
 // (`stockage/session.ts`): it is finished before the app draws, and the hash
-// route it started from is put back. An ordinary load resolves at once.
-void completeSesameReturn().finally(() => createRoot(document.getElementById('root')!).render(
+// route it started from is put back. The person's Postiz comes back the same
+// way (`postiz/oauth.ts`), told apart by its state, so it is asked first. An
+// ordinary load resolves at once.
+void completePostizReturn().then(completeSesameReturn).finally(() => createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary resetKey="root">
       <LayoutModeProvider>

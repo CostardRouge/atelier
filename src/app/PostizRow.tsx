@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { PostizClient, findApi, type PostizChannel } from '../shared/sources/postiz/client';
-import { forgetPostiz, publishChannel, publishChannels, putPostiz, updatePostiz, type PostizConnection } from '../shared/sources/postiz/store';
+import { PostizClient, findApi, postizHome, type PostizChannel } from '../shared/sources/postiz/client';
+import { keepPostiz, postizProblem, startPostizSignIn } from '../shared/sources/postiz/oauth';
+import { forgetPostiz, publishChannel, publishChannels, updatePostiz, type PostizConnection } from '../shared/sources/postiz/store';
 import NetworkMark from '../shared/sources/postiz/NetworkMark';
 import { networkOf } from '../shared/sources/postiz/networks';
 import { useConnectionsState } from '../shared/sources/stockage/use-connections';
@@ -13,8 +14,8 @@ const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 
 const ZONES = ['Europe/Paris', 'Europe/London', 'Australia/Sydney', 'Australia/Perth', 'America/New_York'];
 
 /**
- * Sources › *Publishing* (lab 12): the person's own Postiz — the address and
- * the API key they paste, the accounts it publishes to (lab 18: every network
+ * Sources › *Publishing* (lab 12): the person's own Postiz — connected by
+ * signing in to it (`oauth.ts`) or by an API key they paste, the accounts it publishes to (lab 18: every network
  * Recap posts to — Instagram, TikTok, YouTube, Bluesky, Threads, X — the one
  * checked first ringed), the collaborator it proposes, and their RHYTHM (the
  * week's slots, a ceiling a week). One request on connect (`/is-connected`,
@@ -24,7 +25,7 @@ export default function PostizRow() {
   const conn = usePostiz();
   const [state, setState] = useState<'asking' | 'ok' | 'refused' | 'down'>('asking');
   const [confirming, setConfirming] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(postizProblem());
   const [asked, setAsked] = useState(0);
 
   useEffect(() => {
@@ -63,7 +64,7 @@ export default function PostizRow() {
     ) : (
       <span className={`${pill} border-danger-line bg-danger-wash text-danger`}>
         <i className={`${dot} bg-danger`} />
-        {state === 'refused' ? 'key refused' : 'unreachable'}
+        {state === 'refused' ? 'access refused' : 'unreachable'}
       </span>
     );
   return (
@@ -84,9 +85,24 @@ export default function PostizRow() {
             </button>
           </>
         ) : (
-          <button type="button" className={ghost} onClick={() => setConfirming(true)} title="Drops the address and the API key from this browser. Nothing changes in Postiz.">
-            Forget
-          </button>
+          <>
+            {state === 'refused' && (
+              <button
+                type="button"
+                className={solid}
+                onClick={() => {
+                  setError(null);
+                  startPostizSignIn(conn.apiBase, conn).catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)));
+                }}
+                title="Opens your Postiz, which gives this browser a new access"
+              >
+                Sign in again
+              </button>
+            )}
+            <button type="button" className={ghost} onClick={() => setConfirming(true)} title="Drops the address and its access from this browser. Nothing changes in Postiz, where you can revoke it in Settings.">
+              Forget
+            </button>
+          </>
         )
       }
       facts={
@@ -240,62 +256,85 @@ function PostizConnect() {
   // One connected on another device: its address and choices came with Sésame, its key never does.
   const { offerPostiz } = useConnectionsState();
   const [typed, setTyped] = useState<string | null>(null);
-  const address = typed ?? offerPostiz?.apiBase ?? '';
+  const address = typed ?? (offerPostiz ? postizHome(offerPostiz.apiBase) : '');
+  const [withKey, setWithKey] = useState(false);
   const [key, setKey] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const ready = address.trim().length > 0 && key.trim().length > 0;
+  const [error, setError] = useState<string | null>(postizProblem());
+  const ready = address.trim().length > 0 && (!withKey || key.trim().length > 0);
   async function connect() {
     setBusy(true);
     setError(null);
+    const choices = offerPostiz && postizHome(offerPostiz.apiBase) === address.trim().replace(/\/+$/, '') ? offerPostiz : null;
     try {
-      const client = await findApi(address, key.trim());
-      const channels = await client.channels();
-      const known = offerPostiz?.apiBase === client.apiBase ? offerPostiz : null;
-      putPostiz({
-        apiBase: client.apiBase,
-        apiKey: key.trim(),
-        channels,
-        channelId: known?.channelId ?? (channels.length === 1 ? channels[0].id : null),
-        collaborator: known?.collaborator ?? '',
-        rhythm: known?.rhythm ?? DEFAULT_RHYTHM,
-        connectedAt: Date.now(),
-      });
+      if (!withKey) {
+        // Leaves the page: busy stays on until it does.
+        await startPostizSignIn(address, choices);
+        return;
+      }
+      await keepPostiz(await findApi(address, key.trim()), key.trim(), choices);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   }
+  const onEnter = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && ready && !busy) void connect();
+  };
   return (
     <div className="flex flex-col gap-3 border border-dashed border-line-strong rounded-paper-lg px-4 py-4">
       <span className={legend}>Connect your Postiz</span>
       <span className="text-xs text-muted leading-relaxed">
-        Your own Postiz publishes for you — Instagram, TikTok, YouTube, Bluesky, Threads, X. Recap renders a recap, sends it there and schedules it. Paste its address and an API key from its{' '}
-        <strong className="font-semibold text-ink-soft">Settings › Public API</strong>; the key stays in this browser until you forget it.
+        Your own Postiz publishes for you — Instagram, TikTok, YouTube, Bluesky, Threads, X. Recap renders a recap, sends it there and schedules it.
       </span>
-      <input className={`${input} text-base`} value={address} onChange={(e) => setTyped(e.target.value)} placeholder="https://postiz.example" spellCheck={false} aria-label="Postiz address" />
-      {offerPostiz && typed === null && (
-        <span className="text-xs text-muted">Connected on another device — paste its API key to use it here, with the same rhythm.</span>
-      )}
       <input
-        className={input}
-        type="password"
-        value={key}
-        onChange={(e) => setKey(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' && ready && !busy) void connect();
-        }}
-        placeholder="API key"
-        autoComplete="off"
+        className={`${input} text-base`}
+        value={address}
+        onChange={(e) => setTyped(e.target.value)}
+        onKeyDown={onEnter}
+        placeholder="https://postiz.example"
+        inputMode="url"
+        autoCapitalize="none"
         spellCheck={false}
-        aria-label="Postiz API key"
+        aria-label="Postiz address"
       />
+      {offerPostiz && typed === null && (
+        <span className="text-xs text-muted">Connected on another device — {withKey ? 'paste its API key' : 'sign in'} to use it here, with the same rhythm.</span>
+      )}
+      {withKey && (
+        <input
+          className={input}
+          type="password"
+          value={key}
+          onChange={(e) => setKey(e.target.value)}
+          onKeyDown={onEnter}
+          placeholder="API key — in Postiz, Settings › Public API"
+          autoComplete="off"
+          spellCheck={false}
+          aria-label="Postiz API key"
+        />
+      )}
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" className={solid} disabled={!ready || busy} onClick={() => void connect()}>
-          {busy ? 'Asking…' : 'Connect Postiz'}
+        <button
+          type="button"
+          className={solid}
+          disabled={!ready || busy}
+          onClick={() => void connect()}
+          title={withKey ? 'Two requests — is the key good, which accounts — and nothing is kept unless they answer' : 'Opens your Postiz, where you allow Atelier, then comes back here'}
+        >
+          {busy ? (withKey ? 'Asking…' : 'Opening…') : 'Connect Postiz'}
         </button>
-        <span className="text-xs text-muted">Two requests — is the key good, which accounts — and nothing is kept unless they answer.</span>
+        <button
+          type="button"
+          className={ghost}
+          disabled={busy}
+          onClick={() => {
+            setWithKey(!withKey);
+            setError(null);
+          }}
+        >
+          {withKey ? 'Sign in instead' : 'Use an API key'}
+        </button>
       </div>
       {error && (
         <p className="m-0 text-sm text-danger" role="alert">
