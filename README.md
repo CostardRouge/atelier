@@ -3704,9 +3704,16 @@ inspector's *Period* is the same calendar. The templates:
   *Layout*) sets the second, from half a second to three.
 
 **The rule fills, you correct.** Every place of a template is a **slot** — a day,
-a step back, a place of the grid — and the rule fills it from the recap's pool:
-Winnow's pick first, then its stars, then a photo over a clip, then the one
-nearest the middle of the day. Click a cell on the stage and the inspector shows
+a step back, a place of the grid — and the rule fills it from the recap's pool.
+*Pictures › The rule* sets it, in the same place for every template: what it
+draws from, what it leaves out (screenshots, all but the best of a burst,
+look-alikes, each with how many it took out) and what it prefers, in your order
+— by default your ♥, then your picks, your stars, the edited ones, those with
+people, the sharpest. A day's equals are settled by a photo over a clip, then
+the one nearest the middle of the day; a day with nothing but left-out pictures
+stays empty, and one you marked ♥ or picked is never taken for a screenshot. A
+recap made before the rule filled the days keeps its own order until you press
+*Use this rule for them too*. Click a cell on the stage and the inspector shows
 the recap's **days** under it: a month of them, each shaded by how many shots it
 holds, opened on that cell's day, then the open day's photos — all of them, the
 best first, 24 at a time, narrowed to your ♥ or your picks. A tap pins one there
@@ -3824,8 +3831,8 @@ follows), drop a picture from the stage onto it. After its first slide a recap
 holds nothing, its **highlights** (the best of its days the first slide does
 not show, in the photo dump's rhythm — a month's default) or, for a month, a
 slide per **week**. Where your Winnow has **favourites (♥)**, they come first —
-before a pick or five stars — everywhere a recap chooses the best, and the
-carousel can draw from *Favourites* only (fewer places rather than others),
+before a pick or five stars — everywhere a recap chooses the best, and
+*The rule* can draw from *Favourites* only (fewer places rather than others),
 *Auto* (your ♥ when they fill the places, else your picks, else everything) or
 *Everything*. In *Pictures*, ✕ **removes** a picture — the carousel
 holds one fewer, nothing comes in — and ⇄ **replaces** it with one you choose

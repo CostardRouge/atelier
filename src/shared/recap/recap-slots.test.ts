@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRecapDoc, withCleared, withPick, withPictures, withRecap, type RecapPicture } from './recap-doc';
-import { backgroundChoices, backgroundPicture, fillText, ownSlots, poolDevices, rankPictures, resolveRecap, spreadPick, templateDays } from './recap-slots';
+import { rankPictures } from './recap-rule';
+import { backgroundChoices, backgroundPicture, fillText, ownSlots, poolDevices, resolveRecap, spreadPick, templateDays } from './recap-slots';
 
 const pic = (key: string, day: string, extra: Partial<RecapPicture> = {}): RecapPicture => ({ key, origin: 'local', name: key, kind: 'photo', day, ...extra });
 

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { rankOwn } from '../../shared/recap/recap-rule';
 import { chooserMonths, dayCounts, dayPictures, filterCounts, whereIs, withJoinedAfter, type DayFilter, type PictureWhere } from '../../shared/recap/recap-chooser';
 import { withPick, type RecapDoc, type RecapPicture } from '../../shared/recap/recap-doc';
 import type { RecapLayout } from '../../shared/recap/recap-layout';
@@ -76,7 +77,10 @@ export default function DayChooser({
   const inCarousel = useMemo(() => new Set(resolved.slots.flatMap((s) => (s.flow && s.picture?.day ? [s.picture.day] : []))), [resolved.slots]);
   const fc = useMemo(() => (open ? filterCounts(resolved, open) : { fav: 0, picks: 0, all: 0 }), [resolved, open]);
   const active: DayFilter = (filter === 'fav' && !fc.fav) || (filter === 'picks' && !fc.picks) ? 'all' : filter;
-  const list = useMemo(() => (open ? dayPictures(resolved, open, active) : []), [resolved, open, active]);
+  // Best first by the recap's own rule, so the first is the one it chose.
+  const { template, filter: pool, carousel: choice } = doc;
+  const rank = useMemo(() => rankOwn({ template, filter: pool, carousel: choice }), [template, pool, choice]);
+  const list = useMemo(() => (open ? dayPictures(resolved, open, active, rank) : []), [resolved, open, active, rank]);
   if (!month || !open) return null;
 
   const carousel = hasCarouselPictures(doc);

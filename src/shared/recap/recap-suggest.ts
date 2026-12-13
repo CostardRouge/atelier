@@ -267,7 +267,8 @@ export function readyRecap(s: Suggestion, sourceId: string, now: number = Date.n
         picks: {},
         cleared: [],
         captions: {},
-        carousel: { ...s.model.carousel, chosen: null, left: [], burstPick: {}, order: null },
+        // The model may be from before the rule filled its days; the new one has printed nothing yet.
+        carousel: { ...s.model.carousel, ownPlaces: true, chosen: null, left: [], burstPick: {}, order: null },
         background: { ...s.model.background, video: undefined, picture: undefined, frame: undefined, loopIn: 0, loopOut: null },
         opener: { ...s.model.opener, picture: null },
         publish: { caption: s.model.publish.caption, captions: s.model.publish.captions, titles: s.model.publish.titles, music: s.model.publish.music, approved: false, publications: [] },

@@ -4,7 +4,6 @@ import {
   SLIDE_LAYOUT_LABEL,
   burstMembers,
   burstsOf,
-  carouselReport,
   type AfterFirst,
   type RecapCarousel,
   type SlideLayout,
@@ -13,7 +12,6 @@ import {
 import { isListTemplate, withRecap, type RecapDoc, type RecapPicture } from '../../shared/recap/recap-doc';
 import { replaceCandidates, withMovedFlow, withRemoved, withReplaced, withRestored, withRuleAgain, withSwappedFlow } from '../../shared/recap/recap-selection';
 import { leaves } from '../../shared/sources/winnow/picture-rules';
-import PictureRulesFields from '../../shared/ui/PictureRulesFields';
 import { MAX_SHEET_SLIDES, MIN_SHEET_SLIDES, SHEET_ARRANGEMENTS, SHEET_ARRANGEMENT_LABEL, sheetSlides, type RecapSheet, type SheetArrangement, type SheetCamera, type SheetOwn } from '../../shared/recap/recap-sheet';
 import type { ResolvedRecap } from '../../shared/recap/recap-slots';
 import type { WinnowClient } from '../../shared/sources/winnow/client';
@@ -34,9 +32,9 @@ interface Thumbs {
 
 /**
  * What the slides after the first hold (carousel lab, B; removal lab, his
- * yes): nothing, the highlights or a slide per week; WHERE the rule draws
- * from (picks only — by itself when they fill the places — and the shared
- * conditions); and the pictures IN the carousel with two gestures: ✕ removes
+ * yes): nothing, the highlights or a slide per week; how many; and the
+ * pictures IN the carousel, the rule's own section saying how they are chosen
+ * (`RuleSection.tsx`), with two gestures: ✕ removes
  * (one fewer, nothing comes in), ⇄ replaces (a row of the next best for that
  * place). The first correction freezes the selection; «Let the rule choose
  * again» unfreezes it. A burst's ×n picks its frame; the bench brings one back.
@@ -46,15 +44,12 @@ export function CarouselSection({
   resolved,
   change,
   thumbs,
-  favourites = false,
   onChoose = null,
 }: {
   doc: RecapDoc;
   resolved: ResolvedRecap;
   change: Change;
   thumbs: Thumbs;
-  /** The connected Winnow knows the ♥ (#355), or the pool carries one. */
-  favourites?: boolean;
   /** Opens the Winnow picker to choose the carousel by hand; null with no Winnow. */
   onChoose?: (() => void) | null;
 }) {
@@ -67,7 +62,6 @@ export function CarouselSection({
   const members = useMemo(() => burstMembers(resolved.inScope, bursts), [resolved.inScope, bursts]);
   const [open, setOpen] = useState<string | null>(null);
   const [aim, setAim] = useState<string | null>(null);
-  const [rulesOpen, setRulesOpen] = useState(false);
   // A drag in the tray: the picture held, where the pointer is, the tile under it — let go, the two trade places.
   // Over a tile: its left edge inserts before it, its right edge after it, its middle swaps the two.
   const [drag, setDragState] = useState<{ key: string; x: number; y: number; sx: number; sy: number; moved: boolean; over: string | null; zone: 'before' | 'swap' | 'after'; id: number } | null>(null);
@@ -116,9 +110,6 @@ export function CarouselSection({
   const byKey = useMemo(() => new Map(doc.pictures.map((p) => [p.key, p])), [doc.pictures]);
   const left = c.left.flatMap((k) => (byKey.has(k) ? [byKey.get(k)!] : []));
   const shows = dump || c.after === 'highlights';
-  const places = dump ? doc.count : c.highlights;
-  const shown = useMemo(() => new Set(resolved.slots.flatMap((s) => (!s.flow && s.picture ? [s.picture.key] : []))), [resolved.slots]);
-  const report = useMemo(() => carouselReport(resolved.inScope.filter((p) => !shown.has(p.key)), { ...c, left: [] }, places), [resolved.inScope, shown, c, places]);
   const offered = useMemo(() => (aim ? replaceCandidates(doc, resolved, aim) : []), [aim, doc, resolved]);
   const openMembers = open ? (members.get(open) ?? []) : [];
   const tile = (pic: RecapPicture) => <PictureThumb pic={pic} client={thumbs.client} instance={thumbs.instance} file={thumbs.files.get(pic.key) ?? null} className="absolute inset-0 w-full h-full" />;
@@ -145,40 +136,6 @@ export function CarouselSection({
         {/* The number of pictures, where they are chosen (his ask): the same row as Layout's. */}
         {/* Chosen by hand, the number is his ticks'. */}
         {(dump || c.after === 'highlights') && !c.byHand && <CountRow doc={doc} change={change} label={dump ? 'Pictures' : 'Highlights'} />}
-        {shows && !c.byHand && (
-          <div className="flex flex-col gap-1.5">
-            <Segmented
-              size="sm"
-              fill
-              label="Draw from"
-              value={c.picksOnly === null ? 'auto' : c.picksOnly === 'favs' ? 'favs' : c.picksOnly ? 'picks' : 'all'}
-              onChange={(v) => setCarousel(change, { picksOnly: v === 'auto' ? null : v === 'favs' ? 'favs' : v === 'picks' })}
-              options={[
-                // Where the Winnow knows the ♥ (#355), it leads; «Picks only» stays only for a recap already set to it.
-                ...(favourites ? [{ id: 'favs', label: 'Favourites', title: 'Only the pictures you marked ♥ in Winnow — fewer places rather than others' }] : []),
-                { id: 'auto', label: 'Auto', title: favourites ? 'Your ♥ when they fill the places, else your picks when they do, else every picture kept — the ♥ first' : 'Your Winnow picks when they fill the places, else every picture kept by the conditions' },
-                ...(!favourites || c.picksOnly === true ? [{ id: 'picks', label: 'Picks only', title: 'Only the pictures you picked in Winnow' }] : []),
-                { id: 'all', label: favourites ? 'Everything' : 'Everything kept', title: 'Every picture the conditions keep' },
-              ]}
-            />
-            <span className="font-mono text-2xs text-muted tabular-nums">
-              {report.favsOnly
-                ? `Your ♥ · ${report.favs}`
-                : report.picksOnly
-                  ? `Your picks · ${report.picks}`
-                  : `${report.pool.length.toLocaleString('en-GB')} kept by the conditions${report.favs ? ` · ${report.favs} ♥` : ''}${report.picks ? ` · ${report.picks} picks` : ''}`}
-              {frozen ? ' · your selection is frozen' : ''}
-            </span>
-            <button type="button" aria-expanded={rulesOpen} onClick={() => setRulesOpen((o) => !o)} className="self-start text-2xs text-accent-ink underline-offset-2 hover:underline">
-              {rulesOpen ? 'Hide the conditions' : 'The conditions…'}
-            </button>
-            {rulesOpen && (
-              <div className="flex flex-col gap-2.5 rounded-control border border-line bg-paper p-2.5">
-                <PictureRulesFields rules={c.rules} onRules={(rules) => setCarousel(change, { rules })} counts={report.left} leaveKeys={['screen', 'burst', 'alike']} />
-              </div>
-            )}
-          </div>
-        )}
         {/* The door to choosing by hand; chosen by hand and still empty, what to do. */}
         {shows && (onChoose || (c.byHand && !flow.length)) && (
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
@@ -324,7 +281,7 @@ export function CarouselSection({
                 ))}
               </div>
             ) : (
-              <span className="text-2xs text-muted">Nothing else under these conditions — «Everything kept» widens the choice.</span>
+              <span className="text-2xs text-muted">Nothing else under these conditions — Everything, in The rule, widens the choice.</span>
             )}
           </div>
         )}

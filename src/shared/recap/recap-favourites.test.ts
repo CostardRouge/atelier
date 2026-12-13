@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createRecapDoc, readRecapDoc, withPictures, withRecap, type RecapPicture } from './recap-doc';
 import { carouselReport, readCarousel } from './recap-carousel';
-import { rankPictures, resolveRecap } from './recap-slots';
+import { rankPictures } from './recap-rule';
+import { resolveRecap } from './recap-slots';
 import { readPictureRules, rankBy } from '../sources/winnow/picture-rules';
 import { flowKeys, withCount, withRemoved } from './recap-selection';
 

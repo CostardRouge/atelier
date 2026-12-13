@@ -36,9 +36,15 @@ export interface RecapCarousel {
   highlights: number;
   /** What the rule leaves out and prefers — the conditions shared with Storytelling's wall (`picture-rules.ts`). */
   rules: PictureRules;
-  /** Draw from Winnow's picks only; null = on by itself when the picks fill the places (removal lab, his yes). */
   /** Picks only (true), every kept picture (false), the ♥ only (`'favs'`, Winnow #355), or null: by itself — the ♥ when they fill the places, else the picks when they do, else everything. */
   picksOnly: boolean | null | 'favs';
+  /**
+   * The rule also fills the template's OWN places — a month's and a week's
+   * days, the steps back, a second a day, a Wrapped's stats. False on a recap
+   * made before it did: those keep their fixed order (`rankPictures`), so
+   * what it prints does not change under him.
+   */
+  ownPlaces: boolean;
   /**
    * The selection FROZEN by his first correction (✕, ⇄, a pin, ↺), by key, in
    * time order: the rule no longer reshuffles it until «Let the rule choose
@@ -95,14 +101,14 @@ export const MAX_HIGHLIGHTS = 60;
 export function defaultCarousel(template: RecapTemplate): RecapCarousel {
   // A NEW month's highlights say their date «10 Nov» (Q1); a recap made before keeps what it printed (`readCarousel`).
   const cells: Partial<CellWords> = template === 'month' ? { date: 'dMon' } : {};
-  return { after: template === 'month' ? 'highlights' : 'none', highlights: 8, rules: readPictureRules(null), picksOnly: null, chosen: null, left: [], burstPick: {}, layouts: {}, order: null, titles: 'first', cells, slideCells: {}, headDates: false, byHand: false, pickedFrom: null };
+  return { after: template === 'month' ? 'highlights' : 'none', highlights: 8, rules: readPictureRules(null), picksOnly: null, ownPlaces: true, chosen: null, left: [], burstPick: {}, layouts: {}, order: null, titles: 'first', cells, slideCells: {}, headDates: false, byHand: false, pickedFrom: null };
 }
 
 const strings = (v: unknown, max: number): string[] => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && x.length > 0 && x.length <= 400))].slice(0, max) : []);
 
 export function readCarousel(raw: unknown, template: RecapTemplate): RecapCarousel {
   // A document without these words was made before them: its slides say what they always did (Q2), never the new default.
-  const base = { ...defaultCarousel(template), cells: {} };
+  const base = { ...defaultCarousel(template), cells: {}, ownPlaces: false };
   if (!raw || typeof raw !== 'object') return base;
   const r = raw as Record<string, unknown>;
   const after = r.after === 'none' || r.after === 'highlights' || (r.after === 'weeks' && template === 'month') ? r.after : base.after;
@@ -122,6 +128,7 @@ export function readCarousel(raw: unknown, template: RecapTemplate): RecapCarous
       return rules;
     })(),
     picksOnly: typeof r.picksOnly === 'boolean' || r.picksOnly === 'favs' ? r.picksOnly : null,
+    ownPlaces: r.ownPlaces === true,
     chosen: Array.isArray(r.chosen) ? strings(r.chosen, 400) : null,
     left: strings(r.left, 4000),
     burstPick: record(r.burstPick, (x): x is string => typeof x === 'string' && x.length <= 400),
@@ -221,12 +228,12 @@ export function factsOf(p: RecapPicture): PictureFacts & { key: string } {
   };
 }
 
-/** `list` best first by the carousel's preferences — then its time. */
-export function rankByRules(prefer: PictureRules['prefer']): (list: readonly RecapPicture[]) => RecapPicture[] {
-  const order = rankBy<PictureFacts & { key: string }>(prefer);
+/** `list` best first by the carousel's preferences — then by `tie`, its time by default. */
+export function rankByRules(prefer: PictureRules['prefer'], tie?: (a: RecapPicture, b: RecapPicture) => number): (list: readonly RecapPicture[]) => RecapPicture[] {
+  const order = rankBy<PictureFacts & { key: string }>(prefer, tie ? () => 0 : undefined);
   return (list) => {
     const facts = new Map(list.map((p) => [p.key, factsOf(p)]));
-    return [...list].sort((a, b) => order(facts.get(a.key)!, facts.get(b.key)!));
+    return [...list].sort((a, b) => order(facts.get(a.key)!, facts.get(b.key)!) || (tie ? tie(a, b) : 0));
   };
 }
 
@@ -244,6 +251,9 @@ export interface PoolReport {
   favs: number;
 }
 
+/** What a pool is chosen by. */
+export type PoolChoice = Pick<RecapCarousel, 'left' | 'rules' | 'burstPick' | 'picksOnly'> & { ownPlaces?: boolean };
+
 /**
  * The pool the highlights (a dump, a sheet) draw from: the pictures in
  * scope, the removed ones out, then the shared conditions — screenshots, all
@@ -251,12 +261,14 @@ export interface PoolReport {
  * look-alikes of a better picture — and, when `picksOnly` says so (or, unset,
  * when the picks fill the `places`), Winnow's picks only.
  */
-export function carouselReport(list: readonly RecapPicture[], c: Pick<RecapCarousel, 'left' | 'rules' | 'burstPick' | 'picksOnly'>, places = Infinity): PoolReport {
+export function carouselReport(list: readonly RecapPicture[], c: PoolChoice, places = Infinity): PoolReport {
   const rank = rankByRules(c.rules.prefer);
   const removed = new Set(c.left);
   let kept = list.filter((p) => !removed.has(p.key));
   const left = { screen: 0, burst: 0, alike: 0 };
-  if (leaves(c.rules, 'screen')) kept = kept.filter((p) => (factsOf(p).screen ? (left.screen++, false) : true));
+  // One he marked ♥ or picked is no stray screenshot: he asked to see it (a recap from before keeps what it printed).
+  const marked = (p: RecapPicture) => Boolean(c.ownPlaces && (p.fav || p.picked));
+  if (leaves(c.rules, 'screen')) kept = kept.filter((p) => (factsOf(p).screen && !marked(p) ? (left.screen++, false) : true));
   if (leaves(c.rules, 'burst')) {
     const bursts = burstsOf(kept);
     const leads = new Set<string>();
@@ -289,6 +301,6 @@ export function carouselReport(list: readonly RecapPicture[], c: Pick<RecapCarou
 }
 
 /** The pool alone (`carouselReport`). */
-export function carouselPool(list: readonly RecapPicture[], c: Pick<RecapCarousel, 'left' | 'rules' | 'burstPick' | 'picksOnly'>, places = Infinity): RecapPicture[] {
+export function carouselPool(list: readonly RecapPicture[], c: PoolChoice, places = Infinity): RecapPicture[] {
   return carouselReport(list, c, places).pool;
 }

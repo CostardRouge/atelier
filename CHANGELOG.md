@@ -22,6 +22,10 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
   several, or give two dates; each shows how many files your Winnow holds. Shortcuts under the calendar take today, last
   week, the busiest month, everything, or your last trip. Month, Week and On this day keep their own span.
 - Recap: `{period}` writes the recap's days on the picture as shortly as it can — «2026», «May → Aug 2026».
+- Recap: *The rule*, in the inspector's Pictures tab, says and sets how a recap chooses its pictures, in the same place
+  for every template: what it draws from, what it leaves out, what it prefers. Month, Week, On this day and One second
+  a day follow it too. A recap you already made keeps its pictures until you press *Use this rule for them too*.
+- Recap: the window that makes a recap says the rule in one line.
 - Winnow picker: *Search further* at the foot of a description's results (« bird ») asks Winnow for the next 200
   closest, as many times as you like, when the first answer is not enough.
 

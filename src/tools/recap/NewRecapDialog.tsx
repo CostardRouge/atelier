@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { FORMATS, RECIPES, isListTemplate, type RecapTemplate } from '../../shared/recap/recap-doc';
+import { defaultCarousel } from '../../shared/recap/recap-carousel';
+import { ruleWords } from '../../shared/recap/recap-rule';
 import { lockedPrecision, openingPeriod, type Precision } from '../../shared/recap/recap-period';
 import type { TripSpan } from '../../shared/recap/recap-suggest';
 import { todayIso } from '../../shared/roadtrip/trip-days';
@@ -115,9 +117,9 @@ export default function NewRecapDialog({
             />
           </div>
 
-          {canHand && (
-            <div className="flex flex-col gap-2">
-              <span className="text-sm font-semibold">The pictures</span>
+          <div className="flex flex-col gap-2">
+            <span className="text-sm font-semibold">The pictures</span>
+            {canHand && (
               <Segmented<'rule' | 'hand'>
                 fill
                 label="Who chooses the pictures"
@@ -128,8 +130,14 @@ export default function NewRecapDialog({
                   { id: 'hand', label: 'Chosen by me', title: 'You tick them in the Winnow picker, in the order they play — it opens with the recap' },
                 ]}
               />
-            </div>
-          )}
+            )}
+            {/* What the rule does, in a line (2026-12-13): it is set in the inspector, where its pictures show. */}
+            {!(canHand && byHand) && (
+              <p className="m-0 text-xs text-muted" title="Set in the inspector: Pictures › The rule">
+                {ruleWords(defaultCarousel(template), connection?.capabilities?.curation?.favourites === true)}. Changed in the inspector, under <em>The rule</em>.
+              </p>
+            )}
+          </div>
 
           {sources.length > 1 && (
             <label className="flex flex-col gap-2">

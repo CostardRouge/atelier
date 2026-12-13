@@ -15,7 +15,8 @@
 import type { IsoDate } from '../roadtrip/trip-days';
 import type { RecapDoc, RecapPicture } from './recap-doc';
 import type { RecapLayout } from './recap-layout';
-import { rankPictures, resolveRecap, type ResolvedRecap } from './recap-slots';
+import { rankPictures } from './recap-rule';
+import { resolveRecap, type ResolvedRecap } from './recap-slots';
 import { withJoined, withMovedFlow } from './recap-selection';
 
 /** What a day's photos are narrowed to: Winnow's ♥, its picks, or every one. */
@@ -44,9 +45,9 @@ export function dayCounts(resolved: ResolvedRecap): Map<IsoDate, number> {
 
 const keeps = (p: RecapPicture, filter: DayFilter) => (filter === 'fav' ? Boolean(p.fav) : filter === 'picks' ? Boolean(p.picked) : true);
 
-/** A day's pictures through `filter`, best first (♥, pick, stars, a photo, near midday — `rankPictures`). */
-export function dayPictures(resolved: ResolvedRecap, day: IsoDate, filter: DayFilter = 'all'): RecapPicture[] {
-  return rankPictures(ownPictures(resolved).filter((p) => p.day === day && keeps(p, filter)));
+/** A day's pictures through `filter`, best first — by the recap's own rule when `rank` says it (`rankOwn`). */
+export function dayPictures(resolved: ResolvedRecap, day: IsoDate, filter: DayFilter = 'all', rank: (l: readonly RecapPicture[]) => RecapPicture[] = rankPictures): RecapPicture[] {
+  return rank(ownPictures(resolved).filter((p) => p.day === day && keeps(p, filter)));
 }
 
 /** How many of a day's pictures each filter keeps. */

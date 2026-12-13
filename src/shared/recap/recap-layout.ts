@@ -13,7 +13,8 @@
 
 import { isoWeek, monthLead, shortDate, weekdayHeaders } from './recap-days';
 import { FORMATS, MAX_SLIDES, type RecapDoc } from './recap-doc';
-import { fillText, ownSlots, rankPictures, type RecapSlot, type ResolvedRecap } from './recap-slots';
+import { rankOwn } from './recap-rule';
+import { fillText, ownSlots, type RecapSlot, type ResolvedRecap } from './recap-slots';
 import { SLIDE_LAYOUT_COUNT, type SlideLayout } from './recap-carousel';
 import { arrangeSheet, sheetSlides, type SheetArea, type SheetDecorItem, type SheetItem } from './recap-sheet';
 import { TEXT_ROLES, textStyleOf, type TextRole as StyleRole } from './recap-text';
@@ -504,7 +505,7 @@ function weekPages(doc: RecapDoc, resolved: ResolvedRecap, W: number, H: number)
     .filter((w) => w.some((s) => s.picture))
     .slice(0, MAX_SLIDES - 1)
     .map((w, i) => {
-      const best = rankPictures(w.flatMap((s) => (s.picture ? [s.picture] : [])))[0];
+      const best = rankOwn(doc)(w.flatMap((s) => (s.picture ? [s.picture] : [])))[0];
       const big = w.find((s) => s.picture === best)!;
       const rest = w.filter((s) => s !== big && s.picture).slice(0, 6);
       const label = Math.round(W * 0.03);

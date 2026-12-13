@@ -12,6 +12,7 @@ import DayChooser from './DayChooser';
 import { slideLabel } from '../../shared/recap/recap-chooser';
 import { tripPlaceFacts } from '../../shared/recap/recap-places';
 import { tripOf } from '../../shared/recap/recap-opener-trip';
+import RuleSection from './RuleSection';
 import { CarouselSection, SheetSection } from './CarouselPanel';
 import { NestMotionSection } from './NestPanels';
 import { filledOf, naturalLength, pageAt, planFilm } from '../../shared/recap/recap-motion';
@@ -909,6 +910,8 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
   }, [change]);
 
   // The days under the place in hand: every template whose places are days or a period — a Wrapped's are its stats.
+  // The ♥ is offered where the Winnow knows it (#355), or the pool carries one.
+  const favourites = connection?.capabilities?.curation?.favourites === true || doc.pictures.some((p) => p.fav);
   const chooser = doc.template !== 'wrapped' && resolved.inScope.some((p) => p.day && !p.loose);
   const panel = (which: Tab) => {
     switch (which) {
@@ -928,6 +931,7 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
               change={change}
               onAlias={setAlias}
             />
+            <RuleSection doc={doc} resolved={resolved} change={change} favourites={favourites} />
             {/* A Wrapped's slides are its stats: no carousel to draw beyond them. */}
             {doc.template !== 'wrapped' && doc.template !== 'second' && (
               <CarouselSection
@@ -935,7 +939,6 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
                 resolved={resolved}
                 change={change}
                 thumbs={{ client: instance ? client : null, instance, files }}
-                favourites={connection?.capabilities?.curation?.favourites === true || doc.pictures.some((p) => p.fav)}
                 onChoose={
                   connection && client && instance
                     ? () => {

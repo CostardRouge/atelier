@@ -344,7 +344,7 @@ export function SlotSection({
               <PictureThumb pic={pic} client={client} instance={instance} file={files.get(pic.key) ?? null} className="w-full h-full" />
             ) : (
               <span className="absolute inset-0 border border-dashed border-line-strong rounded-control flex items-center justify-center text-2xs text-muted text-center px-1">
-                {slot.cleared ? 'emptied by hand' : 'no picture that day'}
+                {slot.cleared ? 'emptied by hand' : slot.candidates.length ? 'left out by the rule' : 'no picture that day'}
               </span>
             )
           }

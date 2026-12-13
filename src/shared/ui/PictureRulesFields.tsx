@@ -16,6 +16,7 @@ export default function PictureRulesFields({
   counts,
   leaveKeys = LEAVE_KEYS,
   between,
+  tie,
 }: {
   rules: PictureRules;
   onRules: (next: PictureRules) => void;
@@ -25,6 +26,8 @@ export default function PictureRulesFields({
   leaveKeys?: readonly LeaveKey[];
   /** The tool's own fields, drawn between the leave-outs and the preferences (the wall's «Spread across»). */
   between?: ReactNode;
+  /** What settles equals here, said after the preferences. */
+  tie?: string;
 }) {
   const order = [...rules.prefer, ...PREFER_KEYS.filter((k) => !rules.prefer.includes(k))];
   const move = (k: PreferKey, by: -1 | 1) => {
@@ -81,7 +84,7 @@ export default function PictureRulesFields({
             );
           })}
         </ol>
-        <p className="m-0 text-3xs text-faint leading-snug">The first decides; the next breaks its ties. A rule Winnow has no fact for a picture on simply does not count for it.</p>
+        <p className="m-0 text-3xs text-faint leading-snug">The first decides; the next breaks its ties. A rule Winnow has no fact for a picture on simply does not count for it.{tie ? ` ${tie}` : ''}</p>
       </div>
     </>
   );

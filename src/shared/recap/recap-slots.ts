@@ -16,7 +16,8 @@ import { addDays, enumerateDays, type IsoDate } from '../roadtrip/trip-days';
 import { mulberry32 } from '../lib/prng';
 import { agoLabel, dayAgo, isoWeek, monthDays, monthName, parseAgo, periodWords, shortDate, weekDays, dayMonth } from './recap-days';
 import { GRID_SHAPES, MAX_SLIDES, isListTemplate, type RecapDoc, type RecapPicture } from './recap-doc';
-import { carouselPool, rankByRules } from './recap-carousel';
+import { carouselPool, carouselReport, rankByRules } from './recap-carousel';
+import { dayReport, rankOwn, rankPictures } from './recap-rule';
 import { WRAPPED_STATS, statPictures, wrappedStats, type WrappedStatKey, type WrappedStats } from './recap-wrapped';
 import { PIN, placeName, placeWords, routeLine } from './recap-places';
 
@@ -81,30 +82,6 @@ export function passesFilter(p: RecapPicture, filter: RecapDoc['filter']): boole
   if (filter.kinds !== 'all' && p.kind !== filter.kinds) return false;
   if (filter.devices.length && (!p.device || !filter.devices.includes(p.device))) return false;
   return true;
-}
-
-/**
- * Best first: Winnow's pick, then its stars, then a photograph over a clip
- * (unless clips are what is asked), then the one nearest the middle of the
- * day — a deterministic "the day's picture" with nothing to rank on.
- */
-export function rankPictures(list: readonly RecapPicture[], preferClips = false): RecapPicture[] {
-  const mids = list.map((p) => (p.minute === undefined ? 720 : Math.abs(p.minute - 780)));
-  return list
-    .map((p, i) => ({ p, i }))
-    .sort((a, b) => {
-      // The ♥ first (Winnow's «show this»), then the pick.
-      const fv = Number(Boolean(b.p.fav)) - Number(Boolean(a.p.fav));
-      if (fv) return fv;
-      const pk = Number(Boolean(b.p.picked)) - Number(Boolean(a.p.picked));
-      if (pk) return pk;
-      const st = (b.p.stars ?? 0) - (a.p.stars ?? 0);
-      if (st) return st;
-      const kind = preferClips ? Number(b.p.kind === 'video') - Number(a.p.kind === 'video') : Number(a.p.kind === 'video') - Number(b.p.kind === 'video');
-      if (kind) return kind;
-      return mids[a.i] - mids[b.i] || a.i - b.i;
-    })
-    .map((x) => x.p);
 }
 
 /** Chronological: by day, then the time of day, then the pool's order. */
@@ -210,8 +187,7 @@ function frozenPictures(keys: readonly string[], byKey: ReadonlyMap<string, Reca
 export function resolveRecap(doc: RecapDoc): ResolvedRecap {
   const byKey = new Map(doc.pictures.map((p) => [p.key, p]));
   const pool = doc.pictures.filter((p) => passesFilter(p, doc.filter));
-  // A day's second is its clip first (a Live Photo's motion is one), then a still.
-  const preferClips = doc.filter.kinds === 'video' || doc.template === 'second';
+  const rankPlace = rankOwn(doc);
   const cleared = new Set(doc.cleared);
   const pinnedKeys = new Set(Object.values(doc.picks));
   const days = daySlots(doc);
@@ -232,14 +208,17 @@ export function resolveRecap(doc: RecapDoc): ResolvedRecap {
     }
     inScope = days.flatMap((s) => (s.day ? (byDay.get(s.day) ?? []) : []));
     slots = days.map((s) => {
-      const ranked = rankPictures(s.day ? (byDay.get(s.day) ?? []) : [], preferClips);
+      const all = s.day ? (byDay.get(s.day) ?? []) : [];
+      const ranked = rankPlace(all);
       // A day's second is a moving one whenever the day has one: its clips first, then the stills, each best first.
       const candidates = doc.template === 'second' ? [...ranked.filter((p) => p.kind === 'video'), ...ranked.filter((p) => p.kind !== 'video')] : ranked;
       const pinKey = doc.picks[s.id];
       const pinned = pinKey ? (byKey.get(pinKey) ?? null) : null;
       const isCleared = cleared.has(s.id);
       // A picture pinned elsewhere is not the rule's choice here: the same picture twice reads as a mistake.
-      const auto = candidates.find((p) => !pinnedKeys.has(p.key)) ?? null;
+      // What the rule leaves out stays offered to his hand (`candidates`), never chosen by itself: such a day stays empty.
+      const kept = doc.carousel.ownPlaces ? new Set(dayReport(all, doc.carousel).pool.map((p) => p.key)) : null;
+      const auto = candidates.find((p) => !pinnedKeys.has(p.key) && (!kept || kept.has(p.key))) ?? null;
       return {
         id: s.id,
         day: s.day,
@@ -253,7 +232,7 @@ export function resolveRecap(doc: RecapDoc): ResolvedRecap {
   } else {
     inScope = doc.range ? pool.filter((p) => p.day !== null && p.day >= doc.range!.from && p.day <= doc.range!.to) : pool;
     const carousel = isListTemplate(doc.template);
-    const ranked = rankPictures(inScope, preferClips);
+    const ranked = rankPlace(inScope);
     const frozen = carousel ? doc.carousel.chosen : null;
     if (frozen) {
       // His selection, frozen by a correction (removal lab): exactly these, in his order — none added, none taken.
@@ -297,13 +276,17 @@ function wrappedSlots(doc: RecapDoc, inScope: readonly RecapPicture[], stats: Wr
     if (picture) used.add(picture.key);
     return { id, day: picture?.day ?? null, label, picture, pinned: Boolean(pinned) && !isCleared, cleared: isCleared, candidates };
   };
+  const rankPlace = rankOwn(doc);
+  const kept = doc.carousel.ownPlaces ? new Set(carouselReport(inScope, { ...doc.carousel, left: [], picksOnly: doc.carousel.picksOnly ?? false }).pool.map((p) => p.key)) : null;
   // The best picture of the period chooses first — it must be the best — then each stat among what is left; laid in their own order.
   const filled = new Map<WrappedStatKey, RecapSlot>();
   for (const key of ['best', ...WRAPPED_STATS.filter((k) => k !== 'best')] as WrappedStatKey[]) {
     const among = statPictures(stats, key, inScope);
     if (!among.length) continue;
-    const ranked = rankPictures(among);
-    filled.set(key, slot(`w:${key}`, WRAPPED_LABEL[key], ranked, ranked.find((p) => !used.has(p.key)) ?? null));
+    const ranked = rankPlace(among);
+    const free = ranked.filter((p) => !used.has(p.key));
+    // A stat is a number first: it shows the best the rule keeps, else the best there is — never an empty slide.
+    filled.set(key, slot(`w:${key}`, WRAPPED_LABEL[key], ranked, free.find((p) => !kept || kept.has(p.key)) ?? free[0] ?? null));
   }
   const out: RecapSlot[] = WRAPPED_STATS.flatMap((k) => (filled.has(k) ? [filled.get(k)!] : []));
   const n = placeCount(doc);
@@ -311,7 +294,7 @@ function wrappedSlots(doc: RecapDoc, inScope: readonly RecapPicture[], stats: Wr
   // The pool under the carousel's conditions, the stats' pictures out FIRST: picks only when what is left of them fills the grid.
   const free = carouselPool(inScope.filter((p) => !used.has(p.key)), doc.carousel, n);
   const auto = spreadPick(free, n, rank);
-  const ranked = rankPictures(inScope);
+  const ranked = rankPlace(inScope);
   for (let i = 0; i < n; i++) out.push(slot(`n:${i}`, `Picture ${i + 1}`, ranked, auto[i] ?? null));
   return out;
 }
@@ -325,7 +308,7 @@ function wrappedSlots(doc: RecapDoc, inScope: readonly RecapPicture[], stats: Wr
 function highlightSlots(doc: RecapDoc, inScope: readonly RecapPicture[], own: readonly RecapSlot[], byKey: ReadonlyMap<string, RecapPicture>, cleared: ReadonlySet<string>, pinnedKeys: ReadonlySet<string>): RecapSlot[] {
   // A dump and a sheet ARE their highlights.
   if (isListTemplate(doc.template) || doc.carousel.after !== 'highlights') return [];
-  const ranked0 = rankPictures(inScope);
+  const ranked0 = rankOwn(doc)(inScope);
   if (doc.carousel.chosen) {
     // His selection, frozen by a correction: exactly these.
     return frozenPictures(doc.carousel.chosen, byKey).map((picture, i) => ({ id: `h:${i}`, day: picture.day, label: `Highlight ${i + 1}`, picture, pinned: false, cleared: false, candidates: ranked0, flow: true }));
@@ -335,7 +318,7 @@ function highlightSlots(doc: RecapDoc, inScope: readonly RecapPicture[], own: re
   const n = Math.min(doc.carousel.highlights, MAX_SLIDES * 4);
   const pool = carouselPool(candidates, doc.carousel, n);
   const auto = holdingPick(carouselPool(candidates, { ...doc.carousel, left: [] }, n), pool, n, rankByRules(doc.carousel.rules.prefer));
-  const ranked = rankPictures(pool);
+  const ranked = rankOwn(doc)(pool);
   let next = 0;
   return Array.from({ length: n }, (_, i) => {
     const id = `h:${i}`;
