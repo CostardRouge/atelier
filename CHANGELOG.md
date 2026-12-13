@@ -12,8 +12,11 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 ### Added
 
 - Sources: signed in with Sésame, your connections follow you — a new phone or computer lists the Winnows you
-  connected elsewhere, and knows your Postiz's address, account and rhythm; only its API key is asked again. Tokens and
+  connected elsewhere, and knows your Postiz's address, account and rhythm; you only sign in to it again. Tokens and
   keys are never put in your storage.
+- Sources: connect your Postiz by signing in to it — *Connect Postiz* opens your Postiz, you allow Atelier there, and
+  you come back connected, with no API key to copy. A refused access offers *Sign in again*, keeping your account,
+  collaborator and rhythm. Pasting an API key still works (*Use an API key*).
 - Sources: one sign-in with Sésame opens your Winnow too. Nothing asks you to sign in there again, on the phone's
   home screen included. A Winnow that does not take it yet, or an account not linked to Sésame, keeps its own sign-in.
 - Recap: Export › Length says how long each picture (or slide) stays on screen, and warns when the film gets too fast

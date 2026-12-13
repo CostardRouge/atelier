@@ -117,15 +117,20 @@ Today it ships twelve tools, converging into a few editors:
 > `#/sources` signed in also keeps your **connections** there: the addresses of
 > your Winnows and your Postiz, with the account, collaborator and rhythm you
 > chose — so another device lists them without typing an address. A token or
-> an API key is never sent: each device signs in to a Winnow itself, and asks
-> for the Postiz key once. The author's Winnow needs no second sign-in: signed
+> an API key is never sent: each device signs in to a Winnow itself, and signs
+> in to the Postiz once. The author's Winnow needs no second sign-in: signed
 > in with Sésame, Atelier trades a token made for it for Winnow's own session
 > the first time Winnow answers « signed out » (`SESAME_RESOURCE` in Winnow;
 > `VITE_WINNOW_URL` names another instance at build). Forgetting one stops it from being offered to a new
 > device; it does not disconnect the devices that already have it.
 >
-> The same holds for a **Postiz** of your own, connected on `#/sources` with
-> its address and an API key: only when you press *Schedule* in a recap's
+> The same holds for a **Postiz** of your own, connected on `#/sources` by
+> signing in to it — *Connect Postiz* registers Atelier with that Postiz,
+> opens its own page where you allow Atelier, and comes back with an access
+> kept in this browser (revoked in Postiz's Settings, dropped by *Forget*); an
+> API key pasted instead works the same. A Postiz allows no other site by
+> itself: its proxy must answer this site's origin on `/api/oauth/` and
+> `/api/public/` (CORS). Only when you press *Schedule* in a recap's
 > *Export* tab (or an agent you drive does), Recap sends that Postiz the files
 > it just rendered and the posts to schedule on the accounts you ticked
 > (Instagram, TikTok, YouTube, Bluesky, Threads, X), and it reads back the

@@ -119,7 +119,9 @@ export async function startPostizSignIn(address: string, choices: PostizChoices 
   }
   const verifier = oauth.generateRandomCodeVerifier();
   const state = `${STATE_PREFIX}${oauth.generateRandomState()}`;
-  const pending: Pending = { home, clientId, verifier, state, returnTo: safeReturn(returnTo), choices };
+  // Only what was chosen travels: a connection handed in also holds its old key.
+  const kept = choices && { channelId: choices.channelId, collaborator: choices.collaborator, rhythm: choices.rhythm };
+  const pending: Pending = { home, clientId, verifier, state, returnTo: safeReturn(returnTo), choices: kept };
   session()?.setItem(PENDING_KEY, JSON.stringify(pending));
   const url = new URL(as.authorization_endpoint!);
   url.search = new URLSearchParams({

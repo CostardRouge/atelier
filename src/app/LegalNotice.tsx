@@ -116,7 +116,7 @@ export default function LegalNotice() {
           Your photos, clips and logs are read in this browser and never uploaded. What Atelier keeps, it keeps in this
           browser’s storage, on this device only: your projects, trips, rolls, atlases, mosaics and recaps with their settings and
           small previews of them; the story script you loaded in Storytelling and its last ten versions, how long its last exports took on this device, with a small square of each picture its wall shows and a larger copy of each developed picture its before/after shows, taken from your Winnow; the colours and a 160-pixel tile of each picture a Mosaic draws, taken from your Winnow and kept until the last mosaic using them is deleted; for each Recap, its settings and choices (and the style you kept for each of its templates), a copy of the trip its opener drives when you gave it one — its legs, places, road and vehicles, taken from your trips on this device or from a trip file you chose, never its pieces — a copy at most 2048 pixels wide of each picture it shows and the clips it plays — taken from your Winnow or from the files you added — and the sound you chose for it, all kept until the last recap using them is deleted, and a small picture of each post it sent to your Postiz, kept while a recap remembers sending it; your sign-in to your storage (Sésame’s tokens, until you sign out), what it says it can keep and a copy of the connections it carries between your devices; the Winnow instances you connected, with the app token you
-          pasted for one on another site; the Postiz you connected, with its API key, the account it publishes to and your
+          pasted for one on another site; the Postiz you connected, with the access it gave this browser (or the API key you pasted), the account it publishes to and your
           publishing rhythm; the looks and presets you loaded; the map tiles, lens profiles, camera profiles and
           logos you asked for or brought in; and your preferences (theme, layout, the choices each tool remembers). A
           Develop roll may also keep, when you let it, a working preview of each of its local pictures and a small
@@ -150,10 +150,12 @@ export default function LegalNotice() {
             never to a third party. Its session cookie is Winnow’s, under Winnow’s rules.
           </li>
           <li>
-            <b className="text-ink font-medium">A Postiz you connected yourself</b> — your own scheduler: only when you
+            <b className="text-ink font-medium">A Postiz you connected yourself</b> — your own scheduler. When you
+            press <i>Connect Postiz</i>, Atelier registers itself with that Postiz, sends you to its own page to allow
+            it, and asks it for an access when you come back; nothing else of that sign-in is kept. Then, only when you
             schedule a recap, Atelier sends it the files just rendered and the posts to publish on the accounts you
-            ticked (Instagram, TikTok, YouTube, Bluesky, Threads, X), and it reads back the posts planned, with the API
-            key you pasted. Postiz then publishes through each network’s own service, under your account there. When
+            ticked (Instagram, TikTok, YouTube, Bluesky, Threads, X), and it reads back the posts planned, with that
+            access. Postiz then publishes through each network’s own service, under your account there. When
             you search a network’s music for a Reel, the search goes through your Postiz; the covers, and the track
             you press to listen to, are then loaded from that network’s own servers (Meta’s, for Instagram) — which see
             your address and that this site asked. Nothing of a track is kept in your browser or put in a file.

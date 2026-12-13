@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { PostizClient, findApi, postizHome, type PostizChannel } from '../shared/sources/postiz/client';
+import { PostizClient, PostizError, findApi, postizHome, type PostizChannel } from '../shared/sources/postiz/client';
 import { keepPostiz, postizProblem, startPostizSignIn } from '../shared/sources/postiz/oauth';
 import { forgetPostiz, publishChannel, publishChannels, updatePostiz, type PostizConnection } from '../shared/sources/postiz/store';
 import NetworkMark from '../shared/sources/postiz/NetworkMark';
@@ -40,7 +40,7 @@ export default function PostizRow() {
         setState('ok');
         updatePostiz({ channels });
       })
-      .catch((err: unknown) => alive && setState(err instanceof Error && /API key/.test(err.message) ? 'refused' : 'down'));
+      .catch((err: unknown) => alive && setState(err instanceof PostizError && (err.status === 401 || err.status === 403) ? 'refused' : 'down'));
     return () => {
       alive = false;
     };

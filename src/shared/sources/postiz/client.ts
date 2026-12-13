@@ -317,7 +317,7 @@ export class PostizClient {
     }
     if (!res.ok) {
       const said = body && typeof body === 'object' ? str((body as { message?: unknown }).message) ?? str((body as { msg?: unknown }).msg) : typeof body === 'string' ? body.slice(0, 200) : null;
-      if (res.status === 401 || res.status === 403) throw new PostizError('Postiz refused this browser’s access — connect it again on Sources.', res.status);
+      if (res.status === 401 || res.status === 403) throw new PostizError('Postiz refused this browser’s access: sign in again, or paste a new API key.', res.status);
       if (res.status === 413) throw new PostizError('The file is too large for your Postiz.', res.status);
       if (res.status === 429) throw new PostizError('Postiz says too many requests this hour — try again in a few minutes.', res.status);
       throw new PostizError(said ? `Postiz: ${said}` : `Postiz answered ${res.status}.`, res.status);
