@@ -53,8 +53,12 @@ export function BridgeStatePill({ bridge }: { bridge: BridgeState }) {
   }
 }
 
-/** The port field and Connect, or Disconnect while on. */
-export function BridgeConnect({ bridge, size = 'sm' }: { bridge: BridgeState; size?: 'sm' | 'md' }) {
+/**
+ * The port field and Connect, or Disconnect while on. `portField={false}`
+ * (Sources' row, lab 1) keeps the field to the setup guide and connects on
+ * the usual port.
+ */
+export function BridgeConnect({ bridge, size = 'sm', portField = true }: { bridge: BridgeState; size?: 'sm' | 'md'; portField?: boolean }) {
   const [port, setPort] = useState(String(BRIDGE_DEFAULT_PORT));
   const asked = Number(port);
   const portOk = Number.isInteger(asked) && asked > 0 && asked < 65536;
@@ -68,14 +72,16 @@ export function BridgeConnect({ bridge, size = 'sm' }: { bridge: BridgeState; si
   }
   return (
     <span className="inline-flex items-center gap-1.5">
-      <input
-        value={port}
-        onChange={(e) => setPort(e.target.value.replace(/[^0-9]/g, ''))}
-        inputMode="numeric"
-        aria-label="Bridge port"
-        title="The bridge's port — 7981 unless you started it with --port"
-        className="w-[5.5rem] font-mono text-base sm:text-xs px-2 py-[0.2rem] border border-line-strong rounded-full bg-paper text-ink focus:outline-none focus:border-accent"
-      />
+      {portField && (
+        <input
+          value={port}
+          onChange={(e) => setPort(e.target.value.replace(/[^0-9]/g, ''))}
+          inputMode="numeric"
+          aria-label="Bridge port"
+          title="The bridge's port — 7981 unless you started it with --port"
+          className="w-[5.5rem] font-mono text-base sm:text-xs px-2 py-[0.2rem] border border-line-strong rounded-full bg-paper text-ink focus:outline-none focus:border-accent"
+        />
+      )}
       <Button
         size={size}
         variant="primary"

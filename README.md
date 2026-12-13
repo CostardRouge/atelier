@@ -109,8 +109,12 @@ Today it ships twelve tools, converging into a few editors:
 > "In Atelier" list links back) — all under your account there. Nothing is
 > sent to a server you did not name yourself.
 >
-> Your **storage** works the same way once you sign in with **Sésame** on
-> `#/sources` (the passkey sign-in of the author's apps): every gallery then
+> The author's own **storage** works the same way once he signs in with
+> **Sésame** on `#/sources` (the passkey sign-in of his apps, by invitation).
+> A visitor never sees that sign-in: its *Account* row shows only on a device
+> already signed in, or that opened `#/sources?owner` once (remembered until
+> *Forget this device as owner*) — the page shows the rest of the world what
+> anyone can connect: a Winnow, a Postiz, an agent. Signed in, every gallery then
 > offers it beside this browser and your Winnow, a document moves there with
 > the gallery's *Keep on* and reopens on any device signed in — the document
 > only, never a photo or a clip. Signed out, nothing is asked of it. Opening

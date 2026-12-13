@@ -41,7 +41,10 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 - Recap: the window that makes a recap has two halves — a much bigger preview that plays the whole film and is titled
   with your period, and the settings beside it. The calendar's title is two lists, the month and the year, and your
   choice follows them. It opens on the precision you used last for that template, a Nest on the year.
-- Sources: *Your storage* and its *Sign in with Sésame* sit at the top of the page, before the address to type.
+- Sources: a simpler page, in four groups — This device, Photo library, Publishing, Agents — one row each, its
+  *Connect* opening the address on the row, explanations behind an ⓘ, and Postiz's rhythm and collaborator folded
+  into one line each. The author's private sign-in (Sésame and his storage) is no longer shown to visitors: it
+  appears on a device already signed in, or opened once with `#/sources?owner`.
 - Recap: the number of pictures follows the ones you pick — it rises and falls with each one added or taken out, and a
   recap chosen by you shows it as a number rather than a slider; by the rule, it says when the pool holds fewer.
 - Recap: a recap holds 60 pictures at most, and now says so — «Use the first 60 of 100» in the picker, a notice when

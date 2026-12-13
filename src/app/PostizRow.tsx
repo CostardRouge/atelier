@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
 import { PostizClient, PostizError, findApi, postizHome, type PostizChannel } from '../shared/sources/postiz/client';
 import { keepPostiz, postizProblem, startPostizSignIn } from '../shared/sources/postiz/oauth';
-import { forgetPostiz, publishChannel, publishChannels, updatePostiz, type PostizConnection } from '../shared/sources/postiz/store';
+import { forgetPostiz, publishChannel, updatePostiz, type PostizConnection } from '../shared/sources/postiz/store';
 import NetworkMark from '../shared/sources/postiz/NetworkMark';
 import { networkOf } from '../shared/sources/postiz/networks';
 import { useConnectionsState } from '../shared/sources/stockage/use-connections';
 import { usePostiz } from '../shared/sources/postiz/use-postiz';
 import { DEFAULT_RHYTHM, rhythmSlotLabel, type Rhythm, type RhythmSlot } from '../shared/sources/postiz/rhythm';
-import { Fact, SourceRow, danger, ghost, legend, pill, solid } from './source-row';
+import OverflowMenu from '../shared/ui/OverflowMenu';
+import { focusOnMount } from '../shared/ui/focus';
+import { Fold, SourceRow, danger, ghost, pill, solid } from './source-row';
 
 const input = 'font-mono text-sm px-3 py-1.5 border border-line-strong rounded-paper bg-paper text-ink focus:outline-none focus:border-accent';
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -48,7 +50,6 @@ export default function PostizRow() {
   }, [conn?.apiBase, conn?.apiKey, asked]);
 
   if (!conn) return <PostizConnect />;
-  const channel = publishChannel(conn);
   const dot = 'w-[7px] h-[7px] rounded-full block';
   const health =
     state === 'ok' ? (
@@ -72,7 +73,7 @@ export default function PostizRow() {
       glyph="PZ"
       remote
       name={new URL(conn.apiBase).host}
-      aside="your Postiz · publishes for you"
+      aside={null}
       pill={health}
       actions={
         confirming ? (
@@ -99,87 +100,91 @@ export default function PostizRow() {
                 Sign in again
               </button>
             )}
-            <button type="button" className={ghost} onClick={() => setConfirming(true)} title="Drops the address and its access from this browser. Nothing changes in Postiz, where you can revoke it in Settings.">
-              Forget
-            </button>
+            <OverflowMenu
+              label={`More for ${new URL(conn.apiBase).host}`}
+              items={[
+                {
+                  id: 'refresh',
+                  label: state === 'asking' ? 'Asking…' : 'Refresh',
+                  title: 'Ask your Postiz again — after adding a network there',
+                  disabled: state === 'asking',
+                  onSelect: () => setAsked((n) => n + 1),
+                },
+                {
+                  id: 'forget',
+                  label: 'Forget',
+                  title: 'Drops the address and its access from this browser. Nothing changes in Postiz, where you can revoke it in Settings.',
+                  danger: true,
+                  onSelect: () => setConfirming(true),
+                },
+              ]}
+            />
           </>
         )
       }
-      facts={
-        <>
-          <Fact label="accounts" value={String(publishChannels(conn).length)} />
-          <Fact label="checked first" value={channel ? channel.name : 'choose one'} />
-          <Fact label="rhythm" value={`${conn.rhythm.slots.length} slots · ${conn.rhythm.perWeek} a week`} />
-        </>
-      }
+      facts={<ChannelPicker conn={conn} channels={conn.channels} />}
       note={
-        <div className="mt-2 flex flex-col gap-3">
+        <div className="mt-1.5 flex flex-col">
           {error && (
-            <p className="m-0 text-xs text-danger" role="alert">
+            <p className="m-0 mb-1.5 text-xs text-danger" role="alert">
               {error}
             </p>
           )}
-          <ChannelPicker conn={conn} channels={conn.channels} asking={state === 'asking'} onRefresh={() => setAsked((n) => n + 1)} />
-          <label className="flex flex-col gap-1">
-            <span className={legend}>A collaborator Recap proposes</span>
+          <Fold label={`Rhythm · ${conn.rhythm.slots.map(shortSlot).join(' · ')}`} value={`${conn.rhythm.perWeek} a week`}>
+            <RhythmEditor rhythm={conn.rhythm} onChange={(rhythm) => updatePostiz({ rhythm })} onError={setError} />
+          </Fold>
+          <Fold label="Collaborator" value={conn.collaborator ? `@${conn.collaborator}` : 'none'}>
             <input
-              className={input}
+              className={`${input} w-full`}
               value={conn.collaborator}
               onChange={(e) => updatePostiz({ collaborator: e.target.value })}
               placeholder="instagram handle, without @"
               spellCheck={false}
-              aria-label="Collaborator"
+              aria-label="A collaborator Recap proposes"
+              title="A collaborator Recap proposes on Instagram"
             />
-          </label>
-          <RhythmEditor rhythm={conn.rhythm} onChange={(rhythm) => updatePostiz({ rhythm })} onError={setError} />
+          </Fold>
         </div>
       }
     />
   );
 }
 
-function ChannelPicker({ conn, channels, asking, onRefresh }: { conn: PostizConnection; channels: PostizChannel[]; asking: boolean; onRefresh: () => void }) {
+/** A slot as the folded rhythm says it: `Tue 9:00`. (pure) */
+function shortSlot(s: RhythmSlot): string {
+  return rhythmSlotLabel(s).replace(/^(\w{3})\w*/, '$1');
+}
+
+function ChannelPicker({ conn, channels }: { conn: PostizConnection; channels: PostizChannel[] }) {
   const chosen = publishChannel(conn);
-  const refresh = (
-    <button type="button" className={ghost} disabled={asking} onClick={onRefresh} title="Ask your Postiz again — after adding a network there">
-      {asking ? 'Asking…' : 'Refresh'}
-    </button>
-  );
   if (!channels.length)
-    return (
-      <div className="flex flex-wrap items-center gap-2">
-        <p className="m-0 text-xs text-muted">This Postiz has no account yet: add one there (Add Channel), then refresh.</p>
-        {refresh}
-      </div>
-    );
+    return <span className="font-sans text-xs">No account in this Postiz yet: add one there (Add Channel), then Refresh in ⋯.</span>;
   return (
-    <div className="flex flex-col gap-1.5" role="radiogroup" aria-label="The account Recap checks first">
-      <span className={legend} title="A recap goes out on any of these — chosen in its Export › Publish. The ringed one is checked the first time.">
-        Recap publishes to
-      </span>
-      <div className="flex flex-wrap items-center gap-2">
-        {channels.map((c) => {
-          const net = networkOf(c.identifier);
-          return (
-            <button
-              key={c.id}
-              type="button"
-              role="radio"
-              aria-checked={chosen?.id === c.id}
-              disabled={c.disabled || !net}
-              title={!net ? `Recap does not post to ${c.identifier} yet` : c.disabled ? 'Reconnect it in your Postiz' : `${net.label} · checked first in a recap’s Publish`}
-              onClick={() => updatePostiz({ channelId: c.id })}
-              className={`inline-flex items-center gap-2 pl-1 pr-3 py-1 min-h-9 pointer-coarse:min-h-11 rounded-full border text-xs cursor-pointer disabled:opacity-40 disabled:cursor-default ${chosen?.id === c.id ? 'border-accent bg-accent-wash text-ink' : 'border-line-strong text-ink-soft hover:border-accent'}`}
-            >
-              <NetworkMark identifier={c.identifier} picture={c.picture} size="sm" className="w-6 h-6" />
-              {c.name}
-              <span className="font-mono text-2xs text-muted">{net?.label ?? c.identifier}</span>
-            </button>
-          );
-        })}
-        {refresh}
-      </div>
-    </div>
+    <span
+      className="flex flex-wrap items-center gap-1.5 font-sans"
+      role="radiogroup"
+      aria-label="The account Recap checks first"
+      title="A recap goes out on any of these — chosen in its Export › Publish. The ringed one is checked the first time."
+    >
+      {channels.map((c) => {
+        const net = networkOf(c.identifier);
+        return (
+          <button
+            key={c.id}
+            type="button"
+            role="radio"
+            aria-checked={chosen?.id === c.id}
+            disabled={c.disabled || !net}
+            title={!net ? `Recap does not post to ${c.identifier} yet` : c.disabled ? 'Reconnect it in your Postiz' : `${net.label} · checked first in a recap’s Publish`}
+            onClick={() => updatePostiz({ channelId: c.id })}
+            className={`inline-flex items-center gap-1.5 pl-0.5 pr-2.5 py-0.5 min-h-8 pointer-coarse:min-h-11 rounded-full border text-xs cursor-pointer disabled:opacity-40 disabled:cursor-default ${chosen?.id === c.id ? 'border-accent bg-accent-wash text-ink' : 'border-line-strong text-ink-soft hover:border-accent'}`}
+          >
+            <NetworkMark identifier={c.identifier} picture={c.picture} size="sm" className="w-6 h-6" />
+            {c.name}
+          </button>
+        );
+      })}
+    </span>
   );
 }
 
@@ -187,10 +192,7 @@ function RhythmEditor({ rhythm, onChange, onError }: { rhythm: Rhythm; onChange:
   const set = (slots: RhythmSlot[]) => onChange({ ...rhythm, slots });
   const zones = [...new Set([rhythm.timeZone, ...ZONES, Intl.DateTimeFormat().resolvedOptions().timeZone])];
   return (
-    <div className="flex flex-col gap-1.5">
-      <span className={legend} title="Recap proposes the next free slot; past the ceiling or two the same day, it says so — it never stops you.">
-        Your rhythm
-      </span>
+    <div className="flex flex-col gap-1.5" title="Recap proposes the next free slot; past the ceiling or two the same day, it says so — it never stops you.">
       <ul className="m-0 p-0 list-none flex flex-col gap-1.5">
         {rhythm.slots.map((s, i) => (
           <li key={i} className="flex flex-wrap items-center gap-2">
@@ -261,6 +263,9 @@ function PostizConnect() {
   const [key, setKey] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(postizProblem());
+  // Folded to its Connect, unless there is something to finish: an offer from another device, a refusal to say.
+  const [asked, setOpen] = useState(false);
+  const open = asked || offerPostiz !== null || error !== null;
   const ready = address.trim().length > 0 && (!withKey || key.trim().length > 0);
   async function connect() {
     setBusy(true);
@@ -281,18 +286,15 @@ function PostizConnect() {
   const onEnter = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && ready && !busy) void connect();
   };
-  return (
-    <div className="flex flex-col gap-3 border border-dashed border-line-strong rounded-paper-lg px-4 py-4">
-      <span className={legend}>Connect your Postiz</span>
-      <span className="text-xs text-muted leading-relaxed">
-        Your own Postiz publishes for you — Instagram, TikTok, YouTube, Bluesky, Threads, X. Recap renders a recap, sends it there and schedules it.
-      </span>
+  const form = (
+    <div className="mt-2 flex flex-col gap-2.5">
       <input
         className={`${input} text-base`}
         value={address}
         onChange={(e) => setTyped(e.target.value)}
         onKeyDown={onEnter}
         placeholder="https://postiz.example"
+        ref={asked ? focusOnMount : undefined}
         inputMode="url"
         autoCapitalize="none"
         spellCheck={false}
@@ -342,5 +344,24 @@ function PostizConnect() {
         </p>
       )}
     </div>
+  );
+  return (
+    <SourceRow
+      glyph="PZ"
+      remote
+      dashed
+      name="Postiz"
+      aside="schedules your posts"
+      pill={null}
+      actions={
+        !open && (
+          <button type="button" className={solid} onClick={() => setOpen(true)} title="Your own Postiz: Recap renders a recap, sends it there and schedules it">
+            Connect
+          </button>
+        )
+      }
+      facts={<span>Instagram · TikTok · YouTube · Bluesky · Threads · X</span>}
+      note={open && form}
+    />
   );
 }
