@@ -3760,7 +3760,10 @@ read either from the **camera render** inside it — or, from a Winnow, its
 proxy — or from its **sensor**, decoded in your browser by the same engine
 as Develop, with the file's own lens shading and warp corrected. The
 picture's name in its card is the menu that chooses (*Render · Sensor ▾*);
-after a choice, a line offers the same for every RAW of the recap. By
+after a choice, a line offers the same for every RAW of the recap. Inside
+Develop's sheet the chip beside the name says what the picture is read from
+(*proxy · 8-bit*, *RAW · sensor · 8-bit*) and is the same menu: a choice
+there is written at once, the sheet stays open and your sliders stay. By
 default (*auto*) a RAW file of yours goes to its sensor when its camera
 render is under half its size — a drone DNG, whose render is 960 × 540 of a
 36-megapixel sensor — and stays on its render otherwise (a Sony ARW carries a

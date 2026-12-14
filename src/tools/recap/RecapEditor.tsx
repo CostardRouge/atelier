@@ -44,7 +44,7 @@ import { isHelpKey } from '../../shared/ui/editor-keys';
 import useEditorKeys from '../../shared/ui/use-editor-keys';
 import { useIsCompact } from '../../shared/ui/use-layout-mode';
 import { useSurface } from '../../shared/ui/use-surface';
-import { AboutSection, BackgroundSection, LayoutSection, MotionSection, SlotSection, SourcesSection, type Change } from './RecapPanels';
+import { AboutSection, BackgroundSection, LayoutSection, MotionSection, SlotSection, SourcesSection, materialRows, type Change } from './RecapPanels';
 import { isTripOpener } from '../../shared/recap/recap-opener';
 import { openerTripFrom } from '../../shared/recap/recap-opener-trip';
 import OpenerSection from './OpenerSection';
@@ -53,10 +53,10 @@ import { textStyleOf, type TextRole, type TextStyle } from '../../shared/recap/r
 import { STORY_FONTS, type StoryFontId } from '../../shared/story/fonts';
 import RecapStage, { sameSelection, type Selection } from './RecapStage';
 import { fillFromWinnow } from './recap-fill';
-import { pictureOfFile, pictureOfRow, printOf, sensorFileOf } from './recap-media';
+import { pictureOfFile, pictureOfRow, printAs, sensorFileOf } from './recap-media';
 import { sensorStill } from '../../shared/develop/sensor-still';
-import { pictureMaterial } from '../../shared/recap/recap-raw';
-import { markSensorStill } from '../../shared/develop/sensor-still-mark';
+import { isRawPicture, materialIsAuto, pictureMaterial } from '../../shared/recap/recap-raw';
+import { markRenderPrint, markSensorStill } from '../../shared/develop/sensor-still-mark';
 import { getClip, getValue, putThumb, setValue } from './recap-store';
 import { gradedCopy, useRecapPictures } from './use-recap-pictures';
 import { decodePhoto } from '../../shared/media/photo-frame';
@@ -780,31 +780,49 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
 
   // ---- develop ------------------------------------------------------------------------
   const developPic = developing ? doc.pictures.find((p) => p.key === developing) : null;
+  // What the sheet's picture is read from: the picture's own material — its card's menu, and the sheet's chip.
+  const developMaterial = developPic ? pictureMaterial(developPic, doc) : 'render';
   const [developFile, setDevelopFile] = useState<File | null>(null);
+  // A material being read (a sensor: the original fetched, then decoded), and one that could not be.
+  const [developReading, setDevelopReading] = useState(false);
+  const [developShort, setDevelopShort] = useState(false);
+  const developFor = useRef<string | null>(null);
   useEffect(() => {
     let alive = true;
-    setDevelopFile(null);
+    // Another picture starts from nothing; another MATERIAL of the same one keeps the picture on screen while it is read.
+    if (developFor.current !== developing) setDevelopFile(null);
+    developFor.current = developing;
+    setDevelopShort(false);
+    setDevelopReading(false);
     if (!developPic) return;
+    const pic = developPic;
     // On its sensor a RAW is developed on its sensor's print — the file in hand would give the sheet its embedded render.
-    const material = pictureMaterial(developPic, doc);
-    const local = material === 'render' ? files.get(developPic.key) : undefined;
+    const local = developMaterial === 'render' ? files.get(pic.key) : undefined;
     if (local) {
       setDevelopFile(local);
       return;
     }
-    void printOf(developPic, ctx, material).then((b) => {
-      if (!alive || !b) return;
-      const file = new File([b], `${developPic.name.replace(/\.[^.]+$/, '')}.jpg`, { type: 'image/jpeg' });
-      // On its sensor the sheet's chip says so, not «JPEG · 8-bit» (`sensor-still-mark.ts`).
-      if (material === 'sensor' && developPic.width && developPic.height) {
-        markSensorStill(file, { raw: developPic.name, sensor: { width: developPic.width, height: developPic.height }, rung: null, developed: false });
-      }
-      setDevelopFile(file);
-    });
+    setDevelopReading(true);
+    void printAs(pic, ctx, developMaterial)
+      .catch(() => null)
+      .then((print) => {
+        if (!alive) return;
+        setDevelopReading(false);
+        if (!print) return;
+        const file = new File([print.blob], `${pic.name.replace(/\.[^.]+$/, '')}.jpg`, { type: 'image/jpeg' });
+        // The sheet's chip names what the print was made from, never «JPEG · 8-bit» (`sensor-still-mark.ts`).
+        if (print.material === 'sensor') {
+          if (pic.width && pic.height) markSensorStill(file, { raw: pic.name, sensor: { width: pic.width, height: pic.height }, rung: null, developed: false });
+        } else if (pic.origin === 'winnow') markRenderPrint(file, { of: pic.name, via: 'proxy' });
+        else if (isRawPicture(pic)) markRenderPrint(file, { of: pic.name, via: 'render' });
+        // A sensor asked for and not reached: the render's print is shown, and the sheet says so.
+        setDevelopShort(print.material !== developMaterial);
+        setDevelopFile(file);
+      });
     return () => {
       alive = false;
     };
-  }, [developing]);
+  }, [developing, developMaterial]);
   useEffect(() => {
     if (developPic) stack.setDevelop(developPic.develop ?? null);
   }, [developing]);
@@ -1362,6 +1380,23 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
           emptyText="The picture is on its way…"
           stack={stack}
           value={developPic.develop ?? null}
+          // A RAW's material, chosen on the chip as on its card: written at once, the sheet's numbers kept.
+          material={
+            isRawPicture(developPic)
+              ? {
+                  name: developPic.name,
+                  current: developMaterial,
+                  auto: materialIsAuto(developPic, doc),
+                  rows: materialRows(developPic),
+                  busy: developReading && developMaterial === 'sensor',
+                  onPick: (m) => {
+                    const key = developPic.key;
+                    change((d) => withPicture(d, key, { material: m }));
+                  },
+                }
+              : null
+          }
+          note={developShort ? `Its sensor could not be read${developPic.origin === 'winnow' ? ' — the original is out of reach' : ' — its file is not in hand in this visit'}: this is still its ${developPic.origin === 'winnow' ? 'proxy' : 'camera render'}.` : null}
           footerHint="writes to this picture; the look to the whole recap"
           onDone={(develop) => {
             const look = lookOf();

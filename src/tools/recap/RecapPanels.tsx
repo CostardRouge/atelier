@@ -281,7 +281,8 @@ export function SourcesSection({
 }
 
 /** A RAW's two rows: its camera render (an instance's proxy) and its sensor, with what each costs. */
-function materialRows(pic: RecapPicture): MaterialRow[] {
+/** The two materials a RAW of the recap is read from, as its card's menu and the Develop sheet's chip list them. */
+export function materialRows(pic: RecapPicture): MaterialRow[] {
   const sensor = pic.width && pic.height ? `${pic.width} × ${pic.height}` : null;
   const local = pic.origin === 'local';
   return [

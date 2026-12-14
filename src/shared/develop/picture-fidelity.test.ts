@@ -1,4 +1,4 @@
-import { markSensorStill } from './sensor-still-mark';
+import { markRenderPrint, markSensorStill } from './sensor-still-mark';
 import { describe, expect, it } from 'vitest';
 import { megapixels, pictureFidelity, pixelsLabel, shortfallLabel } from './picture-fidelity';
 
@@ -112,5 +112,14 @@ describe('pictureFidelity', () => {
     expect(f.note).toMatch(/sensor of DJI_0001\.DNG \(8064 × 4536\)/);
     // The same bytes unmarked are what they look like.
     expect(pictureFidelity(new File([new Uint8Array(4)], 'DJI_0001.jpg', { type: 'image/jpeg' })).chip).toMatch(/^JPEG/);
+  });
+  it('names a host’s kept print for what it was made from: a proxy, or the render inside a RAW', () => {
+    const print = () => new File([new Uint8Array(4)], 'DJI_0001.jpg', { type: 'image/jpeg' });
+    const proxy = pictureFidelity(markRenderPrint(print(), { of: 'DJI_0001.DNG', via: 'proxy' }), null, { width: 2048, height: 1152 });
+    expect(proxy.chip).toBe('proxy · 8-bit · 2048 × 1152');
+    expect(proxy.note).toMatch(/proxy of DJI_0001\.DNG/);
+    const render = pictureFidelity(markRenderPrint(print(), { of: 'DJI_0001.DNG', via: 'render' }), null, { width: 960, height: 540 });
+    expect(render.chip).toBe('RAW · camera render · 960 × 540');
+    expect(render.note).toMatch(/inside DJI_0001\.DNG, not the sensor data/);
   });
 });

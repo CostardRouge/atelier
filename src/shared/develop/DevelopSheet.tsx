@@ -20,6 +20,8 @@ import type { DevelopSettings } from './develop';
 import { developButtonClass, developLegendClass, developPillClass } from './develop-classes';
 import { PRESS_LOOK } from '../ui/press';
 import type { DevelopApplyVerb, DevelopPresets } from './develop-host';
+import MaterialMenu, { type MaterialRow } from './MaterialMenu';
+import type { RawMaterial } from './raw-choice';
 
 /** The slider folds the sheet draws: its colour sliders are in White balance and Presence (lab L2). */
 const LIGHT_AND_TONE = ['light', 'tone'] as const;
@@ -84,6 +86,26 @@ export interface SheetDeck {
   onStep: (dir: -1 | 1, develop: DevelopSettings | null) => void;
 }
 
+/**
+ * A RAW the HOST can read from its render (or a source's proxy) or from its
+ * sensor (`sensor-outside-develop.md`), offered inside the sheet: the chip
+ * that says what the picture is read from becomes the menu that changes it —
+ * the card's own rows (`MaterialMenu`), so the two cannot disagree. The host
+ * writes the pick at once, as its card does, and hands the sheet the new
+ * `file`; the draft's numbers stay.
+ */
+export interface SheetMaterial {
+  /** The picture's own name, said by the menu: `DJI_0042.DNG`. */
+  name: string;
+  current: RawMaterial;
+  /** `current` is Auto's answer, not a choice. */
+  auto: boolean;
+  rows: readonly MaterialRow[];
+  onPick: (material: RawMaterial) => void;
+  /** The sensor is being read: the picture on screen is still the one before. */
+  busy?: boolean;
+}
+
 export interface DevelopSheetProps {
   /** The picture, or null when the slide has none — the controls still show. */
   file: File | null;
@@ -129,6 +151,8 @@ export interface DevelopSheetProps {
   applyTo?: readonly DevelopApplyVerb[];
   /** The pictures beside this one, for a swipe; null keeps the sheet to one picture. */
   deck?: SheetDeck | null;
+  /** A RAW whose material the host lets the sheet choose (`SheetMaterial`); null or absent, the chip only says. */
+  material?: SheetMaterial | null;
 }
 
 /**
@@ -206,6 +230,7 @@ function DevelopSheetBody({
   presets: hostPresets,
   applyTo,
   deck = null,
+  material = null,
   neighbours,
   still,
   split,
@@ -414,7 +439,20 @@ function DevelopSheetBody({
             Develop · {title}
           </h2>
           <div className={compact ? 'basis-full order-last flex items-center gap-2.5 min-w-0' : 'contents'}>
-            {chip && <span className={developPillClass}>{chip}</span>}
+            {chip && material ? (
+              <MaterialMenu
+                name={material.name}
+                current={material.current}
+                auto={material.auto}
+                rows={material.rows}
+                onPick={material.onPick}
+                busy={material.busy}
+                pill={chip}
+                className="flex-initial"
+              />
+            ) : (
+              chip && <span className={developPillClass}>{chip}</span>
+            )}
             <span className="flex-1" />
             <DevelopClipboardActions draft={draft.draft} asShot={draft.asShot} onReplace={draft.setDraft} echo={scope} />
             {/* The compare as a switch, the Develop tool's `A/B` with the

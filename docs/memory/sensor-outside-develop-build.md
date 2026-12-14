@@ -111,3 +111,26 @@ before touching `raw-choice.ts`, `sensor-still.ts`, `use-sensor-file.ts`,
   by its own extension. The Studio's sheet also opened on the STAGE file
   (the DNG's render) while the stage showed the sensor — now the sensor's
   picture. Driven headless in Recap at 1280 and 390.
+- **The material chosen INSIDE the sheet (2026-12-14, his report on a Nest:
+  «dans la modale on ne peut pas changer l'origine du media entre jpg proxy
+  ou raw»).** `DevelopSheetProps.material` (`SheetMaterial`): the fidelity
+  chip becomes `MaterialMenu` with `pill` — the card's own rows on the chip's
+  words, 32 px under a finger. Recap passes it for a RAW; the pick is WRITTEN
+  AT ONCE (`withPicture … material`, one undo step, as the card's — Cancel
+  takes back the numbers only), the sheet's body is not keyed on the file, so
+  the draft stays, and the picture before stays on screen while the other
+  material is read (`developFor` in `RecapEditor.tsx`; «reading the sensor…»
+  on the chip). `printAs` (`recap-media.ts`) says which material a print was
+  REALLY read from — a sensor out of reach hands the render's back, and the
+  sheet's note says so instead of a chip claiming the sensor; concurrent
+  sensor reads of one picture (the stage and the sheet) share one promise, so
+  one download. **The chip's other half**: a host's kept print of a RENDER is
+  marked too (`markRenderPrint`, same file as the sensor's mark) — «proxy ·
+  8-bit» for any Winnow picture, «RAW · camera render» for a local RAW's
+  print — where it read «JPEG · 8-bit» from the print's own name. Trips and
+  the Studio keep their menu beside the door (not asked); they can pass
+  `material` the same way. Driven headless at 1440 and 390 on the synthetic
+  DNG as a local file (sensor ↔ camera render, Escape closes the menu only)
+  and on a Winnow-shaped pool entry for the rows; the sensor of a real Winnow
+  original was not fetched.
+
