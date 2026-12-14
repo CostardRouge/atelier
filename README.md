@@ -3852,7 +3852,10 @@ what the pill, the runs, `{place}` and the caption's tags say.
 
 **Carousels.** Every recap is a carousel: a strip under the stage shows each
 slide in its order — click one to see it, drag it to move it (the video
-follows), drop a picture from the stage onto it. After its first slide a recap
+follows), drop a picture from the stage onto it. A slide whose picture is
+still on its way (a RAW being fetched and read from its sensor takes a while)
+wears a turning ring; each picture is also kept small on the device, which is
+what the strip draws from and what the stage shows first on a later visit. After its first slide a recap
 holds nothing, its **highlights** (the best of its days the first slide does
 not show, in the photo dump's rhythm — a month's default) or, for a month, a
 slide per **week**. Where your Winnow has **favourites (♥)**, they come first —

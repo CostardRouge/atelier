@@ -44,6 +44,8 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
   Moving on keeps what you set on the picture you leave, as Done would; the stage behind follows.
 - Trips, Studio: Develop's sheet, which already moved to the next slide or media by a swipe or ← / →, shows the same
   two arrows on the picture's edges.
+- Recap: a slide whose picture is still on its way — a RAW being downloaded and read from its sensor can take a
+  while — shows a turning ring on its thumbnail under the stage.
 - Winnow picker: *Search further* at the foot of a description's results (« bird ») asks Winnow for the next 200
   closest, as many times as you like, when the first answer is not enough.
 
@@ -61,6 +63,8 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 - Recap: a recap holds 60 pictures at most, and now says so — «Use the first 60 of 100» in the picker, a notice when
   an «Add» did not fit — instead of leaving the rest out silently.
 - Recap: a Nest's motion blur shows while the stage plays, not only in the exported film and when scrubbing.
+- Recap: a recap you come back to shows its pictures sooner. Each one is also kept small on this device: the strip
+  under the stage draws from those, and the stage shows them at once while the full pictures arrive behind.
 
 ### Fixed
 

@@ -36,6 +36,7 @@ export default function SlideStrip({
   slides,
   carried,
   sources,
+  pending,
   aliases,
   clipSlides,
   version,
@@ -50,8 +51,10 @@ export default function SlideStrip({
   slides: readonly CarouselSlide[];
   /** How many of them a carousel carries (Instagram's twenty): the ones after are the film's and the stills'. */
   carried: number;
-  /** Frames as they stand — the strip never seeks the stage's clips. */
+  /** Frames as they stand — the strip never seeks the stage's clips — and the pictures' SMALL copies (`recap-small.ts`). */
   sources: PaintSources;
+  /** A picture's print is on its way (`use-recap-pictures.ts`); moves with `version`. */
+  pending: (key: string) => boolean;
   aliases: DeviceAliases;
   clipSlides: ReadonlyMap<string, number>;
   version: number;
@@ -140,12 +143,25 @@ export default function SlideStrip({
 
   if (slides.length < 2) return null;
 
+  // A slide WAITS while a picture it shows is on its way: a RAW read from its sensor is a download and a decode, and
+  // a thumbnail that only stayed empty said nothing was coming (his ask, 2026-12-14).
+  const pictureOf = new Map(resolved.slots.map((x) => [x.id, x.picture?.key ?? null]));
+  const waits = (s: CarouselSlide): boolean => {
+    if (s.kind === 'opener') return false;
+    const cells = s.kind === 'clip' ? [s.slot] : (layout.pages[s.page]?.parts ?? []).flatMap((p) => (p.kind === 'cell' ? [p.id] : []));
+    return cells.some((id) => {
+      const key = pictureOf.get(id);
+      return key ? pending(key) : false;
+    });
+  };
+
   return (
     <div ref={reorder.listRef} role="list" aria-label="The slides, in their order — drag one to move it" className="flex-none flex gap-1.5 overflow-x-auto px-1 pb-1 pt-0.5 [scrollbar-width:thin]">
       {drawn.map((s, i) => {
         const on = s.key === current;
         const grabs = movable && s.kind !== 'opener';
         const past = i >= carried;
+        const waiting = waits(s);
         return (
           <button
             key={s.key}
@@ -155,19 +171,30 @@ export default function SlideStrip({
             {...(grabs ? { 'data-reorder-row': s.key, ...reorder.grip(s.key, moving.indexOf(s)) } : {})}
             onClick={() => onShow(s)}
             aria-current={on}
-            aria-label={`Slide ${i + 1}${s.kind === 'clip' ? ', a clip' : s.kind === 'opener' ? ', the opener' : s.key === 'first' ? ', the first' : ''}${past ? `, past the ${carried} a carousel carries` : ''}`}
-            title={past ? `In the film and the stills — a carousel carries the first ${carried} slides` : undefined}
+            aria-label={`Slide ${i + 1}${s.kind === 'clip' ? ', a clip' : s.kind === 'opener' ? ', the opener' : s.key === 'first' ? ', the first' : ''}${past ? `, past the ${carried} a carousel carries` : ''}${waiting ? ', its picture on the way' : ''}`}
+            aria-busy={waiting || undefined}
+            title={[waiting ? 'Its picture is on its way' : null, past ? `In the film and the stills — a carousel carries the first ${carried} slides` : null].filter(Boolean).join(' · ') || undefined}
             className={`flex-none flex flex-col items-center gap-0.5 p-0 border-0 bg-transparent cursor-pointer font-mono text-3xs tabular-nums ${on ? 'text-accent-ink' : past ? 'text-faint' : 'text-muted'} ${held?.key === s.key ? 'relative z-10 -translate-y-1' : ''}`}
           >
-            <canvas
-              ref={(el) => {
-                if (el) refs.current.set(s.key, el);
-                else refs.current.delete(s.key);
-              }}
-              style={{ width: THUMB_W, height: thumbH }}
-              className={`block rounded-[3px] ${on || held?.key === s.key ? 'outline outline-2 outline-accent' : 'outline outline-1 outline-line-strong'}`}
-              aria-hidden="true"
-            />
+            <span className="relative block">
+              <canvas
+                ref={(el) => {
+                  if (el) refs.current.set(s.key, el);
+                  else refs.current.delete(s.key);
+                }}
+                style={{ width: THUMB_W, height: thumbH }}
+                className={`block rounded-[3px] ${on || held?.key === s.key ? 'outline outline-2 outline-accent' : 'outline outline-1 outline-line-strong'}`}
+                aria-hidden="true"
+              />
+              {/* Develop's band's own mark for a picture being fetched (`RollBand`): a veil and a turning ring over
+                  the centre. A hairline along a 46 px thumbnail was drawn and read as nothing. Pointer-transparent:
+                  the slide answers a click and a drag meanwhile. */}
+              {waiting && (
+                <span className="absolute inset-0 grid place-items-center rounded-[3px] bg-[rgba(13,12,10,0.5)] pointer-events-none" aria-hidden="true">
+                  <span className="w-4 h-4 rounded-full border-2 border-on-media/30 border-t-on-media/95 animate-spin motion-reduce:animate-none" />
+                </span>
+              )}
+            </span>
             <span>
               {i + 1}
               {s.kind === 'clip' ? ' ▶' : s.kind === 'page' && doc.carousel.layouts[s.key] ? ' ·' : ''}

@@ -408,6 +408,12 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
     // The stills' identity is the hook's; it repaints through `version`.
     [pictures.still, clips.sources, pictures.version, clips.version],
   );
+  // The STAGE alone shows a picture's small copy while its print is on its way (`use-recap-pictures.ts`); an export,
+  // the poster, a frame and an agent's read take `sources` — the print or nothing.
+  const stageSources = useMemo<PaintSources>(
+    () => ({ still: pictures.shown, ...clips.sources }),
+    [pictures.shown, clips.sources, pictures.version, clips.version],
+  );
 
   // ---- framing: what a frame moves over, and where it is written -----------------------
   const frameSource = useCallback(
@@ -1240,7 +1246,7 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
       resolved={resolved}
       layout={layout}
       film={film}
-      sources={sources}
+      sources={stageSources}
       page={Math.min(page, pageCount - 1)}
       clock={clock}
       version={pictures.version + clips.version + (fontsReady ? 1 : 0) + facesLoaded + tripOpener.version}
@@ -1270,10 +1276,11 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
   );
 
   // ---- the strip of slides under the stage (carousel lab, A) ---------------------------
+  // Painted from the SMALL copies: sixty pages 46 px wide have no use for sixty 2048 px prints (`recap-small.ts`).
   const peekSources = useMemo<PaintSources>(
-    () => ({ still: pictures.still, ...clips.peek }),
+    () => ({ still: pictures.small, ...clips.peek }),
     // The stills' identity is the hook's; it repaints through `version`.
-    [pictures.still, clips.peek, pictures.version, clips.version],
+    [pictures.small, clips.peek, pictures.version, clips.version],
   );
   // The strip's current slide is the opener's only while the playhead is in it: read off the clock, re-rendered when it flips.
   const openerNow = useClockSelect(clock, (c) => openerSlide && inOpener(film, c.t));
@@ -1303,6 +1310,7 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
       slides={slides}
       carried={MAX_SLIDES}
       sources={peekSources}
+      pending={pictures.pending}
       aliases={aliases}
       clipSlides={clipSlides}
       version={pictures.version + clips.version + (fontsReady ? 1 : 0) + facesLoaded}

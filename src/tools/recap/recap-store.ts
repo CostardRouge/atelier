@@ -11,8 +11,9 @@
  * - `prints` — the picture a slot DRAWS, a JPEG of at most `PRINT_EDGE` on its
  *   long side, keyed by the picture's key and shared by every recap of this
  *   device: a Winnow picture is fetched once, a local one is kept once used
- *   (its file is not held after the visit). Pruned to what the recaps still
- *   name when one is deleted;
+ *   (its file is not held after the visit). Beside each, under `<key>#s`, its
+ *   SMALL copy (`recap-small.ts`), read first at the next visit. Pruned to
+ *   what the recaps still name when one is deleted;
  * - `clips` — the clips a recap PLAYS (a cell's, the looping background):
  *   Winnow's proxy or the local file itself, same key, same pruning;
  * - `sounds` — each recap's sound file, by recap id;
