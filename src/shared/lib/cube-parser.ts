@@ -36,6 +36,14 @@ export interface CubeHead {
   toneTop: number;
   /** Output LINEAR luminance over extended encoded luminance in [0, toneTop], applied as a ratio — the tone sliders and the gains' rolloff; or null. */
   tone: Float32Array | null;
+  /**
+   * A RAW's base curve applied PER CHANNEL (`BaseCurve.per`): output LINEAR
+   * over the extended encoded value of a channel in [0, baseTop], read for
+   * the brightest and the darkest channel BEFORE the tone table; or null.
+   */
+  base: Float32Array | null;
+  /** That table's domain, ≥ 1. */
+  baseTop: number;
   /** The same for the luma curve; or null. */
   luma: Float32Array | null;
   /** Three tables, encoded out over encoded in, per channel — levels and curves; or null. */

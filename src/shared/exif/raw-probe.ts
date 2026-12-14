@@ -211,7 +211,7 @@ export function probeRaw(buffer: ArrayBuffer): RawProbe | null {
       const three = map.get(TAG.opcodeList3);
       if (three && !calibration) {
         const read = parseOpcodeList(view, three.valueOffset, three.count);
-        if (read.gainMaps.length || read.warp || read.unread.length) calibration = read;
+        if (read.gainMaps.length || read.warp || read.vignette || read.unread.length) calibration = read;
       }
       // SubIFDs are where a DNG keeps the sensor plane and its full-size
       // render; reading only IFD0 finds the thumbnail and misses both.

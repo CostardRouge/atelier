@@ -27,6 +27,7 @@
 import type { SyncRecord } from '../../shared/sources/doc-sync';
 import { styleKey, withStyle } from '../../shared/recap/recap-style';
 import { readRecapDoc, type RecapDoc } from '../../shared/recap/recap-doc';
+import { isStalePrint } from '../../shared/recap/recap-raw';
 
 const DB_NAME = 'atelier-recap';
 const DB_VERSION = 1;
@@ -132,7 +133,8 @@ export async function pruneMedia(): Promise<void> {
   }
   for (const store of [PRINTS, CLIPS]) {
     const keys = ((await read<IDBValidKey[]>(store, (s) => s.getAllKeys())) ?? []) as string[];
-    const gone = keys.filter((k) => typeof k === 'string' && !keep.has(k.replace(/#.*$/, '')));
+    // …and a sensor print of an earlier recipe, which nothing reads any more (`isStalePrint`).
+    const gone = keys.filter((k) => typeof k === 'string' && (!keep.has(k.replace(/#.*$/, '')) || isStalePrint(k)));
     if (gone.length) await write(store, (tx) => gone.forEach((k) => tx.objectStore(store).delete(k)));
   }
   // A post's vignette goes with the last recap that remembers sending it.

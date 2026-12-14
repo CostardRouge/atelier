@@ -57,6 +57,23 @@ export interface BaseCurve {
   points?: CurvePoint[] | null;
   /** With measured points: the fit's median error, in 8-bit codes of the render. */
   error?: number | null;
+  /**
+   * How the curve is APPLIED. Absent: on LUMINANCE, as one ratio — every base
+   * curve a picture stored before 2026-12-14, and every one chosen in the
+   * menu. `'channels'`: on the brightest and the darkest channel, the middle
+   * one put back between them where it stood — the DNG SDK's own way
+   * (`RGBTone`), which keeps the hue and lets the COLOUR follow the contrast:
+   * a curve that deepens the low mids deepens their colour, and a channel is
+   * never pushed past white by another's luminance (a blue sky stays blue
+   * where the ratio paled it). What a DNG opened on its own intent takes
+   * (`dng-intent.ts`).
+   */
+  per?: 'channels' | null;
+}
+
+/** Whether `c` is applied per channel, the hue kept (`BaseCurve.per`). */
+export function perChannels(c: BaseCurve | null | undefined): boolean {
+  return c?.per === 'channels';
 }
 
 /** What each choice is called on screen. */
@@ -164,16 +181,18 @@ export function normaliseBaseCurve(raw: unknown): BaseCurve | null {
   const src = raw as Record<string, unknown>;
   if (typeof src.kind !== 'string' || !KINDS.has(src.kind)) return null;
   const kind = src.kind as BaseCurveKind;
-  if (!carriesPoints(kind)) return { kind };
+  const per = src.per === 'channels' ? ({ per: 'channels' } as const) : {};
+  if (!carriesPoints(kind)) return { kind, ...per };
   const points = normalisePoints(src.points);
-  if (!points) return { kind };
+  if (!points) return { kind, ...per };
   const error = typeof src.error === 'number' && Number.isFinite(src.error) && src.error >= 0 ? src.error : null;
-  return { kind, points, error };
+  return { kind, points, error, ...per };
 }
 
 export function cloneBaseCurve(c: BaseCurve | null | undefined): BaseCurve | null {
   if (!c) return null;
-  return c.points ? { kind: c.kind, points: c.points.map((p) => ({ x: p.x, y: p.y })), error: c.error ?? null } : { kind: c.kind };
+  const per = perChannels(c) ? ({ per: 'channels' } as const) : {};
+  return c.points ? { kind: c.kind, points: c.points.map((p) => ({ x: p.x, y: p.y })), error: c.error ?? null, ...per } : { kind: c.kind, ...per };
 }
 
 /** Two stored curves say the same — absent and `linear` are one thing, a file's points compared by value. */
@@ -181,6 +200,7 @@ export function sameBaseCurve(a: BaseCurve | null | undefined, b: BaseCurve | nu
   const ka = a?.kind ?? 'linear';
   const kb = b?.kind ?? 'linear';
   if (ka !== kb) return false;
+  if (ka !== 'linear' && perChannels(a) !== perChannels(b)) return false;
   if (!carriesPoints(ka)) return true;
   const pa = a?.points ?? null;
   const pb = b?.points ?? null;
@@ -196,7 +216,7 @@ export function sameBaseCurve(a: BaseCurve | null | undefined, b: BaseCurve | nu
  */
 export function portableBaseCurve(c: BaseCurve | null | undefined): BaseCurve | null {
   if (!c) return null;
-  return { kind: c.kind };
+  return perChannels(c) ? { kind: c.kind, per: 'channels' } : { kind: c.kind };
 }
 
 /**
@@ -305,14 +325,27 @@ export function profileCurvePoints(toneCurve: readonly (readonly [number, number
     lin.push({ x: clamp01(x), y: clamp01(y) });
   }
   if (lin.length < 2 || lin[0].x !== 0 || lin[lin.length - 1].x !== 1) return null;
-  const f = makeCurve(lin);
+  return linearCurvePoints(makeCurve(lin));
+}
+
+/**
+ * Any monotone curve given in LINEAR light on [0, 1] as the control points a
+ * base curve stores (the encoded domain): read on a fine grid of ENCODED x,
+ * made monotone as the store is, and the fewest points kept that the
+ * shaper's own cubic draws within a tenth of a code. What
+ * `profileCurvePoints` ends with, and what a composed curve (`dng-intent.ts`)
+ * starts from. Null when what comes out is not a curve.
+ */
+export function linearCurvePoints(f: (x: number) => number): CurvePoint[] | null {
   // The target, on a fine grid of encoded x, made monotone as the store is.
   const GRID = 512;
   const grid: CurvePoint[] = [];
   for (let i = 0; i <= GRID; i += 1) {
     const xe = i / GRID;
+    const yl = f(toLinear(xe, 'srgb'));
+    if (!Number.isFinite(yl)) return null;
     // The encode and decode round-trip leaves 1 − 1e-16 at white: snapped to the grid.
-    const ye = Math.round(fromLinear(clamp01(f(toLinear(xe, 'srgb'))), 'srgb') * 1e12) / 1e12;
+    const ye = Math.round(fromLinear(clamp01(yl), 'srgb') * 1e12) / 1e12;
     const prev = grid[grid.length - 1];
     grid.push({ x: xe, y: prev && ye < prev.y ? prev.y : ye });
   }

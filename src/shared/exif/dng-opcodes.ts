@@ -10,7 +10,8 @@
  * and a different figure per channel, so colour shading too — plus a
  * WarpRectilinear that is almost purely a 4.93 % magnification.
  *
- * Two opcodes are read here, the two that file writes:
+ * Three opcodes are read here — the two that file writes, and the one older
+ * and smaller bodies write instead (2026-12-14):
  *
  * - **GainMap (9)** — a grid of multiplicative gains per colour plane. It is
  *   NOT radial, so `render/lens.ts`'s `vignetteGain(r, …)` cannot express it
@@ -18,6 +19,13 @@
  *   circular once a sensor's microlenses and a cover glass are in it.
  * - **WarpRectilinear (1)** — a per-plane radial polynomial about an optical
  *   centre, which is exactly the shape `lens.ts` already speaks.
+ * - **FixVignetteRadial (3)** — the lens's light fall-off as one radial
+ *   polynomial, `1 + k0·r² + … + k4·r¹⁰`, r being 1 at the corner farthest
+ *   from the optical centre. A Mavic Pro (FC220) writes ONLY this, asking for
+ *   3.20× in its corners — 1.7 stops — and a Mini 2 (FC7303) writes it beside
+ *   a gain map that then holds the colour shading alone. It is a gain like
+ *   the grid's, so it is folded INTO the gain field (`gainFieldFrom`) and
+ *   rides the same rung.
  *
  * **The bytes are always BIG-ENDIAN**, whatever the TIFF's own byte order —
  * the one trap in this format, and a little-endian read of a DJI file gives
@@ -27,8 +35,9 @@
  * Pure and DOM-free: it reads a `DataView` the probe already has.
  */
 
-/** DNG opcode ids, of the two this reads. */
+/** DNG opcode ids, of the three this reads. */
 const OP_WARP_RECTILINEAR = 1;
+const OP_FIX_VIGNETTE_RADIAL = 3;
 const OP_GAIN_MAP = 9;
 
 /**
@@ -70,14 +79,25 @@ export interface DngWarp {
   centerV: number;
 }
 
+/** One FixVignetteRadial: five radial terms about an optical centre. */
+export interface DngVignette {
+  /** `gain = 1 + k0·r² + k1·r⁴ + k2·r⁶ + k3·r⁸ + k4·r¹⁰`. */
+  k: [number, number, number, number, number];
+  /** The optical centre, in [0,1] of the image. */
+  centerH: number;
+  centerV: number;
+}
+
 export interface DngOpcodes {
   gainMaps: DngGainMap[];
   warp: DngWarp | null;
+  /** The radial fall-off correction, or null. */
+  vignette: DngVignette | null;
   /** Ids present that this reader does not apply — said, never silently dropped. */
   unread: number[];
 }
 
-const EMPTY: DngOpcodes = { gainMaps: [], warp: null, unread: [] };
+const EMPTY: DngOpcodes = { gainMaps: [], warp: null, vignette: null, unread: [] };
 
 /**
  * Read one opcode list's bytes.
@@ -92,6 +112,7 @@ export function parseOpcodeList(view: DataView, offset: number, length: number):
   const gainMaps: DngGainMap[] = [];
   const unread: number[] = [];
   let warp: DngWarp | null = null;
+  let vignette: DngVignette | null = null;
   try {
     const end = offset + length;
     const count = view.getUint32(offset, false);
@@ -111,6 +132,10 @@ export function parseOpcodeList(view: DataView, offset: number, length: number):
         const w = readWarp(view, params, bytes);
         if (w) warp = w;
         else unread.push(id);
+      } else if (id === OP_FIX_VIGNETTE_RADIAL && !vignette) {
+        const v = readVignette(view, params, bytes);
+        if (v) vignette = v;
+        else unread.push(id);
       } else if (!unread.includes(id)) {
         unread.push(id);
       }
@@ -119,7 +144,41 @@ export function parseOpcodeList(view: DataView, offset: number, length: number):
   } catch {
     // Fall through with whatever was read.
   }
-  return { gainMaps, warp, unread };
+  return { gainMaps, warp, vignette, unread };
+}
+
+/** Five doubles, then the optical centre's two. */
+function readVignette(view: DataView, at: number, bytes: number): DngVignette | null {
+  if (bytes < 56) return null;
+  const f = (i: number) => view.getFloat64(at + i * 8, false);
+  const all = [f(0), f(1), f(2), f(3), f(4), f(5), f(6)];
+  if (!all.every((n) => Number.isFinite(n))) return null;
+  return { k: [all[0], all[1], all[2], all[3], all[4]], centerH: all[5], centerV: all[6] };
+}
+
+/** True when this correction changes no pixel. */
+export function isIdentityVignette(v: DngVignette | null | undefined): boolean {
+  return !v || v.k.every((k) => k === 0);
+}
+
+/**
+ * The gain FixVignetteRadial asks for at an image point (`u`, `v` in [0,1]),
+ * on an image of `width × height` pixels — the SDK's own normalisation: the
+ * distance to the optical centre in PIXELS, over that centre's distance to
+ * the farthest corner. Never under a tenth: a stranger's terms must not turn
+ * a corner black or negative.
+ */
+export function vignetteGain(vig: DngVignette, u: number, v: number, width: number, height: number): number {
+  const cx = vig.centerH * width;
+  const cy = vig.centerV * height;
+  const far = Math.max(cx, width - cx) ** 2 + Math.max(cy, height - cy) ** 2;
+  if (!(far > 0)) return 1;
+  const dx = u * width - cx;
+  const dy = v * height - cy;
+  const r2 = Math.min(1, (dx * dx + dy * dy) / far);
+  const [k0, k1, k2, k3, k4] = vig.k;
+  const gain = 1 + r2 * (k0 + r2 * (k1 + r2 * (k2 + r2 * (k3 + r2 * k4))));
+  return Number.isFinite(gain) ? Math.max(0.1, gain) : 1;
 }
 
 /** The 76 fixed bytes of a GainMap, then `rows × cols × mapPlanes` float32s. */
@@ -209,6 +268,9 @@ export function describeOpcodes(o: DngOpcodes | null | undefined): string {
     let max = 1;
     for (const g of m.gains) if (g > max) max = g;
     parts.push(`gain map ${m.cols}×${m.rows} ×${m.mapPlanes} · up to ${max.toFixed(2)}×`);
+  }
+  if (o.vignette && !isIdentityVignette(o.vignette)) {
+    parts.push(`vignette up to ${(1 + o.vignette.k.reduce((a, b) => a + b, 0)).toFixed(2)}×`);
   }
   if (o.warp && !isIdentityWarp(o.warp)) {
     const k0 = o.warp.planes.map((p) => p.radial[0]);

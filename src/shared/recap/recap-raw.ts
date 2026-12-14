@@ -38,9 +38,24 @@ export function materialIsAuto(pic: RecapPicture, doc: Pick<RecapDoc, 'raw'>): b
   return isRawPicture(pic) && !pic.material && !doc.raw;
 }
 
+/**
+ * The suffix of a sensor's print. Its figure is the RECIPE's: a print is the
+ * sensor as `sensorStill` opens it, so when that opening changes the print
+ * kept before is another picture and must be made again. `2` is a DNG opened
+ * on its own intent (`dng-intent.ts`, 2026-12-14); a bare `#sensor` is the
+ * metered gain under our Standard curve.
+ */
+const SENSOR_PRINT = '#sensor2';
+
 /** The key `pic`'s print is kept under for `material`: the sensor's is a second print beside the render's. */
 export function printKey(key: string, material: RawMaterial): string {
-  return material === 'sensor' ? `${key}#sensor` : key;
+  return material === 'sensor' ? `${key}${SENSOR_PRINT}` : key;
+}
+
+/** A print kept under an EARLIER sensor recipe (and its small copy): never read again, dropped at the next prune. */
+export function isStalePrint(stored: string): boolean {
+  const at = stored.indexOf('#sensor');
+  return at >= 0 && !stored.startsWith(SENSOR_PRINT, at);
 }
 
 /** `doc` with every RAW picture following `material`: the recap's choice set, the pictures' own ones cleared. */

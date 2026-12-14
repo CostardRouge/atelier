@@ -264,6 +264,9 @@ inside a RAW the instance paired with it — the same list as Develop's — and,
 for a photo whose file or original is a camera RAW, its **sensor**: decoded in
 your browser by Develop's engine, with the file's lens shading and warp
 corrected, drawn on the stage and delivered by the export at up to 4096 px. A
+DNG is drawn as its own file asks — the exposure it states, its tone curve (the
+default one where it has none), colour following the contrast — which is what
+a Mac or Lightroom draw from the same file. A
 drone DNG of yours opens on its sensor by itself (its own render is 960 × 540);
 a Winnow picture only when you pick it, since its original is downloaded once
 for the session. Pick one and it is fetched (the chip shows `↓` and the proxy stays
@@ -2674,7 +2677,8 @@ sensor*. Each file shows its megapixels, its size, its bits and how far it
 falls short of the capture's biggest picture (`960 × 540 · 8.4× short`).
 Under the sensor, one control picks how much of the camera's own calibration
 to apply (*Gain*, *Gain map*, *+ Warp*, read from the DNG and offered only
-where the file carries it). A file that is not here is fetched from its
+where the file carries it — a grid of gains, a radial vignette correction as a
+Mavic Pro or a Mini 2 writes one, or both). A file that is not here is fetched from its
 instance and held for the session, its weight said before the click (`↓ 72
 MB`); a DNG
 beside a JPEG in a folder is the sensor with no fetch at all. The choice is
@@ -3781,7 +3785,9 @@ full-size one). A RAW on your Winnow stays on its proxy until you choose its
 sensor, since that means downloading the whole original (about 74 MB for a
 drone DNG), once for the session. The sensor's copy is kept like any other,
 decoded once per picture and device; on a phone it is decoded at 2560 px at
-most. An export with *Originals* reads a RAW on its sensor again at the
+most. A DNG's sensor is drawn as its file asks (the exposure it states, its
+tone curve), so it sits where the camera's own picture does; a copy kept
+under the earlier reading is made again. An export with *Originals* reads a RAW on its sensor again at the
 density of the page that enlarges it (4096 px at most), and never takes a
 RAW's small camera render in place of the copy already on the stage.
 

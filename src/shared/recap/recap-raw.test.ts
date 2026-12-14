@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RecapDoc, RecapPicture } from './recap-doc';
-import { autoMaterialOf, isRawPicture, materialIsAuto, materialLabel, pictureMaterial, printKey, rawCount, withRawMaterial } from './recap-raw';
+import { autoMaterialOf, isRawPicture, materialIsAuto, materialLabel, pictureMaterial, printKey, rawCount, withRawMaterial, isStalePrint } from './recap-raw';
 
 const dji: RecapPicture = { key: 'local:dji', origin: 'local', name: 'DJI_0001.DNG', kind: 'photo', day: null, width: 8064, height: 4536, renderEdge: 960 };
 const sony: RecapPicture = { key: 'local:sony', origin: 'local', name: 'DSC01.ARW', kind: 'photo', day: null, width: 7040, height: 4688, renderEdge: 7008 };
@@ -35,7 +35,16 @@ describe('recap RAW material', () => {
   });
   it('keeps the sensor’s print beside the render’s', () => {
     expect(printKey('local:dji', 'render')).toBe('local:dji');
-    expect(printKey('local:dji', 'sensor')).toBe('local:dji#sensor');
+    expect(printKey('local:dji', 'sensor')).toBe('local:dji#sensor2');
+    expect(printKey('local:dji', 'sensor').replace(/#.*$/, '')).toBe('local:dji');
+  });
+  it('a print kept under an earlier sensor recipe is stale, with its small copy — today’s is not', () => {
+    expect(isStalePrint('local:dji#sensor')).toBe(true);
+    expect(isStalePrint('local:dji#sensor#s')).toBe(true);
+    expect(isStalePrint(printKey('local:dji', 'sensor'))).toBe(false);
+    expect(isStalePrint(`${printKey('local:dji', 'sensor')}#s`)).toBe(false);
+    expect(isStalePrint('local:dji')).toBe(false);
+    expect(isStalePrint('local:dji#s')).toBe(false);
   });
   it('for every RAW: sets the recap’s choice and clears the pictures’ own', () => {
     const d = withRawMaterial(doc(null, [{ ...dji, material: 'render' }, remote]), 'sensor');

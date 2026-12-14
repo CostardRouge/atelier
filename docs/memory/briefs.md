@@ -7,6 +7,11 @@ current when its brief changes status; add one when a new brief is written.
 Not memory files, but read them before starting new work, or before touching
 anything about media sources or document storage:
 
+- **`docs/dji-dng-rendering.md`** — why a DJI DNG looked better on his Mac (2026-12-14): what a DNG reader is
+  supposed to do (the SDK's order, Apple's defaults, with sources), eight public DJI files measured against their
+  own camera renders, what was built the same day (the file's intent, a curve per channel, the radial vignette) and
+  §6, what is left for his word — the Develop tool's opening first. Rules in `dng-intent.md`.
+
 - **`docs/recap.md`** — the Recap instrument (2026-11-04): a template as a
   recipe over five axes (selection rule, layout, background, overlays,
   motion), the device rule, videos in a layout (in turn by default), the

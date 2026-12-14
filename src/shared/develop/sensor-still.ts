@@ -3,15 +3,23 @@
  * Develop tool (`sensor-outside-develop.md`) — Recap's print and export,
  * Trips' and the Studio's stage and export.
  *
- * It is nothing new: the recipe a roll's follower on `opensOn: 'sensor'`
- * leaves Develop with, run through the same pieces — the gain metered as the
- * stage meters it (`meterRaw`, held for the session), the camera profile
- * resolved by that decode, the develop it opens on (`openOnSensor`), the TOP
- * rung of the calibration its own file carries (a DJI DNG's gain map and
- * warp: without them the corners sit 2.5 stops low and the frame is 4.93 %
- * wider than the camera's), and `renderRollPicture`'s RAW path, so LibRaw,
- * its tiles, its bands and a phone's budgets are the decoder's own. No second
- * decoder, no second recipe.
+ * It runs through Develop's own pieces — the camera profile resolved by the
+ * stage's decode (`meterRaw`, held for the session), the TOP rung of the
+ * calibration its own file carries (a DJI DNG's gain map and warp: without
+ * them the corners sit 2.5 stops low and the frame is 4.93 % wider than the
+ * camera's), and `renderRollPicture`'s RAW path, so LibRaw, its tiles, its
+ * bands and a phone's budgets are the decoder's own. No second decoder.
+ *
+ * **What it OPENS on (2026-12-14).** A DNG opens on its own intent
+ * (`dng-intent.ts`): the exposure its tags ask for and its profile's tone
+ * curve — or the default one — as one curve applied per channel, at a gain of
+ * 1. That is what Lightroom, a Mac and darktable draw from the same file, and
+ * what the camera's own render is closest to; the metered gain under our
+ * Standard curve, which this brick used until then, sat up to 1.2 stops off
+ * it on real DJI files (`docs/dji-dng-rendering.md`). Any other RAW — and a
+ * DNG whose intent needs a gain table map — still opens as a roll's follower
+ * on `opensOn: 'sensor'` leaves Develop: the gain metered as the stage meters
+ * it, `openOnSensor`'s curve.
  *
  * What comes back is the picture AS TAKEN, 8 bits, the way the camera's render
  * would have been handed over: the host's own develop, look and export run on
@@ -37,6 +45,8 @@ import { isRawImage } from '../library/assets';
 import { rawSizes } from '../exif/raw-probe';
 import { knownIdentity, mediaOrigin } from '../projects/media-identity';
 import { fetchSourceFile, sensorSourceFor } from './sensor-source';
+import { dngIntent } from './dng-intent';
+import { readHeadProfile } from './profile-curve';
 import { autoFactsOf, autoMaterial, materialOf, type RawMaterial } from './raw-choice';
 
 export interface SensorStill {
@@ -46,7 +56,7 @@ export interface SensorStill {
   height: number;
   /** The sensor's own pixels, as shown. */
   sensor: { width: number; height: number };
-  /** The measured exposure it was brought to. */
+  /** The gain it was rendered at: 1 for a DNG on its own intent (the exposure is in its curve), else the metered one. */
   gain: number;
   /** The calibration applied: the top rung its file carries. */
   rung: DevelopBase;
@@ -109,9 +119,17 @@ async function makeSensorStill(file: File, edge: number, opts: SensorStillOption
   const cal = await readRawCalibration(file);
   // A taken develop keeps its rung where the file still carries it, else the top it can reach (`raw.md`).
   const rung = own && own.base && rungsFor(cal).includes(own.base) ? own.base : topRung(cal);
-  const gain = own && own.rawGain && own.rawGain > 0 ? own.rawGain : metered.gain;
+  // As taken, a DNG is drawn as its own tags ask (`dng-intent.ts`); a develop taken from Develop is itself.
+  const intent = own ? null : dngIntent(await readHeadProfile(file));
+  const gain = own && own.rawGain && own.rawGain > 0 ? own.rawGain : intent ? 1 : metered.gain;
   const profile = (own && appliedProfile(own)) ?? metered.profile ?? null;
-  const develop = { ...(own ?? openOnSensor(null)), base: rung, rawGain: gain, ...(profile ? { rawProfile: profile } : {}) };
+  const develop = {
+    ...(own ?? openOnSensor(null)),
+    base: rung,
+    rawGain: gain,
+    ...(profile ? { rawProfile: profile } : {}),
+    ...(intent ? { baseCurve: intent.curve } : {}),
+  };
   const lut = composeLutStack([], 'none', 'tetrahedral', develop);
   const out = await renderRollPicture(file, {
     signal: opts.signal,

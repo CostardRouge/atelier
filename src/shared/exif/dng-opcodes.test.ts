@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   describeOpcodes,
+  isIdentityVignette,
   isIdentityWarp,
   parseOpcodeList,
+  vignetteGain,
   warpPlane,
 } from './dng-opcodes';
 
@@ -161,8 +163,8 @@ describe('parseOpcodeList', () => {
 
   it('answers empty for nonsense rather than throwing', () => {
     const v = new DataView(new ArrayBuffer(64));
-    expect(parseOpcodeList(v, 0, 2)).toEqual({ gainMaps: [], warp: null, unread: [] });
-    expect(parseOpcodeList(v, 60, 40)).toEqual({ gainMaps: [], warp: null, unread: [] });
+    expect(parseOpcodeList(v, 0, 2)).toEqual({ gainMaps: [], warp: null, vignette: null, unread: [] });
+    expect(parseOpcodeList(v, 60, 40)).toEqual({ gainMaps: [], warp: null, vignette: null, unread: [] });
   });
 });
 
@@ -182,5 +184,54 @@ describe('describeOpcodes', () => {
     ]);
     const out = parseOpcodeList(v, 0, v.byteLength);
     expect(describeOpcodes(out)).toBe('gain map 2×2 ×3 · up to 5.93× · warp ×1.049');
+  });
+});
+
+/** FixVignetteRadial's parameters: five radial terms, then the optical centre. */
+function vignetteParams(k: number[], centerH = 0.5, centerV = 0.5): ArrayBuffer {
+  const buf = new ArrayBuffer(56);
+  const v = new DataView(buf);
+  [...k, centerH, centerV].forEach((x, i) => v.setFloat64(i * 8, x, false));
+  return buf;
+}
+
+describe('FixVignetteRadial (opcode 3)', () => {
+  // The terms a Mavic Pro (FC220) writes: 3.20× in the corners.
+  const FC220 = [2.2847, -5.3943, 16.1074, -18.2383, 7.4375];
+
+  it('is read beside the other two, and no longer counted as not applied', () => {
+    const out = parseOpcodeList(opcodeList([{ id: 3, params: vignetteParams(FC220) }, { id: 9, params: gainMapParams() }]), 0, 4 + 16 + 56 + 16 + 76 + 48);
+    expect(out.vignette).toEqual({ k: FC220, centerH: 0.5, centerV: 0.5 });
+    expect(out.gainMaps).toHaveLength(1);
+    expect(out.unread).toEqual([]);
+    expect(describeOpcodes(out)).toContain('vignette up to 3.20×');
+  });
+
+  it('is 1 at the optical centre and the sum of its terms at the farthest corner', () => {
+    const vig = { k: FC220 as [number, number, number, number, number], centerH: 0.5, centerV: 0.5 };
+    expect(vignetteGain(vig, 0.5, 0.5, 4000, 3000)).toBe(1);
+    const corner = 1 + FC220.reduce((a, b) => a + b, 0);
+    for (const [u, v] of [[0, 0], [1, 0], [0, 1], [1, 1]]) expect(vignetteGain(vig, u, v, 4000, 3000)).toBeCloseTo(corner, 9);
+    // The distance is in PIXELS: the middle of the long side is farther out than the middle of the short one.
+    expect(vignetteGain(vig, 0, 0.5, 4000, 3000)).toBeGreaterThan(vignetteGain(vig, 0.5, 0, 4000, 3000));
+    // r² at the middle of the long side is 2000² / 2500².
+    const r2 = (2000 * 2000) / (2500 * 2500);
+    expect(vignetteGain(vig, 0, 0.5, 4000, 3000)).toBeCloseTo(1 + r2 * (FC220[0] + r2 * (FC220[1] + r2 * (FC220[2] + r2 * (FC220[3] + r2 * FC220[4])))), 9);
+  });
+
+  it('normalises on the corner farthest from an off-centre optical centre', () => {
+    const vig = { k: [1, 0, 0, 0, 0] as [number, number, number, number, number], centerH: 0.25, centerV: 0.5 };
+    expect(vignetteGain(vig, 1, 1, 400, 300)).toBeCloseTo(2, 9);
+    expect(vignetteGain(vig, 0, 0, 400, 300)).toBeLessThan(2);
+  });
+
+  it('never turns a corner black, and refuses what is not a number', () => {
+    expect(vignetteGain({ k: [-5, 0, 0, 0, 0], centerH: 0.5, centerV: 0.5 }, 0, 0, 100, 100)).toBe(0.1);
+    const junk = vignetteParams([Number.NaN, 0, 0, 0, 0]);
+    const out = parseOpcodeList(opcodeList([{ id: 3, params: junk }]), 0, 4 + 16 + 56);
+    expect(out.vignette).toBeNull();
+    expect(out.unread).toEqual([3]);
+    expect(isIdentityVignette({ k: [0, 0, 0, 0, 0], centerH: 0.5, centerV: 0.5 })).toBe(true);
+    expect(isIdentityVignette(null)).toBe(true);
   });
 });

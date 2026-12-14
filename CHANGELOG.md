@@ -63,11 +63,18 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 - Recap: a recap holds 60 pictures at most, and now says so — «Use the first 60 of 100» in the picker, a notice when
   an «Add» did not fit — instead of leaving the rest out silently.
 - Recap: a Nest's motion blur shows while the stage plays, not only in the exported film and when scrubbing.
+- Recap, Trips, Studio: a DNG read from its sensor — a drone's — opens the way its own file asks: the exposure it
+  states, its tone curve (the usual default where it has none) and colour that follows the contrast. That is what a
+  Mac or Lightroom show for the same file, and close to the camera's own picture; it could sit more than a stop too
+  bright or too dark before, with paler skies. Recap makes the copies it kept again.
 - Recap: a recap you come back to shows its pictures sooner. Each one is also kept small on this device: the strip
   under the stage draws from those, and the stage shows them at once while the full pictures arrive behind.
 
 ### Fixed
 
+- Develop, Recap, Trips, Studio: the vignette correction some DNGs carry as a single radial curve (a Mavic Pro, a
+  Mini 2) is read and applied with the *Gain map* step — their corners, up to 1.7 stops dark, are even again. A Mavic
+  Pro's DNG, which carries nothing else, now offers that step.
 - Recap: a recap of a whole year or longer is titled with it, not with its first month. Past 5,000
   files it reads your picks and stars first, then a sample spread over the period, and says so.
 - Recap: a Wrapped made early in the year no longer stops December from suggesting the year's.

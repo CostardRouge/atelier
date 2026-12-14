@@ -17,7 +17,7 @@
  */
 
 import { probeRaw, sensorIfd, RAW_PROBE_BYTES } from '../exif/raw-probe';
-import { describeOpcodes, isIdentityWarp, type DngOpcodes } from '../exif/dng-opcodes';
+import { describeOpcodes, isIdentityVignette, isIdentityWarp, type DngOpcodes } from '../exif/dng-opcodes';
 import { gainFieldFrom, isFlatField, maxGain, type GainField } from '../render/gain-map';
 import { describeWarp, type CameraWarp } from '../render/camera-warp';
 import { baseRung, type DevelopBase } from '../develop/develop';
@@ -75,7 +75,10 @@ export function topRung(cal: RawCalibration | null | undefined): DevelopBase {
 /** `gain map up to 5.93× · warp ×1.049`, or '' when the file asks for nothing. */
 function summarise(opcodes: DngOpcodes, gain: GainField | null, warp: CameraWarp | null, w: number, h: number): string {
   const parts: string[] = [];
-  if (gain) parts.push(`gain map up to ${maxGain(gain).toFixed(2)}×`);
+  // Said for what the file wrote: a grid, a radial fall-off (`FixVignetteRadial`), or both in one field.
+  const radial = !isIdentityVignette(opcodes.vignette);
+  const what = !opcodes.gainMaps.length ? 'vignette' : radial ? 'gain map and vignette' : 'gain map';
+  if (gain) parts.push(`${what} up to ${maxGain(gain).toFixed(2)}×`);
   const warped = warp ? describeWarp(warp, w, h) : '';
   if (warped) parts.push(`warp ${warped}`);
   if (!parts.length) return describeOpcodes(opcodes);
@@ -112,7 +115,7 @@ export async function readRawCalibration(file: File): Promise<RawCalibration | n
     const width = sensor?.width ?? 0;
     const height = sensor?.height ?? 0;
     if (opcodes && width > 0 && height > 0) {
-      const field = gainFieldFrom(opcodes.gainMaps, width, height);
+      const field = gainFieldFrom(opcodes.gainMaps, width, height, opcodes.vignette);
       const gain = field && !isFlatField(field) ? field : null;
       const warp = opcodes.warp && !isIdentityWarp(opcodes.warp) ? opcodes.warp : null;
       if (gain || warp) out = { gain, warp, width, height, summary: summarise(opcodes, gain, warp, width, height) };

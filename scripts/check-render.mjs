@@ -1654,6 +1654,11 @@ const out = await page.evaluate(async () => {
         ['high contrast + highlights −100', { ...DEFAULT_DEVELOP, base: 'gain', rawGain: 4, highlights: -100, baseCurve: { kind: 'contrast' } }],
         ['lifted shadows + exposure +0.5', { ...DEFAULT_DEVELOP, base: 'gain', rawGain: 2, exposure: 0.5, baseCurve: { kind: 'shadows' } }],
         ['auto (measured points)', { ...DEFAULT_DEVELOP, base: 'gain', rawGain: 4, baseCurve: measured }],
+        // Applied PER CHANNEL (`BaseCurve.per`): a table of its own, read for the
+        // brightest and the darkest channel before the tone table.
+        ['per channel: standard', { ...DEFAULT_DEVELOP, base: 'gain', rawGain: 4, baseCurve: { kind: 'standard', per: 'channels' } }],
+        ['per channel: measured, warm, highlights −100', { ...DEFAULT_DEVELOP, base: 'gain', rawGain: 2, temperature: 30, highlights: -100, baseCurve: { ...measured, per: 'channels' } }],
+        ['per channel: lifted shadows at gain 1', { ...DEFAULT_DEVELOP, base: 'gain', rawGain: 1, baseCurve: { kind: 'shadows', per: 'channels' } }],
       ];
       const srcAll = (x, y) => { const e = x / (HW - 1); const v = Math.pow((e + 0.055) / 1.055, 2.4); const m = mixes[Math.floor((y * mixes.length) / HH)]; return [v * m[0], v * m[1], v * m[2]]; };
       const dataAll = new Uint16Array(HW * HH * 3);
@@ -2275,7 +2280,7 @@ const hd = out.head;
   say(tn.underWhite > tn.width * 0.7 && tn.atWhite > 0, `${tn.underWhite} of ${tn.width} columns land under white with their order, and the sensor's top lands AT white (${tn.atWhite} column(s) with a channel there)`);
   say(tn.warmWrong === 0, `a warm highlight stays warm through the clip — R ≥ G ≥ B on every column (${tn.warmWrong} wrong)`);
   const bc = out.baseCurve;
-  console.log("\n  a RAW's BASE curve (base-curve.ts), carried in the head's tone table — black to two stops past white:");
+  console.log("\n  a RAW's BASE curve (base-curve.ts), in the head's tone table or, per channel, in its own — black to two stops past white:");
   for (const row of bc.rows) {
     say(row.twin <= 1.5 && row.moved > 4, `${row.name}: the GPU against the CPU twin worst ${row.twin.toFixed(2)} code(s) (allowed 1.5), and the curve moved the picture by ${row.moved} (must be past 4)`);
   }

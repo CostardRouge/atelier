@@ -26,7 +26,7 @@
  * `scripts/check-render.mjs` holds the two together.
  */
 
-import type { DngGainMap } from '../exif/dng-opcodes';
+import { isIdentityVignette, vignetteGain, type DngGainMap, type DngVignette } from '../exif/dng-opcodes';
 import { fromLinear, toLinear } from '../lut/transfer';
 
 /**
@@ -94,13 +94,20 @@ function mapFor(maps: readonly DngGainMap[], p: number): { map: DngGainMap; plan
  *
  * `width`/`height` are the pixels the OPCODE was written against — the
  * sensor's own, since its rectangle is in those — not a half-size decode's.
+ *
+ * `vignette` is the file's FixVignetteRadial, when it writes one: folded into
+ * the same field, node by node — or, for a file with no grid at all (a Mavic
+ * Pro), a field of its own (`vignetteField`).
  */
 export function gainFieldFrom(
   maps: readonly DngGainMap[],
   width: number,
   height: number,
+  vignette: DngVignette | null = null,
 ): GainField | null {
-  if (!maps.length || !(width > 0) || !(height > 0)) return null;
+  if (!(width > 0) || !(height > 0)) return null;
+  const radial = vignette && !isIdentityVignette(vignette) ? vignette : null;
+  if (!maps.length) return radial ? vignetteField(radial, width, height) : null;
   const base = maps[0];
   const rectW = base.rect.right - base.rect.left;
   const rectH = base.rect.bottom - base.rect.top;
@@ -118,14 +125,45 @@ export function gainFieldFrom(
       const u = originU + j * stepU;
       const v = originV + i * stepV;
       const at = (i * base.cols + j) * 4;
+      // The radial fall-off multiplies the grid's own gain at each node — two gains on light, in either order.
+      const fall = radial ? vignetteGain(radial, clamp01(u), clamp01(v), width, height) : 1;
       for (let c = 0; c < 3; c += 1) {
         const found = planes[c];
-        gains[at + c] = found ? sampleMap(found.map, u, v, found.plane, width, height) : 1;
+        gains[at + c] = (found ? sampleMap(found.map, u, v, found.plane, width, height) : 1) * fall;
       }
       gains[at + 3] = 1;
     }
   }
   return { cols: base.cols, rows: base.rows, gains, originU, originV, stepU, stepV };
+}
+
+/** Nodes along the long side of a field made from a radial correction alone. */
+export const VIGNETTE_FIELD_NODES = 65;
+
+/**
+ * A radial correction ALONE as a field: a grid over the whole image, its
+ * nodes about square in pixels. Read bilinearly between 65 nodes, a
+ * tenth-degree polynomial in r strays from itself by well under a thousandth
+ * of its gain.
+ */
+function vignetteField(vig: DngVignette, width: number, height: number): GainField {
+  const long = Math.max(width, height);
+  const cols = Math.max(2, Math.round(((VIGNETTE_FIELD_NODES - 1) * width) / long) + 1);
+  const rows = Math.max(2, Math.round(((VIGNETTE_FIELD_NODES - 1) * height) / long) + 1);
+  const stepU = 1 / (cols - 1);
+  const stepV = 1 / (rows - 1);
+  const gains = new Float32Array(rows * cols * 4);
+  for (let i = 0; i < rows; i += 1) {
+    for (let j = 0; j < cols; j += 1) {
+      const g = vignetteGain(vig, j * stepU, i * stepV, width, height);
+      gains.set([g, g, g, 1], (i * cols + j) * 4);
+    }
+  }
+  return { cols, rows, gains, originU: 0, originV: 0, stepU, stepV };
+}
+
+function clamp01(x: number): number {
+  return x < 0 ? 0 : x > 1 ? 1 : x;
 }
 
 /**
