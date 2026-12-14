@@ -63,6 +63,9 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 - Recap: *Add* in the Winnow picker (and *Add files*) now always puts the pictures in the recap — a picture from
   another day joins a carousel and stretches its period, a recap without a carousel fills its empty places — and says
   when one found no free place. It could do nothing, above all on a new, empty recap.
+- Recap: the strip of slides under the stage shows every slide and follows the one on screen — it stopped at twenty,
+  so a Nest of more pictures (or a month of one second a day) had slides only the arrows could reach. Slides past the
+  twenty a carousel carries have a fainter number.
 
 ## [1.16.1] - 2026-12-10 — Jet
 

@@ -8,13 +8,20 @@ import { openerRest } from '../../shared/recap/recap-opener-plan';
 import type { DeviceAliases, ResolvedRecap } from '../../shared/recap/recap-slots';
 import { useListReorder } from '../../shared/ui/use-list-reorder';
 import { movedTo } from '../../shared/ui/list-reorder';
+import { revealInScroller } from '../../shared/ui/reveal';
 
 const THUMB_W = 46;
+/** The time one frame gives the strip's painting: sixty small pages are painted over a few frames, never in one task. */
+const PAINT_BUDGET_MS = 6;
 
 /**
  * Every slide of the recap under the stage (carousel lab, A — every
  * template): each painted small by the one painter, its number the one the
- * carousel will show. A click shows it; dragging one moves it (the Reel
+ * carousel will show. ALL of them (`recapSlides`) — a Nest or a second a day
+ * has more than a carousel's twenty, and a strip cut at twenty left the rest
+ * reachable by the arrows only (his report, 2026-12-14); a slide past
+ * `carried` says in its tooltip, and by a fainter number, that a carousel
+ * stops before it. The slide shown is kept in view as the pages turn. A click shows it; dragging one moves it (the Reel
  * follows) — a mouse past a few pixels, a finger after a still hold, so a
  * finger's swipe still scrolls the strip (`use-list-reorder.ts`); the opener
  * stays first and the Sheets keep their own order; a picture dragged off the stage lands on the slide under the
@@ -27,6 +34,7 @@ export default function SlideStrip({
   layout,
   film,
   slides,
+  carried,
   sources,
   aliases,
   clipSlides,
@@ -40,6 +48,8 @@ export default function SlideStrip({
   layout: RecapLayout;
   film: FilmPlan;
   slides: readonly CarouselSlide[];
+  /** How many of them a carousel carries (Instagram's twenty): the ones after are the film's and the stills'. */
+  carried: number;
   /** Frames as they stand — the strip never seeks the stage's clips. */
   sources: PaintSources;
   aliases: DeviceAliases;
@@ -64,45 +74,69 @@ export default function SlideStrip({
   const held = reorder.held;
   const drawn = held ? [...fixed, ...movedTo(moving, (s) => s.key, held.key, held.to)] : slides;
 
-  // Painted a beat after the edits settle: twenty small pages on every keystroke would cost the stage its frames.
+  // Painted a beat after the edits settle, then a few slides a frame: sixty small pages on every keystroke — or in
+  // one task once settled — would cost the stage its frames.
   useEffect(() => {
-    const id = window.setTimeout(() => {
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
-      for (const s of slides) {
-        const c = refs.current.get(s.key);
-        if (!c) continue;
-        c.width = Math.round(THUMB_W * dpr);
-        c.height = Math.round(thumbH * dpr);
-        const g = c.getContext('2d');
-        if (!g) continue;
-        g.setTransform(1, 0, 0, 1, 0, 0);
-        if (s.kind === 'page') {
-          paintRecap(g, c.width, doc, resolved, layout, film, sources, { t: (film.pages[s.page]?.allOn ?? 0) + 0.05, page: s.page, aliases, clipSlides });
-        } else if (s.kind === 'opener') {
-          // Its last frame, as the carousel's first slide shows it.
-          if (film.opener) paintOpener(g, c.width, doc, layout, film.opener, sources, openerRest(film.opener));
-        } else {
-          g.fillStyle = '#141210';
-          g.fillRect(0, 0, c.width, c.height);
-          const pic = resolved.slots.find((x) => x.id === s.slot)?.picture;
-          const still = pic ? sources.still(pic.key) : null;
-          if (still) drawCover(g, still, { x: 0, y: 0, w: c.width, h: c.height });
-          const r = c.width * 0.16;
-          g.fillStyle = 'rgba(16,15,13,0.6)';
-          g.beginPath();
-          g.arc(c.width / 2, c.height / 2, r, 0, Math.PI * 2);
-          g.fill();
-          g.fillStyle = '#f4f0e7';
-          g.beginPath();
-          g.moveTo(c.width / 2 - r * 0.35, c.height / 2 - r * 0.5);
-          g.lineTo(c.width / 2 + r * 0.55, c.height / 2);
-          g.lineTo(c.width / 2 - r * 0.35, c.height / 2 + r * 0.5);
-          g.fill();
-        }
+    let frame = 0;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const paint = (s: CarouselSlide) => {
+      const c = refs.current.get(s.key);
+      if (!c) return;
+      c.width = Math.round(THUMB_W * dpr);
+      c.height = Math.round(thumbH * dpr);
+      const g = c.getContext('2d');
+      if (!g) return;
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      if (s.kind === 'page') {
+        paintRecap(g, c.width, doc, resolved, layout, film, sources, { t: (film.pages[s.page]?.allOn ?? 0) + 0.05, page: s.page, aliases, clipSlides });
+      } else if (s.kind === 'opener') {
+        // Its last frame, as the carousel's first slide shows it.
+        if (film.opener) paintOpener(g, c.width, doc, layout, film.opener, sources, openerRest(film.opener));
+      } else {
+        g.fillStyle = '#141210';
+        g.fillRect(0, 0, c.width, c.height);
+        const pic = resolved.slots.find((x) => x.id === s.slot)?.picture;
+        const still = pic ? sources.still(pic.key) : null;
+        if (still) drawCover(g, still, { x: 0, y: 0, w: c.width, h: c.height });
+        const r = c.width * 0.16;
+        g.fillStyle = 'rgba(16,15,13,0.6)';
+        g.beginPath();
+        g.arc(c.width / 2, c.height / 2, r, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = '#f4f0e7';
+        g.beginPath();
+        g.moveTo(c.width / 2 - r * 0.35, c.height / 2 - r * 0.5);
+        g.lineTo(c.width / 2 + r * 0.55, c.height / 2);
+        g.lineTo(c.width / 2 - r * 0.35, c.height / 2 + r * 0.5);
+        g.fill();
       }
+    };
+    let next = 0;
+    const some = () => {
+      const until = performance.now() + PAINT_BUDGET_MS;
+      // At least one a frame, whatever it cost.
+      do paint(slides[next++]);
+      while (next < slides.length && performance.now() < until);
+      if (next < slides.length) frame = requestAnimationFrame(some);
+    };
+    const id = window.setTimeout(() => {
+      if (slides.length) some();
     }, 250);
-    return () => window.clearTimeout(id);
+    return () => {
+      window.clearTimeout(id);
+      cancelAnimationFrame(frame);
+    };
   }, [doc, resolved, layout, film, slides, sources, aliases, clipSlides, version, thumbH]);
+
+  // The slide shown stays in view: the arrows, the transport and a click elsewhere turn pages the strip must follow.
+  // Its own box alone is scrolled (`reveal.ts`), and never under a row being dragged.
+  const dragging = Boolean(held);
+  useEffect(() => {
+    if (!current || dragging) return;
+    const list = reorder.listRef.current;
+    const el = [...(list?.querySelectorAll<HTMLElement>('[data-slide-key]') ?? [])].find((x) => x.dataset.slideKey === current);
+    revealInScroller(el, { block: null, inline: 'nearest', margin: THUMB_W, scroller: list });
+  }, [current, dragging, slides.length]);
 
   if (slides.length < 2) return null;
 
@@ -111,6 +145,7 @@ export default function SlideStrip({
       {drawn.map((s, i) => {
         const on = s.key === current;
         const grabs = movable && s.kind !== 'opener';
+        const past = i >= carried;
         return (
           <button
             key={s.key}
@@ -120,8 +155,9 @@ export default function SlideStrip({
             {...(grabs ? { 'data-reorder-row': s.key, ...reorder.grip(s.key, moving.indexOf(s)) } : {})}
             onClick={() => onShow(s)}
             aria-current={on}
-            aria-label={`Slide ${i + 1}${s.kind === 'clip' ? ', a clip' : s.kind === 'opener' ? ', the opener' : s.key === 'first' ? ', the first' : ''}`}
-            className={`flex-none flex flex-col items-center gap-0.5 p-0 border-0 bg-transparent cursor-pointer font-mono text-3xs tabular-nums ${on ? 'text-accent-ink' : 'text-muted'} ${held?.key === s.key ? 'relative z-10 -translate-y-1' : ''}`}
+            aria-label={`Slide ${i + 1}${s.kind === 'clip' ? ', a clip' : s.kind === 'opener' ? ', the opener' : s.key === 'first' ? ', the first' : ''}${past ? `, past the ${carried} a carousel carries` : ''}`}
+            title={past ? `In the film and the stills — a carousel carries the first ${carried} slides` : undefined}
+            className={`flex-none flex flex-col items-center gap-0.5 p-0 border-0 bg-transparent cursor-pointer font-mono text-3xs tabular-nums ${on ? 'text-accent-ink' : past ? 'text-faint' : 'text-muted'} ${held?.key === s.key ? 'relative z-10 -translate-y-1' : ''}`}
           >
             <canvas
               ref={(el) => {

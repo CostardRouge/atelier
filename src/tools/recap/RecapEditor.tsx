@@ -3,8 +3,8 @@ import { navigate } from '../../app/use-hash-route';
 import DevelopSheet from '../../shared/develop/DevelopSheet';
 import { useLutStack } from '../../shared/lut/use-lut-stack';
 import { gradeKey, type SavedGrade } from '../../shared/lut/saved-grade';
-import { cleanRecapTitle, withCleared, withPick, withPicture, withPictures, withRecap, withRoomFor, withSwap, type RecapDoc, type RecapPicture } from '../../shared/recap/recap-doc';
-import { carouselSlides, clipSlideNumbers, layoutRecap, pageOfSlot, styleRoleOfText, type CarouselSlide } from '../../shared/recap/recap-layout';
+import { MAX_SLIDES, cleanRecapTitle, withCleared, withPick, withPicture, withPictures, withRecap, withRoomFor, withSwap, type RecapDoc, type RecapPicture } from '../../shared/recap/recap-doc';
+import { clipSlideNumbers, layoutRecap, pageOfSlot, recapSlides, styleRoleOfText, type CarouselSlide } from '../../shared/recap/recap-layout';
 import SlideStrip from './SlideStrip';
 import PlacesTray from './PlacesTray';
 import SlideTray from './SlideTray';
@@ -223,7 +223,8 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
   const opener = useMemo(() => planOpener(view, resolved, aliases, tripOpener.plan), [view, resolved, aliases, tripOpener.plan]);
   const openerSlide = hasOpenerSlide(doc, opener);
   const clipSlides = useMemo(() => clipSlideNumbers(doc, resolved, layout, openerSlide), [doc, resolved, layout, openerSlide]);
-  const slides = useMemo(() => carouselSlides(doc, resolved, layout, openerSlide), [doc, resolved, layout, openerSlide]);
+  // Every slide, for the strip under the stage — a carousel carries the first twenty of them (`carouselSlides`).
+  const slides = useMemo(() => recapSlides(doc, resolved, layout, openerSlide), [doc, resolved, layout, openerSlide]);
 
   const ctx = useMemo(() => ({ client, instance, files }), [client, instance, files]);
   const shownKeys = useMemo(() => {
@@ -1238,6 +1239,7 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
       layout={layout}
       film={film}
       slides={slides}
+      carried={MAX_SLIDES}
       sources={peekSources}
       aliases={aliases}
       clipSlides={clipSlides}
