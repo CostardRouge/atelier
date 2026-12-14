@@ -151,8 +151,24 @@ export async function getPrint(key: string): Promise<Blob | null> {
   return v instanceof Blob ? v : null;
 }
 
-export function putPrint(key: string, blob: Blob): Promise<boolean> {
-  return write(PRINTS, (tx) => tx.objectStore(PRINTS).put(blob, key));
+const printWatchers = new Set<(key: string) => void>();
+
+/**
+ * Be told each time a print is kept on this device — what a tile that found
+ * nothing to show waits on (a RAW's print is made seconds after its tile is
+ * drawn). Returns the way to stop.
+ */
+export function onPrint(heard: (key: string) => void): () => void {
+  printWatchers.add(heard);
+  return () => {
+    printWatchers.delete(heard);
+  };
+}
+
+export async function putPrint(key: string, blob: Blob): Promise<boolean> {
+  const ok = await write(PRINTS, (tx) => tx.objectStore(PRINTS).put(blob, key));
+  if (ok) for (const heard of [...printWatchers]) heard(key);
+  return ok;
 }
 
 /** Which of `keys` have a print kept here. */
