@@ -372,7 +372,8 @@ off (one choice for every Develop screen, remembered by the browser; turned on,
 it opens on the middle). With **A/B** off, the picture at its fitted size
 **swipes** to the project's media before or after it, as in the Develop tool —
 a drag, a flick, a sideways trackpad sweep, or ← / → — and a page **writes**
-this media's numbers first, as Done would; the list's two ends resist. A clip
+this media's numbers first, as Done would; the list's two ends resist. Two
+**arrows** on the picture's edges page too, A/B on or off. A clip
 opens on the frame under the playhead and
 **plays there**: ▶ or Space runs it graded while the sliders move, the bar
 under it scrubs, the histogram and Auto read the frame it stops on, and where
@@ -1952,6 +1953,7 @@ to the slide before or after, as in the Develop tool — a drag, a flick, a
 sideways trackpad sweep, or ← / → — over the piece's slides that hold a
 picture, a collage entered on its first cell; a page **writes** this slide's
 numbers first, as Done would, so Cancel only takes back the slide on screen.
+Two **arrows** on the picture's edges page too, A/B on or off.
 A clip slide **plays** in the sheet — ▶ or Space, a bar to
 scrub — so a correction is judged moving; the piece behind the sheet does not
 play along. The correction bakes into the
@@ -3756,7 +3758,12 @@ files; the legal notice says so. **Develop** on a picture opens Develop's own
 sheet: its correction is the picture's, the look the whole recap's. *Apply
 to N other pictures*, in the sheet, writes the same correction onto the other
 photographs the recap shows, and a preset's ⋯ offers *Apply to all N
-pictures* — that preset on every one of them in one gesture.
+pictures* — that preset on every one of them in one gesture. The sheet
+**moves on** to the photograph before or after without closing — the two
+arrows on the picture's edges, ← / →, or a swipe with A/B off — across the
+photographs the recap shows, in its places' order and counted beside the name
+(*3 / 16*); moving on writes the picture you leave, as Done would, and the
+stage behind follows.
 
 **A RAW at full quality.** A camera RAW (a DJI `.DNG`, a Sony `.ARW`…) is
 read either from the **camera render** inside it — or, from a Winnow, its

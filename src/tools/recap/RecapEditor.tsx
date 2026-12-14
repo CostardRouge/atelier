@@ -2,7 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { navigate } from '../../app/use-hash-route';
 import DevelopSheet from '../../shared/develop/DevelopSheet';
 import type { DevelopApplyVerb } from '../../shared/develop/develop-host';
-import type { DevelopSettings } from '../../shared/develop/develop';
+import { sameDevelop, type DevelopSettings } from '../../shared/develop/develop';
+import { drawsInImg } from '../../shared/develop/stage-deck';
 import { useLutStack } from '../../shared/lut/use-lut-stack';
 import { gradeKey, type SavedGrade } from '../../shared/lut/saved-grade';
 import { MAX_SLIDES, cleanRecapTitle, withCleared, withPick, withPicture, withPictures, withRecap, withRoomFor, withSwap, type RecapDoc, type RecapPicture } from '../../shared/recap/recap-doc';
@@ -27,7 +28,7 @@ import { PAINT_FONTS, paintRecap, type Drawable, type PaintSources } from '../..
 import { DEFAULT_FRAME, isDefaultFrame, type Frame } from '../../shared/recap/recap-frame';
 import { backgroundChoices, type ClipChoice } from '../../shared/recap/recap-clips';
 import ClipDrawer from './ClipDrawer';
-import { countMax, deleteTarget, hasCarouselPictures, heldAssets, oneFolder, otherShownPhotos, shownCount, withAdded, withDevelopOn, withHandPicked, withRemoved, withSwappedFlow } from '../../shared/recap/recap-selection';
+import { countMax, deleteTarget, hasCarouselPictures, heldAssets, oneFolder, otherShownPhotos, shownCount, shownPhotoAround, withAdded, withDevelopOn, withHandPicked, withRemoved, withSwappedFlow } from '../../shared/recap/recap-selection';
 import StyleSection from './StyleSection';
 import { backgroundPicture, resolveRecap, templateDays, type DeviceAliases } from '../../shared/recap/recap-slots';
 import { todayIso } from '../../shared/roadtrip/trip-days';
@@ -57,9 +58,10 @@ import RecapStage, { sameSelection, type Selection } from './RecapStage';
 import { fillFromWinnow } from './recap-fill';
 import { pictureOfFile, pictureOfRow, printAs, sensorFileOf } from './recap-media';
 import { sensorStill } from '../../shared/develop/sensor-still';
-import { isRawPicture, materialIsAuto, pictureMaterial } from '../../shared/recap/recap-raw';
+import { isRawPicture, materialIsAuto, pictureMaterial, printKey } from '../../shared/recap/recap-raw';
 import { markRenderPrint, markSensorStill } from '../../shared/develop/sensor-still-mark';
-import { getClip, getValue, putThumb, setValue } from './recap-store';
+import { getClip, getPrint, getValue, putThumb, setValue } from './recap-store';
+import { useDeckStills } from './use-deck-stills';
 import { gradedCopy, useRecapPictures } from './use-recap-pictures';
 import { decodePhoto } from '../../shared/media/photo-frame';
 import { useRecapCommands } from './use-recap-commands';
@@ -784,24 +786,29 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
   const developPic = developing ? doc.pictures.find((p) => p.key === developing) : null;
   // What the sheet's picture is read from: the picture's own material — its card's menu, and the sheet's chip.
   const developMaterial = developPic ? pictureMaterial(developPic, doc) : 'render';
-  const [developFile, setDevelopFile] = useState<File | null>(null);
+  // The file the sheet works on, named with its picture: the sheet PAGES (its deck, below), and the render right after a
+  // page still holds the picture before — its file must never reach the next one's sheet, not for a frame.
+  const [developRead, setDevelopRead] = useState<{ key: string; file: File } | null>(null);
+  // Another picture starts from nothing (or from its file in hand, at once); another MATERIAL of the same one keeps the
+  // picture on screen while it is read.
+  const developFile =
+    developRead && developRead.key === developing ? developRead.file : ((developing && developMaterial === 'render' ? files.get(developing) : null) ?? null);
   // A material being read (a sensor: the original fetched, then decoded), and one that could not be.
   const [developReading, setDevelopReading] = useState(false);
   const [developShort, setDevelopShort] = useState(false);
-  const developFor = useRef<string | null>(null);
   useEffect(() => {
     let alive = true;
-    // Another picture starts from nothing; another MATERIAL of the same one keeps the picture on screen while it is read.
-    if (developFor.current !== developing) setDevelopFile(null);
-    developFor.current = developing;
     setDevelopShort(false);
     setDevelopReading(false);
-    if (!developPic) return;
+    if (!developPic) {
+      setDevelopRead(null);
+      return;
+    }
     const pic = developPic;
     // On its sensor a RAW is developed on its sensor's print — the file in hand would give the sheet its embedded render.
     const local = developMaterial === 'render' ? files.get(pic.key) : undefined;
     if (local) {
-      setDevelopFile(local);
+      setDevelopRead({ key: pic.key, file: local });
       return;
     }
     setDevelopReading(true);
@@ -819,7 +826,7 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
         else if (isRawPicture(pic)) markRenderPrint(file, { of: pic.name, via: 'render' });
         // A sensor asked for and not reached: the render's print is shown, and the sheet says so.
         setDevelopShort(print.material !== developMaterial);
-        setDevelopFile(file);
+        setDevelopRead({ key: pic.key, file });
       });
     return () => {
       alive = false;
@@ -845,6 +852,24 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
       },
     ];
   }, [developOthers, change]);
+
+  // The sheet PAGES among the photographs the recap shows (his ask, 2026-12-14: «aware of the siblings», arrows) — the
+  // batch verb's own list and order, so «3 / 16» counts what «all 16» writes to.
+  const developAround = useMemo(() => (developing ? shownPhotoAround(resolved, developing) : null), [resolved, developing]);
+  // A neighbour's still: its kept print, else its file of this visit when an `<img>` draws it — never a fetch.
+  const deckStill = useDeckStills([developAround?.previous ?? null, developAround ? developing : null, developAround?.next ?? null], async (key) => {
+    const pic = doc.pictures.find((p) => p.key === key);
+    if (!pic) return null;
+    const kept = (pictureMaterial(pic, doc) === 'sensor' ? await getPrint(printKey(key, 'sensor')) : null) ?? (await getPrint(key));
+    if (kept) return new File([kept], `${pic.name.replace(/\.[^.]+$/, '')}.jpg`, { type: 'image/jpeg' });
+    const local = files.get(key);
+    return local && drawsInImg(local) ? local : null;
+  });
+
+  const deckPicture = (key: string | null) => {
+    const pic = key ? doc.pictures.find((p) => p.key === key) : null;
+    return pic ? { id: pic.key, name: pic.name, file: deckStill(pic.key) } : null;
+  };
 
   const lookOf = (): SavedGrade | null => {
     const layers = stack.toSaved();
@@ -1417,6 +1442,33 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
           }
           note={developShort ? `Its sensor could not be read${developPic.origin === 'winnow' ? ' — the original is out of reach' : ' — its file is not in hand in this visit'}: this is still its ${developPic.origin === 'winnow' ? 'proxy' : 'camera render'}.` : null}
           applyTo={developApplyTo}
+          deck={
+            developAround
+              ? {
+                  // The still its slot showed first, so a page lands with no seam; the sheet's own file once there is no other.
+                  current: { id: developPic.key, name: developPic.name, file: deckStill(developPic.key) ?? developFile },
+                  previous: deckPicture(developAround.previous),
+                  next: deckPicture(developAround.next),
+                  at: developAround,
+                  // A page writes as Done does — this picture's numbers and the recap's look — and the sheet stays open
+                  // on the one beside; the stage behind follows, so closing leaves its cell selected.
+                  onStep: (dir, develop) => {
+                    const to = dir < 0 ? developAround.previous : developAround.next;
+                    if (!to) return;
+                    const look = lookOf();
+                    const key = developPic.key;
+                    restored.current = gradeKey(look);
+                    // Paging across untouched pictures writes nothing: no undo step per arrow.
+                    if (!sameDevelop(develop, developPic.develop ?? null) || gradeKey(look) !== lookKey) {
+                      change((d) => withRecap(withPicture(d, key, { develop }), { look }));
+                    }
+                    setDeveloping(to);
+                    const cell = resolved.slots.find((s) => s.picture?.key === to);
+                    if (cell) select({ kind: 'cell', id: cell.id });
+                  },
+                }
+              : null
+          }
           footerHint="writes to this picture; the look to the whole recap"
           onDone={(develop) => {
             const look = lookOf();

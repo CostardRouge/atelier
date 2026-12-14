@@ -39,6 +39,11 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 - Recap: in Develop's sheet, the chip that says what a RAW is read from is the menu that changes it — its proxy (or
   camera render) or its sensor — as on the picture's card. The sheet stays open and your sliders stay; while a sensor
   is read the picture before stays on screen.
+- Recap: Develop's sheet moves to the photograph before or after without closing — two arrows on the picture's
+  edges, ← / →, or a swipe with A/B off — across the photographs the recap shows, counted beside the name («3 / 16»).
+  Moving on keeps what you set on the picture you leave, as Done would; the stage behind follows.
+- Trips, Studio: Develop's sheet, which already moved to the next slide or media by a swipe or ← / →, shows the same
+  two arrows on the picture's edges.
 - Winnow picker: *Search further* at the foot of a description's results (« bird ») asks Winnow for the next 200
   closest, as many times as you like, when the first answer is not enough.
 

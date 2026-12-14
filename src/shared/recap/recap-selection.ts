@@ -375,6 +375,30 @@ export function otherShownPhotos(resolved: ResolvedRecap, except: string | null 
   return [...seen];
 }
 
+/** Where a photograph stands among the ones a recap shows, and the two beside it. */
+export interface ShownAround {
+  /** Its rank among the shown photographs, from 0. */
+  index: number;
+  count: number;
+  previous: string | null;
+  next: string | null;
+}
+
+/**
+ * The photographs either side of `key` among the ones the recap SHOWS — what
+ * Develop's sheet pages to (its arrows, ←/→ and a swipe; his ask, 2026-12-14).
+ * `otherShownPhotos`'s list and order: each photograph once, in the places'
+ * order, never a clip nor the pool — so «3 / 16» counts what the batch verb's
+ * «all 16» writes to. No wrap: the first has no previous, as the slide strip
+ * has no slide before its first. Null for a picture the recap does not show.
+ */
+export function shownPhotoAround(resolved: ResolvedRecap, key: string): ShownAround | null {
+  const keys = otherShownPhotos(resolved);
+  const index = keys.indexOf(key);
+  if (index < 0) return null;
+  return { index, count: keys.length, previous: keys[index - 1] ?? null, next: keys[index + 1] ?? null };
+}
+
 /**
  * `develop` written onto each picture of `keys`, each as its own copy — the
  * recap's look stays the recap's. Blank numbers store «as shot» (null), as

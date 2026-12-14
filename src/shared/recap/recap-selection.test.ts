@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRecapDoc, readRecapDoc, withPictures, withRecap, type RecapPicture } from './recap-doc';
 import { carouselReport } from './recap-carousel';
-import { carouselCount, countMax, deleteTarget, flowKeys, heldAssets, oneFolder, otherShownPhotos, withDevelopOn, withHandPicked, replaceCandidates, shownCount, withAdded, withCount, withJoined, withPlaced, withMovedFlow, withRemoved, withReplaced, withRestored, withRuleAgain, withSwappedFlow } from './recap-selection';
+import { carouselCount, countMax, deleteTarget, flowKeys, heldAssets, oneFolder, otherShownPhotos, shownPhotoAround, withDevelopOn, withHandPicked, replaceCandidates, shownCount, withAdded, withCount, withJoined, withPlaced, withMovedFlow, withRemoved, withReplaced, withRestored, withRuleAgain, withSwappedFlow } from './recap-selection';
 import { resolveRecap } from './recap-slots';
 import { DEFAULT_DEVELOP } from '../develop/develop';
 
@@ -325,6 +325,19 @@ describe('a develop spread from the sheet', () => {
     expect(flowKeys(r)).toEqual(['p0', 'p1', 'p12', 'p2', 'p3']);
     expect(otherShownPhotos(r, 'p1')).toEqual(['p0', 'p2', 'p3']);
     expect(otherShownPhotos(r)).toEqual(['p0', 'p1', 'p2', 'p3']);
+  });
+
+  it('names the photographs either side of the open one, in the places’ order, with no wrap', () => {
+    const pics = Array.from({ length: 14 }, (_, i) => pic(i, i === 12 ? { kind: 'video' } : {}));
+    const doc = withRecap(dump(pics, 5), { carousel: { ...dump(pics, 5).carousel, chosen: ['p0', 'p1', 'p12', 'p2', 'p3'] } });
+    const r = resolveRecap(doc);
+    expect(shownPhotoAround(r, 'p0')).toEqual({ index: 0, count: 4, previous: null, next: 'p1' });
+    // The clip between them is stepped over: the sheet pages photographs.
+    expect(shownPhotoAround(r, 'p1')).toEqual({ index: 1, count: 4, previous: 'p0', next: 'p2' });
+    expect(shownPhotoAround(r, 'p3')).toEqual({ index: 3, count: 4, previous: 'p2', next: null });
+    // A clip, and a picture of the pool the recap does not show, stand nowhere.
+    expect(shownPhotoAround(r, 'p12')).toBeNull();
+    expect(shownPhotoAround(r, 'p9')).toBeNull();
   });
 
   it('writes each its own copy in one step, blank numbers as «as shot», and leaves the rest of the picture alone', () => {
