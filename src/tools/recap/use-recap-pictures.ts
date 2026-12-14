@@ -93,6 +93,8 @@ export function useRecapPictures(doc: RecapDoc, keys: readonly string[], ctx: Pr
     if (!todo.length) return;
     todo.forEach((k) => asked.current.add(k));
     setLoading((n) => n + todo.length);
+    // What this run counted «on the way» and has not reported yet.
+    let pending = todo.length;
     let next = 0;
     const one = async (key: string) => {
       const pic = byKeyRef.current.get(key);
@@ -111,6 +113,7 @@ export function useRecapPictures(doc: RecapDoc, keys: readonly string[], ctx: Pr
         ok = false;
       }
       if (!alive) return;
+      pending -= 1;
       if (!ok) asked.current.delete(key);
       setMissing((m) => (ok ? m.filter((x) => x !== key) : m.includes(key) ? m : [...m, key]));
       setLoading((n) => Math.max(0, n - 1));
@@ -122,6 +125,10 @@ export function useRecapPictures(doc: RecapDoc, keys: readonly string[], ctx: Pr
     void Promise.all(Array.from({ length: Math.min(4, todo.length) }, worker));
     return () => {
       alive = false;
+      // A run cut mid-flight (a Winnow arriving, a material changed, a dev double mount) reports nothing more:
+      // its share of the count is taken back here, else «N pictures on the way» stayed under the stage for good.
+      const cut = pending;
+      if (cut > 0) setLoading((n) => Math.max(0, n - cut));
       // What was asked and not landed is asked again by the next run.
       for (const k of todo) if (!bitmaps.current.has(k)) asked.current.delete(k);
     };
