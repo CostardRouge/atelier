@@ -33,6 +33,9 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
   for every template: what it draws from, what it leaves out, what it prefers. Month, Week, On this day and One second
   a day follow it too. A recap you already made keeps its pictures until you press *Use this rule for them too*.
 - Recap: the window that makes a recap says the rule in one line.
+- Recap: Develop's sheet has *Apply to N other pictures* — the correction on screen written onto every other
+  photograph the recap shows — and each preset's ⋯ menu has *Apply to all N pictures*, which puts that preset on all
+  of them at once. One undo takes a batch back.
 - Recap: in Develop's sheet, the chip that says what a RAW is read from is the menu that changes it — its proxy (or
   camera render) or its sensor — as on the picture's card. The sheet stays open and your sliders stay; while a sensor
   is read the picture before stays on screen.

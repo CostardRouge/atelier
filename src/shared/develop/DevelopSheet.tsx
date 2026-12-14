@@ -576,6 +576,7 @@ function DevelopSheetBody({
               onApply={draft.setDraft}
               onTold={tell}
               onNaming={setNaming}
+              spread={applyTo}
             />
             <DevelopWhiteBalance
               value={draft.draft}

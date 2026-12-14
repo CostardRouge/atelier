@@ -3753,7 +3753,10 @@ the period, says so, and the numbers it writes count what was read;
 from this device — never uploaded. The copy a cell draws (a JPEG of at most
 2048 px) is kept on this device, so a recap reopens and exports without its
 files; the legal notice says so. **Develop** on a picture opens Develop's own
-sheet: its correction is the picture's, the look the whole recap's.
+sheet: its correction is the picture's, the look the whole recap's. *Apply
+to N other pictures*, in the sheet, writes the same correction onto the other
+photographs the recap shows, and a preset's ⋯ offers *Apply to all N
+pictures* — that preset on every one of them in one gesture.
 
 **A RAW at full quality.** A camera RAW (a DJI `.DNG`, a Sony `.ARW`…) is
 read either from the **camera render** inside it — or, from a Winnow, its

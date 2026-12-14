@@ -13,6 +13,7 @@ import { MAX_HIGHLIGHTS, carouselPool, carouselReport, factsOf, rankByRules, typ
 import { looksAlike } from '../sources/winnow/picture-rules';
 import { byTime, resolveRecap, type RecapSlot, type ResolvedRecap } from './recap-slots';
 import type { RecapPage } from './recap-layout';
+import { isBlankDevelop, type DevelopSettings } from '../develop/develop';
 
 /** The carousel's pictures as the person sees them: its flow places' pictures, by key, in their places' order. */
 export function flowKeys(resolved: ResolvedRecap): string[] {
@@ -354,4 +355,41 @@ export function withAdded(doc: RecapDoc, keys: readonly string[], now: number = 
 export function shownCount(doc: RecapDoc, keys: readonly string[]): number {
   const shown = new Set(resolveRecap(doc).slots.flatMap((s) => (s.picture ? [s.picture.key] : [])));
   return new Set(keys.filter((k) => shown.has(k))).size;
+}
+
+// ---- a develop spread from the sheet --------------------------------------------------
+
+/**
+ * The photographs a recap SHOWS other than `except` — what Develop's sheet
+ * spreads its numbers to («Apply to N other pictures», his ask on a Nest,
+ * 2026-12-14): each once, in the places' order. Never a clip (drawn ungraded)
+ * and never the pool: a month's pool is the whole month, and a develop
+ * written on two thousand pictures nobody sees is not what the verb says.
+ */
+export function otherShownPhotos(resolved: ResolvedRecap, except: string | null = null): string[] {
+  const seen = new Set<string>();
+  for (const s of resolved.slots) {
+    const p = s.picture;
+    if (p && p.kind === 'photo' && p.key !== except) seen.add(p.key);
+  }
+  return [...seen];
+}
+
+/**
+ * `develop` written onto each picture of `keys`, each as its own copy — the
+ * recap's look stays the recap's. Blank numbers store «as shot» (null), as
+ * the sheet's Done does. A picture's material (render · sensor), frame and
+ * place are its own and stay. One step for the editor's undo.
+ */
+export function withDevelopOn(doc: RecapDoc, keys: readonly string[], develop: DevelopSettings | null, now: number = Date.now()): RecapDoc {
+  const on = new Set(keys);
+  if (!on.size) return doc;
+  const blank = !develop || isBlankDevelop(develop);
+  let hit = false;
+  const pictures = doc.pictures.map((p) => {
+    if (!on.has(p.key) || p.kind !== 'photo') return p;
+    hit = true;
+    return { ...p, develop: blank ? null : { ...develop } };
+  });
+  return hit ? withRecap(doc, { pictures }, now) : doc;
 }

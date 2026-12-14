@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { navigate } from '../../app/use-hash-route';
 import DevelopSheet from '../../shared/develop/DevelopSheet';
+import type { DevelopApplyVerb } from '../../shared/develop/develop-host';
+import type { DevelopSettings } from '../../shared/develop/develop';
 import { useLutStack } from '../../shared/lut/use-lut-stack';
 import { gradeKey, type SavedGrade } from '../../shared/lut/saved-grade';
 import { MAX_SLIDES, cleanRecapTitle, withCleared, withPick, withPicture, withPictures, withRecap, withRoomFor, withSwap, type RecapDoc, type RecapPicture } from '../../shared/recap/recap-doc';
@@ -25,7 +27,7 @@ import { PAINT_FONTS, paintRecap, type Drawable, type PaintSources } from '../..
 import { DEFAULT_FRAME, isDefaultFrame, type Frame } from '../../shared/recap/recap-frame';
 import { backgroundChoices, type ClipChoice } from '../../shared/recap/recap-clips';
 import ClipDrawer from './ClipDrawer';
-import { countMax, deleteTarget, hasCarouselPictures, heldAssets, oneFolder, shownCount, withAdded, withHandPicked, withRemoved, withSwappedFlow } from '../../shared/recap/recap-selection';
+import { countMax, deleteTarget, hasCarouselPictures, heldAssets, oneFolder, otherShownPhotos, shownCount, withAdded, withDevelopOn, withHandPicked, withRemoved, withSwappedFlow } from '../../shared/recap/recap-selection';
 import StyleSection from './StyleSection';
 import { backgroundPicture, resolveRecap, templateDays, type DeviceAliases } from '../../shared/recap/recap-slots';
 import { todayIso } from '../../shared/roadtrip/trip-days';
@@ -827,6 +829,23 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
     if (developPic) stack.setDevelop(developPic.develop ?? null);
   }, [developing]);
 
+  // The sheet's batch verb (his ask on a Nest, 2026-12-14): its numbers — or a preset, from the preset's own row —
+  // onto the other photographs the recap SHOWS, each its own copy, now; Done still writes the open one.
+  const developOthers = useMemo(() => (developing ? otherShownPhotos(resolved, developing) : []), [resolved, developing]);
+  const developApplyTo = useMemo<DevelopApplyVerb[]>(() => {
+    const n = developOthers.length;
+    if (!n) return [];
+    return [
+      {
+        id: 'recap',
+        label: `Apply to ${n} other picture${n === 1 ? '' : 's'}`,
+        all: `Apply to all ${n + 1} pictures`,
+        hint: 'the other photographs this recap shows',
+        run: (settings: DevelopSettings) => change((d) => withDevelopOn(d, developOthers, settings)),
+      },
+    ];
+  }, [developOthers, change]);
+
   const lookOf = (): SavedGrade | null => {
     const layers = stack.toSaved();
     return layers.length || stack.film ? { layers, output: stack.output, film: stack.film } : null;
@@ -1397,6 +1416,7 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
               : null
           }
           note={developShort ? `Its sensor could not be read${developPic.origin === 'winnow' ? ' — the original is out of reach' : ' — its file is not in hand in this visit'}: this is still its ${developPic.origin === 'winnow' ? 'proxy' : 'camera render'}.` : null}
+          applyTo={developApplyTo}
           footerHint="writes to this picture; the look to the whole recap"
           onDone={(develop) => {
             const look = lookOf();
