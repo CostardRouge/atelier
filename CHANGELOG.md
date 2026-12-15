@@ -9,6 +9,15 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 
 ## [Unreleased]
 
+### Added
+
+- Develop: an iPhone's photograph (a Display P3 JPEG or HEIC) keeps its colours — shown in P3 on a P3 screen and
+  delivered in P3 when the export asks. Pictures you developed before stay as they were.
+
+### Fixed
+
+- A HEIC opened in Chrome or Firefox is no longer drawn duller than it is: its Display P3 colours are read as such.
+
 ## [1.17.0] - 2026-12-15 — Kaolin
 
 ### Added
@@ -19,8 +28,6 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 - Develop: a RAW put on its sensor is developed in Display P3, and on a Mac, an iPhone or an iPad the stage shows it
   so — the colours past sRGB that a Mac's own viewer shows. On an sRGB screen nothing changes. *Colour space* in the
   picture's menu switches it back to sRGB; pictures developed before keep sRGB until switched.
-- Develop: an iPhone's photograph (a Display P3 JPEG or HEIC) keeps its colours — shown in P3 on a P3 screen and
-  delivered in P3 when the export asks. Pictures you developed before stay as they were.
 - Sources: signed in with Sésame, your connections follow you — a new phone or computer lists the Winnows you
   connected elsewhere, and knows your Postiz's address, account and rhythm; you only sign in to it again. Tokens and
   keys are never put in your storage.
@@ -110,7 +117,6 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 
 ### Fixed
 
-- A HEIC opened in Chrome or Firefox is no longer drawn duller than it is: its Display P3 colours are read as such.
 - Develop, Recap, Trips, Studio: the vignette correction some DNGs carry as a single radial curve (a Mavic Pro, a
   Mini 2) is read and applied with the *Gain map* step — their corners, up to 1.7 stops dark, are even again. A Mavic
   Pro's DNG, which carries nothing else, now offers that step.

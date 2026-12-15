@@ -37,7 +37,6 @@ import {
   gamutOf,
   developLines,
   isBlankDevelop,
-  isRawDevelop,
   withGamut,
   profilePending,
   signed,
