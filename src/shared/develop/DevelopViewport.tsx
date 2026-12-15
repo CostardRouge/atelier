@@ -1,3 +1,4 @@
+import { canvasKey } from '../colour/canvas-gamut';
 import { useCallback, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { AnchoredMenu } from '../ui/OverflowMenu';
 import { describeDevelop, type DevelopSettings } from './develop';
@@ -393,7 +394,10 @@ export default function DevelopViewport({
             style={{ transform: view.transform }}
           />
         )}
+        {/* Keyed on the stage's gamut: a canvas has one context for life, so a
+            wide picture after an sRGB one is another element (`canvas-gamut.ts`). */}
         <canvas
+          key={`stage-${canvasKey(picture.gamut)}`}
           ref={picture.canvasRef}
           className="absolute inset-0 w-full h-full object-contain"
           style={{
@@ -411,6 +415,7 @@ export default function DevelopViewport({
             transform as the stage, cut at the divider by a clip — a drag of
             the divider moves the clip and draws nothing (`wipe-clip.ts`). */}
         <canvas
+          key={`before-${canvasKey(picture.gamut)}`}
           ref={picture.beforeCanvasRef}
           className="absolute inset-0 w-full h-full object-contain pointer-events-none"
           style={{
@@ -426,6 +431,7 @@ export default function DevelopViewport({
             stage while the view is past the stage's 1:1. Sized 0 and drawing
             nothing when it is not (`use-develop-picture.ts`, «the loupe»). */}
         <canvas
+          key={`loupe-${canvasKey(picture.gamut)}`}
           ref={picture.loupe.canvasRef}
           className="absolute inset-0 w-full h-full pointer-events-none"
           aria-hidden="true"

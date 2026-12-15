@@ -31,6 +31,7 @@
 
 import { isDefaultDevelop, isRawDevelop, type DevelopSettings } from './develop';
 import { openingBaseCurve } from './base-curve';
+import { openingGamut } from './raw-choice';
 import { PROFILE_PENDING } from '../raw/dng-color';
 import { isClipName } from '../library/assets';
 import type { Rendition } from '../media/renditions';
@@ -126,7 +127,7 @@ export function ontoRollSensor(
 ): DevelopSettings | null {
   if (!develop || !fromSensor || isRawDevelop(develop) || rollChoiceFor(choice, target).choice !== 'sensor') return develop;
   // The camera profile with the gain, at the next metering (`camera-profiles.md`).
-  return { ...develop, base: 'gain', rawGain: null, rawProfile: PROFILE_PENDING, baseCurve: openingBaseCurve(develop.baseCurve) };
+  return { ...develop, base: 'gain', rawGain: null, rawProfile: PROFILE_PENDING, baseCurve: openingBaseCurve(develop.baseCurve), ...openingGamut() };
 }
 
 export interface RollAnswer {

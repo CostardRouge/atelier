@@ -2501,7 +2501,9 @@ you switch it, so nothing you stored moves). Such a picture is decoded into
 P3 — the sensor's colours are clipped at P3's edge instead of sRGB's —,
 developed in P3, and written as a JPEG or a 16-bit PNG carrying the Display P3
 profile, which a colour-managed viewer draws right and an sRGB screen still
-shows. Every other picture of the run leaves sRGB, as it is, and the run says
+shows. On a Mac, an iPhone or an iPad the stage itself draws such a picture
+in P3 (its chip ends in `· P3`); on an sRGB screen it is exactly the sRGB
+picture it always was. Every other picture of the run leaves sRGB, as it is, and the run says
 how many of each (`2 of 5 left in Display P3`). A look is authored for
 Rec.709 and answers in it: at full strength the picture under it is sRGB, at
 40 % it keeps the rest of its wide colour. Not in this pass: an Ultra HDR

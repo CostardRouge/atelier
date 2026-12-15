@@ -14,6 +14,9 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 - Develop: *Deliver Display P3* in the Export tab's new **Colour space** section. A picture developed on its RAW in
   Display P3 leaves as a P3 file — the reds, greens and oranges sRGB cannot hold are kept, and the file carries the
   Display P3 profile. Every other picture leaves sRGB as before, and the run says how many of each. Off by default.
+- Develop: a RAW put on its sensor is developed in Display P3, and on a Mac, an iPhone or an iPad the stage shows it
+  so — the colours past sRGB that a Mac's own viewer shows. On an sRGB screen nothing changes. *Colour space* in the
+  picture's menu switches it back to sRGB; pictures developed before keep sRGB until switched.
 - Sources: signed in with Sésame, your connections follow you — a new phone or computer lists the Winnows you
   connected elsewhere, and knows your Postiz's address, account and rhythm; you only sign in to it again. Tokens and
   keys are never put in your storage.

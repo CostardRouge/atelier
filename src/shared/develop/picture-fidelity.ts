@@ -15,6 +15,7 @@
  * what moved it out of the piece editor (the `StylePanel` rule).
  */
 
+import type { GamutChoice } from '../colour/gamut';
 import { captureFileType, classifyPart, isClipName, isRawImage } from '../library/assets';
 import { baseRung, type DevelopBase } from './develop';
 import { imageTypeLabel } from '../media/image-meta';
@@ -111,14 +112,28 @@ function sizeClause(pixels: FidelityPixels | null | undefined): string {
  * picture says so, the chip in two words and the note in one sentence: the
  * picture's own bits are not the whole story when every step after the first
  * rounds them again. Absent or `float16`, nothing is added.
+ *
+ * `gamut` is the one the STAGE draws the picture in (`renderGamut`,
+ * `docs/display-p3.md`): Display P3 is said — two letters on the chip, a
+ * clause in the note — because it is the one thing about the picture the
+ * eye cannot check on an sRGB screen and should not have to guess on a P3
+ * one. Absent or sRGB, nothing is added.
  */
 export function pictureFidelity(
   file: File | null,
   base: DevelopBase | null | undefined = null,
   pixels: FidelityPixels | null = null,
   gpu: RenderPrecision | null = null,
+  gamut: GamutChoice = null,
 ): PictureFidelity {
-  const own = fidelityOf(file, base, pixels);
+  const narrow = fidelityOf(file, base, pixels);
+  const own: PictureFidelity =
+    gamut === 'p3' && narrow.chip
+      ? {
+          chip: `${narrow.chip} · P3`,
+          note: `${narrow.note ? `${narrow.note}. ` : ''}Drawn in Display P3 on this screen: the colours the sensor saw past sRGB are shown, and an export asked for Display P3 keeps them`,
+        }
+      : narrow;
   if (gpu !== 'byte' || !own.chip) return own;
   return {
     chip: `${own.chip} · 8-bit GPU`,

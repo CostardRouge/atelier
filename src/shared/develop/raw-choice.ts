@@ -27,6 +27,7 @@
 
 import { openingBaseCurve } from './base-curve';
 import { DEFAULT_DEVELOP, isRawDevelop, withoutBase, type DevelopSettings } from './develop';
+import type { Gamut } from '../colour/gamut';
 
 export type RawMaterial = 'render' | 'sensor';
 
@@ -79,7 +80,22 @@ export function materialOf(own: RawMaterial | undefined | null, doc: RawMaterial
  */
 export function openOnSensor(own: DevelopSettings | null | undefined): DevelopSettings {
   const from = own ?? DEFAULT_DEVELOP;
-  return { ...from, base: 'gain', rawGain: null, baseCurve: openingBaseCurve(from.baseCurve) };
+  return { ...from, base: 'gain', rawGain: null, baseCurve: openingBaseCurve(from.baseCurve), ...openingGamut() };
+}
+
+/**
+ * The working gamut a picture NEWLY on its sensor is given (`docs/display-p3.md`,
+ * his call 1): Display P3 — what a Mac draws a RAW in, and the gap he
+ * reported. One constant, so the other answer is one word: `null` opens every
+ * new picture in sRGB and leaves P3 to the base menu's switch. It is only the
+ * picture's WORKING space: a render is wide only where its destination takes
+ * it (`renderGamut`), so an sRGB screen and an sRGB export see no difference.
+ */
+export const OPENING_GAMUT: Gamut | null = 'p3';
+
+/** That gamut as the develop's field — spread into the develop a picture goes on its sensor with; nothing for sRGB. */
+export function openingGamut(): Pick<DevelopSettings, 'gamut'> {
+  return OPENING_GAMUT ? { gamut: OPENING_GAMUT } : {};
 }
 
 // ---- a develop made on the sensor, taken by a host --------------------------------

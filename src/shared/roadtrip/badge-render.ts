@@ -63,6 +63,12 @@ export interface BadgeSource {
    */
   gpu?: HalfImage;
   /**
+   * The gamut `gpu`'s codes are in when it is not sRGB (`RawDecoded.gamut`,
+   * `docs/display-p3.md`): a grader draws it only through a cube of the same
+   * gamut. Absent everywhere but a RAW decoded into Display P3.
+   */
+  gamut?: 'p3' | null;
+  /**
    * The picture's OWN upright size, when it was decoded smaller than it is
    * (`still-decode.ts`): a stage works on a bounded copy, and the exports, the
    * framing's headroom and the *Delivers* row still size from the file.

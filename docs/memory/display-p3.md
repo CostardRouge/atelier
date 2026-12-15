@@ -117,3 +117,33 @@ SAME gamut to its bake and to its decode (`cube.gamut` is the one to read back),
 (`layersInGamut`), and makes its canvases `display-p3`. `auto-develop.ts`'s clip check runs on sRGB bytes and strips
 the field itself (`withGamut(d, null)`); `layerCube` is the one bake that reads `gamutOf(develop)`, because a
 layer's develop only ever carries a gamut its host gave it.
+
+## The Develop stage is wide only on a P3 screen, for a picture whose working gamut is P3 (2026-12-15)
+
+**Decision**: `PictureWorkbench` decides ONE thing, `stageGamut = renderGamut(onSensor ? gamutOf(develop) : null,
+useDisplayP3())`, and bakes every cube it hands the stage in it (its `composeWith` wraps the stack's with the gamut:
+the draft, the split's before, the HDR preview's darker render). `useDevelopPicture` reads the gamut OFF THE CUBE
+(`rawGamut = cube?.gamut`) — the sensor's decode and the loupe's ask for it, the as-shot canvas and the three picture
+canvases are made in it (`context2dIn`), and `DevelopViewport` KEYS those three canvases on it (`canvasKey`): a
+canvas has one 2D context for life, so a change of gamut must be a new element. `graderFrom` refuses a half-float
+source whose gamut is not the cube's (`BadgeSource.gamut`: for the beat before the new decode lands the stage draws
+as shot), widens the layers (`layersInGamut`) and swaps a look in place only within one gamut (`sameGamut`). The held
+copy of a wide grader is a P3 surface (`held-grader.ts`'s `rasterCopier`) — an sRGB copy would clip the stage from
+its second paint on. **New openings are wide**: `OPENING_GAMUT = 'p3'` (`raw-choice.ts`, his call 1, one word to
+flip) rides `openOnSensor`, `ontoRollSensor`, the roll's following base (`develop-now.ts`) and the base menu's climb;
+a stored develop keeps its own (none = sRGB) and leaving the sensor clears it. *Colour space · sRGB · Display P3* is a
+row of the base menu (`DevelopGamutRow.tsx`), and the fidelity chip ends in `· P3` while the stage draws wide.
+
+**Measured, the real Develop tool driven headless over FC7303 `DJI_0765.DNG`** (roll on the sensor by the base menu,
+then `develop.set` saturation 55 …): on an sRGB display (`--force-color-profile=srgb`) the stage canvas hashes
+`85c616f1…` opened and `0b5b7532…` developed — the SAME bytes as the branch's base — while the stored develop says
+`gamut: 'p3'`; on a forced P3 display (`--force-color-profile=display-p3-d65`, `(color-gamut: p3)` true) the canvas
+is `display-p3`, the chip says `· P3`, 1.7 % of the developed frame lies past sRGB, and *Colour space · sRGB* puts it
+back on an sRGB canvas with the field cleared. `check-perf develop-drag` stage digest `f6cbb4d5` on both trees
+(the throttled base once read a stage not yet painted: read the unthrottled digest); its budgets are red here before
+and after alike (SwiftShader, `performance.md`). **Trap**: the gain is metered on the plane decoded, so a picture
+first opened on a P3 screen stores 1.51 where an sRGB one stores 1.462 — and keeps it on either screen after.
+
+**Not wide yet** (`docs/display-p3.md` §5, 8–9): the sensor still outside Develop (Recap, Trips, the Studio) and an
+8-bit P3 still (a phone's HEIC) in Develop — their decodes are sRGB; the browser clips a P3 JPEG on upload into an
+sRGB grader as it always did.

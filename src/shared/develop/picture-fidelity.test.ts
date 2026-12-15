@@ -86,6 +86,18 @@ describe('pictureFidelity', () => {
     expect(f.note).toContain('8064 × 4536 · 36.6 MP');
   });
 
+  it('says Display P3 when the stage draws the picture in it, and nothing for sRGB', () => {
+    const wide = pictureFidelity(file('DJI_0101.DNG', ''), 'gain', { width: 8064, height: 4536 }, 'float16', 'p3');
+    expect(wide.chip).toBe('RAW · 16-bit linear · 8064 × 4536 · P3');
+    expect(wide.note).toContain('Drawn in Display P3 on this screen');
+    expect(pictureFidelity(file('DJI_0101.DNG', ''), 'gain', { width: 8064, height: 4536 }, 'float16', null)).toEqual(
+      pictureFidelity(file('DJI_0101.DNG', ''), 'gain', { width: 8064, height: 4536 }),
+    );
+    // Before the GPU's own clause, which stays last.
+    expect(pictureFidelity(file('DJI_0101.DNG', ''), 'gain', null, 'byte', 'p3').chip).toBe('RAW · 16-bit linear · P3 · 8-bit GPU');
+    expect(pictureFidelity(null, null, null, null, 'p3')).toEqual({ chip: null, note: null });
+  });
+
   it('says so when this GPU fell to 8 bits, on every picture, and only then', () => {
     const raw = pictureFidelity(file('DJI_0101.DNG', ''), 'gain', { width: 8064, height: 4536 }, 'byte');
     expect(raw.chip).toBe('RAW · 16-bit linear · 8064 × 4536 · 8-bit GPU');

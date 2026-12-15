@@ -101,7 +101,7 @@ Built in this pass: see §6. What is not built is said there, never implied.
 
 ## 6. Built and measured
 
-Commits 2 to 6 are built. Every figure below was read back from a canvas or a file in headless Chromium, or
+Commits 2 to 7 are built; 8 and 9 are not (§7). Every figure below was read back from a canvas or a file in headless Chromium, or
 computed in node; §8 says what that cannot tell.
 
 **The arithmetic** (`shared/colour/gamut.ts`, `exif/icc-p3.ts`). The P3 profile, through LittleCMS into our sRGB
@@ -144,6 +144,11 @@ sRGB in linear light (9 – 12 % of the frame is more than 2 % past). The sRGB f
 count — JPEG's own chroma noise. Mean code of the frame, read in P3: `91.0, 110.5, 105.0` sRGB against
 `91.1, 110.8, 105.5` P3 — the picture is the same picture, its saturated grass and sea are not clipped.
 
+**The stage** (Develop, the real tool driven headless over the same file, `display-p3.md` for the run): on an sRGB
+display the stage canvas is byte-identical to the base's, opened and developed, while the picture stores
+`gamut: 'p3'`; on a forced P3 display the canvas is `display-p3`, the chip `· P3`, 1.7 % of the developed frame past
+sRGB, and the *Colour space* switch puts it back. `check-perf develop-drag`: the same stage digest on both trees.
+
 **Found on the way**: a WebGL canvas keeps the colour space of its first snapshot (`display-p3.md`, «A grader has
 ONE gamut for its life») — the first design, which switched the space per render, was caught by its own gate; and
 `new ImageData(bytes, w, undefined, settings)` throws, found by the export above, not by a spec.
@@ -161,6 +166,10 @@ ONE gamut for its life») — the first design, which switched the space per ren
 5. **Stored pictures**: a *Make every RAW of this roll wide* verb is not built; the switch is per picture.
 6. **Trips and the Studio** draw a sensor still through sRGB canvases and deliver video: they stay sRGB until he
    asks for wide stills there.
+7. **Not built in this pass, next if he wants them**: commit 8 (a sensor still outside Develop — Recap's prints,
+   Trips', the Studio's — wide) and commit 9 (a phone's 8-bit P3 JPEG / HEIC kept wide through Develop: a JPEG's
+   ICC would have to be read to know it is P3, and the grader built wide for it). Both are the same plumbing again
+   on another host; the decision is whether those hosts should go wide at all while their video stays Rec.709.
 
 ## 8. Unseen
 

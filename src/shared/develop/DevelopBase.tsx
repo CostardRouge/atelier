@@ -19,6 +19,8 @@ function curveLine(curve: BaseCurve | null): string {
 }
 import { CHOICE_WORDS, type RollChoice } from './roll-choice';
 import { fullPixels, groupRenditions, rowFigures } from './base-menu';
+import DevelopGamutRow from './DevelopGamutRow';
+import type { Gamut } from '../colour/gamut';
 
 export type { DevelopBase } from './develop';
 
@@ -199,6 +201,8 @@ export function DevelopBaseMenu({
   baseCurve = null,
   onBaseCurve = null,
   offersProfileCurve = false,
+  gamut = null,
+  onGamut = null,
   calibration,
   roll = null,
   className = '',
@@ -238,6 +242,12 @@ export function DevelopBaseMenu({
   onBaseCurve?: ((next: BaseCurve) => void) | null;
   /** The file's colour profile carries a tone curve (C7): `Profile` is offered among the curves. */
   offersProfileCurve?: boolean;
+  /**
+   * The sensor's working COLOUR SPACE (`DevelopSettings.gamut`) and the verb
+   * that sets it (`DevelopGamutRow.tsx`); absent outside a host that shows it.
+   */
+  gamut?: Gamut | null;
+  onGamut?: ((next: Gamut | null) => void) | null;
   /** What the RAW's own calibration asks for, once read; null when it carries none. */
   calibration?: string | null;
   /**
@@ -277,7 +287,8 @@ export function DevelopBaseMenu({
     steps.length +
     (roll ? 3 : 0) +
     (onSensor && gain && onRemeter ? 1 : 0) +
-    (steps.length > 0 && onBaseCurve ? CURVE_CHOICES.length : 0);
+    (steps.length > 0 && onBaseCurve ? CURVE_CHOICES.length : 0) +
+    (onSensor && onGamut ? 2 : 0);
   const curveKind: BaseCurveKind = baseCurve?.kind ?? 'linear';
   // `Profile` only where the file carries one — or where it is already chosen.
   const curveChoices = CURVE_CHOICES.filter((c) => c.kind !== 'profile' || offersProfileCurve || curveKind === 'profile');
@@ -405,6 +416,7 @@ export function DevelopBaseMenu({
           {onSensor && <span className="font-mono text-3xs leading-relaxed text-muted">{curveLine(baseCurve)}</span>}
         </div>
       )}
+      {onSensor && onGamut && <DevelopGamutRow gamut={gamut} onGamut={(next) => pick(() => onGamut(next))} />}
       {onSensor && gain && onRemeter && (
         <button
           type="button"
