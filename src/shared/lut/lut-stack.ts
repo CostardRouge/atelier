@@ -32,7 +32,8 @@
  */
 
 import type { CubeLut } from '../lib/cube-parser';
-import { developStage, type DevelopSettings } from '../develop/develop';
+import { developStage, gamutOf, type DevelopSettings } from '../develop/develop';
+import { p3CodesToSrgb, srgbCodesToP3, type Gamut } from '../colour/gamut';
 import { developHead, developTail, isDefaultTail } from '../develop/develop-head';
 import { sampleTrilinear, sampleWith, type Interpolation } from './interpolate';
 import { makeTransfer, transformLabel, type OutputTransform } from './transfer';
@@ -133,13 +134,13 @@ export function activeLayers(layers: readonly LutLayer[]): LutLayer[] {
  * two looks re-walked the whole lattice on every slider step. Reusing the
  * SAME `data` also lets the graders keep their uploaded texture.
  */
-type Baked = { layers: Array<[CubeLut, number]>; output: OutputTransform; interpolation: Interpolation; size: number; data: Float32Array };
+type Baked = { layers: Array<[CubeLut, number]>; output: OutputTransform; interpolation: Interpolation; gamut: Gamut | null; size: number; data: Float32Array };
 const baked: Baked[] = [];
 const BAKED_KEPT = 8;
 
-function heldLattice(active: readonly LutLayer[], output: OutputTransform, interpolation: Interpolation): Baked | null {
+function heldLattice(active: readonly LutLayer[], output: OutputTransform, interpolation: Interpolation, gamut: Gamut | null): Baked | null {
   for (const b of baked) {
-    if (b.output !== output || b.interpolation !== interpolation || b.layers.length !== active.length) continue;
+    if (b.output !== output || b.interpolation !== interpolation || b.gamut !== gamut || b.layers.length !== active.length) continue;
     if (b.layers.every(([lut, t], i) => active[i].lut === lut && active[i].intensity === t)) return b;
   }
   return null;
@@ -159,6 +160,15 @@ function heldLattice(active: readonly LutLayer[], output: OutputTransform, inter
  * Order is fixed and is the whole point: develop → each layer, in order →
  * output transform. A correction belongs before a look, a delivery curve
  * after it.
+ *
+ * **A develop in a wide gamut** (`gamutOf(develop)`, `docs/display-p3.md`)
+ * makes a cube whose codes are Display P3, in and out, and says so
+ * (`CubeLut.gamut`): the head and the tail run on the picture's own
+ * primaries, and each LOOK — authored for Rec.709, like every `.cube` — is
+ * wrapped P3 → sRGB, clipped → the look → P3. A look therefore does to every
+ * colour it was made for exactly what it always did, answers in sRGB, and at
+ * a strength under 1 leaves the rest of the wide colour through. The lattice
+ * is then always walked: a look's own lattice is on sRGB's axes.
  */
 export function composeLutStack(
   layers: readonly LutLayer[],
@@ -176,6 +186,8 @@ export function composeLutStack(
   // shadows when it did.
   const head = developHead(develop);
   const tail = develop && !isDefaultTail(develop) ? developTail(develop) : null;
+  const gamut = gamutOf(develop);
+  const wide = gamut ? ({ gamut } as const) : {};
   // Resolved once: inside the lattice walk each runs 3× (or 1×) per point.
   const transfer = makeTransfer(output);
   const correct = tail ? developStage(tail) : null;
@@ -183,12 +195,12 @@ export function composeLutStack(
   if (active.length === 0 && !transform && !developed) return null;
   // One look at full strength with nothing to bake into it keeps its OWN
   // lattice — exact, no resample — and a head rides on it as it is.
-  if (!transform && !correct && active.length === 1 && active[0].intensity === 1) {
+  if (!gamut && !transform && !correct && active.length === 1 && active[0].intensity === 1) {
     return head ? { ...active[0].lut, head } : active[0].lut;
   }
   // A head alone: nothing a lattice needs to hold.
   if (!transform && !correct && active.length === 0) {
-    return { ...identityCube(), head, title: 'Develop' };
+    return { ...identityCube(), head, title: 'Develop', ...wide };
   }
 
   const largest = active.reduce((max, l) => Math.max(max, l.lut.size), 2);
@@ -200,13 +212,20 @@ export function composeLutStack(
   // code against 0.35 at 64³ — both under the quantisation step, and not worth
   // eight times the lattice. The tail is smooth in three dimensions and takes
   // the same floor; the head, which is not, is never in the lattice.
-  const size = Math.min(MAX_COMPOSED_SIZE, transform || correct ? Math.max(largest, TRANSFORM_MIN_SIZE) : largest);
+  // A wrapped look is RESAMPLED on axes that are not its own (its lattice is
+  // on sRGB's, this one on the gamut's), and bends at sRGB's edge inside it:
+  // it takes twice its own density — measured on the shipped looks against the
+  // look itself: a 33³ conversion 2.7 codes at worst on its own size, 0.9 at
+  // 65³ (mean 0.04); a 17³ creative look 0.6 at 33³. ~250 ms a bake at 65³,
+  // held like any lattice with no tail.
+  const floor = gamut && active.length ? Math.max(2 * largest - 1, TRANSFORM_MIN_SIZE) : TRANSFORM_MIN_SIZE;
+  const size = Math.min(MAX_COMPOSED_SIZE, transform || correct || (gamut && active.length) ? Math.max(largest, floor) : largest);
   const names = active.map((l) => l.name);
   if (developed) names.unshift('Develop');
   if (transform) names.push(transformLabel(output));
-  const held = correct ? null : heldLattice(active, output, interpolation);
+  const held = correct ? null : heldLattice(active, output, interpolation, gamut);
   if (held && held.size === size) {
-    return { size, data: held.data, title: names.join(' → '), domainMin: [0, 0, 0], domainMax: [1, 1, 1], head };
+    return { size, data: held.data, title: names.join(' → '), domainMin: [0, 0, 0], domainMax: [1, 1, 1], head, ...wide };
   }
   const last = size - 1;
   const data = new Float32Array(size * size * size * 3);
@@ -223,7 +242,18 @@ export function composeLutStack(
         if (correct) [r, g, b] = correct(r, g, b);
 
         for (const layer of active) {
-          const [lr, lg, lb] = sampleWith(layer.lut, r, g, b, interpolation);
+          let lr: number;
+          let lg: number;
+          let lb: number;
+          if (gamut) {
+            // The look sees the colour's sRGB codes (the sampler clips them to
+            // its domain) and its answer comes back to the picture's gamut.
+            const s = p3CodesToSrgb(r, g, b);
+            const looked = sampleWith(layer.lut, s[0], s[1], s[2], interpolation);
+            [lr, lg, lb] = srgbCodesToP3(looked[0], looked[1], looked[2]);
+          } else {
+            [lr, lg, lb] = sampleWith(layer.lut, r, g, b, interpolation);
+          }
           // Intensity mixes toward the layer's output; above 1 it extrapolates
           // past the look, matching the shader's behaviour.
           const t = layer.intensity;
@@ -251,7 +281,7 @@ export function composeLutStack(
   }
 
   if (!correct) {
-    baked.unshift({ layers: active.map((l) => [l.lut, l.intensity]), output, interpolation, size, data });
+    baked.unshift({ layers: active.map((l) => [l.lut, l.intensity]), output, interpolation, gamut, size, data });
     if (baked.length > BAKED_KEPT) baked.pop();
   }
 
@@ -262,6 +292,7 @@ export function composeLutStack(
     domainMin: [0, 0, 0],
     domainMax: [1, 1, 1],
     head,
+    ...wide,
   };
 }
 

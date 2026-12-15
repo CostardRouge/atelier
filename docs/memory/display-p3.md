@@ -33,3 +33,29 @@ carried through P3 → sRGB, so one luminance is read off both spaces by constru
 (`p3CodesToSrgb`, as `glsl.ts`'s `SRGB_TRANSFER`). **The P3 profile** (`exif/icc-p3.ts`) is `icc-srgb.ts`'s builder
 with computed colorants; checked against LittleCMS (Pillow's ImageCms, our P3 profile → our sRGB profile): 0 codes
 from `p3CodesToSrgb` on eight colours. The sRGB profile's bytes are pinned by hash in `icc-p3.test.ts`.
+
+## The develop runs in the picture's own primaries (2026-12-15)
+
+**Decision**: `DevelopSettings.gamut` rides the develop to every reader — `gamutOf(d)` is what the maths, the bake
+and (next) the decoder ask; `withGamut(d, gamut)` is how a host hands a render its develop; `sameDevelop` compares
+it. In P3: the luminance weights are `DevelopShapers.lum` / `CubeHead.lum` (`u_headLum` in the shader, where a
+constant was), `rawMatrixOf` conjugates the stored kelvin matrix, `clipToDisplay` takes the weights, the mixer, the
+B&W mix and the wheels take them as a last argument. **Measured in node**: exposure, brightness, contrast, the four
+bands, the luma curve, saturation and the kelvin matrix each give an in-gamut colour the SAME colour through both
+paths to 3e-16; the only departure of a «luminance» develop is where the sRGB path CLAMPS a channel at black and P3
+keeps it (saturation +30 on a yellow) — the widening itself. What reads channels (per-channel base curve, levels and
+channel curves, temperature / tint, vibrance, mixer bands, wheels) reads the working space's.
+
+**A cube says its gamut** (`CubeLut.gamut`, set by `composeLutStack` from the develop): the graph and the decoder
+read it there, so no grader's constructor changed. A look is wrapped inside the lattice (P3 → sRGB codes, the
+sampler's clip → the look → P3), which costs the shortcut «one look at full strength keeps its own lattice» and a
+denser lattice: twice the look's size up to 65³. Measured on the shipped cubes against the look itself: a 33³
+conversion 2.7 codes at worst on a 33³ wide lattice, 0.9 at 65³; a 17³ creative look 0.6 at 33³. ~250 ms a bake at
+65³, held (`heldLattice` keys on the gamut too).
+
+**A layer's develop is told the gamut by its host** — `layersInGamut(layers, gamut)` (`layer.ts`), kept per layer
+object so the pass caches still hit. A host that forgets it gets a local saturation on Rec.709 weights over P3
+codes: greys stay grey, a saturated red's luminance is 7 % off.
+
+**`DevelopKey` excludes `gamut`** — it is the type of the SLIDER fields, and a string there breaks every
+`Record<DevelopKey, …>`.

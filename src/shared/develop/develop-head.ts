@@ -152,6 +152,7 @@ export function developHead(d: DevelopSettings | null | undefined): CubeHead | n
     channels,
     saturation: d.saturation,
     vibrance: d.vibrance,
+    lum: shapers.lum,
     stage: developStage(head),
   };
 }

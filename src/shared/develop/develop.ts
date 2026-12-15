@@ -28,6 +28,7 @@ import type { SavedGrade } from '../lut/saved-grade';
 import { apply3, describeWhiteBalance, inverse3, mul3, rawWhiteBalanceOrNull, type RawWhiteBalance } from '../raw/white-balance';
 import { PROFILE_PENDING, rawProfileOrNull, type ProfileRequest, type RawProfile } from '../raw/dng-color';
 import { fromLinear, toLinear } from '../lut/transfer';
+import { conjugateForGamut, LUM_SRGB, luminanceWeights, normaliseGamut, type Gamut, type GamutChoice } from '../colour/gamut';
 import { cloneAutoMemos, normaliseAutoMemos, sameAutoMemos, type AutoMemos } from './auto-slots';
 import {
   cloneCurves,
@@ -208,6 +209,17 @@ export interface DevelopSettings {
    */
   baseCurve?: BaseCurve | null;
   /**
+   * The picture's WORKING gamut (`colour/gamut.ts`, `docs/display-p3.md`):
+   * `'p3'` when its numbers may hold Display P3, absent for sRGB — which is
+   * every picture stored before it, so none moves. Not a slider: a fact about
+   * what THIS picture is developed in, written when it is first put on its
+   * sensor or switched by hand, carried by no preset, paste or batch verb
+   * (`withoutBase`). It does not decide a render alone: a render is P3 only
+   * where its destination takes it (`renderGamut`), and is otherwise handed
+   * this develop without the field (`withGamut`) — the sRGB path, to the bit.
+   */
+  gamut?: Gamut | null;
+  /**
    * The values switched OFF, kept to come back (`parked.ts`,
    * `docs/slider-peek.md` §7). Hiding a setting MOVES its value here and
    * leaves its field at the default, so every reader of a develop — the
@@ -230,7 +242,7 @@ export interface DevelopSettings {
 /** The NUMERIC fields — a key a panel can draw as a slider. */
 export type DevelopKey = Exclude<
   keyof DevelopSettings,
-  'curves' | 'levels' | 'mixer' | 'mono' | 'grading' | 'base' | 'rawGain' | 'rawWb' | 'rawProfile' | 'baseCurve' | 'parked' | 'auto'
+  'curves' | 'levels' | 'mixer' | 'mono' | 'grading' | 'base' | 'rawGain' | 'rawWb' | 'rawProfile' | 'baseCurve' | 'gamut' | 'parked' | 'auto'
 >;
 
 /**
@@ -310,6 +322,8 @@ export function withoutBase(d: DevelopSettings): DevelopSettings {
   // The base CURVE is a choice about the numbers and travels — but an Auto's
   // measurement was taken on one file's render, like the gain on its sensor.
   const out: DevelopSettings = { ...d, base: null, rawGain: null, rawWb: null, rawProfile: null, baseCurve: portableBaseCurve(d.baseCurve) };
+  // The working gamut is the picture's too: on a JPEG it would read sRGB codes as P3.
+  delete out.gamut;
   // The Auto row's memos are THIS picture's clicks: on another picture they
   // would turn a switch off onto values it never had.
   delete out.auto;
@@ -336,7 +350,32 @@ export function rawMatrixOf(d: DevelopSettings | null | undefined): number[] | n
   if (!d || !isRawDevelop(d) || !d.rawWb) return null;
   const profile = appliedProfile(d);
   const inv = profile ? inverse3(profile.matrix) : null;
-  return inv ? mul3(d.rawWb.matrix, inv) : d.rawWb.matrix;
+  const matrix = inv ? mul3(d.rawWb.matrix, inv) : d.rawWb.matrix;
+  // Stored in linear sRGB; a wide picture's numbers are in its own primaries.
+  return d.gamut === 'p3' ? conjugateForGamut(matrix, 'p3') : matrix;
+}
+
+/**
+ * The gamut this develop's NUMBERS are in — what the maths, the bake and the
+ * decoder read. Asked of the develop a render was handed (`withGamut`), never
+ * of a stored one to decide a render.
+ */
+export function gamutOf(d: DevelopSettings | null | undefined): Gamut | null {
+  return d?.gamut === 'p3' ? 'p3' : null;
+}
+
+/**
+ * The same develop for a render in `gamut`: the field set, or taken off for
+ * sRGB — and then every reader below is what it was before the field
+ * existed. Null stays null: as shot has no working space to state.
+ */
+export function withGamut<T extends DevelopSettings | null | undefined>(d: T, gamut: GamutChoice): T {
+  if (!d) return d;
+  if (gamutOf(d) === (gamut === 'p3' ? 'p3' : null)) return d;
+  const out = { ...d } as DevelopSettings;
+  if (gamut === 'p3') out.gamut = 'p3';
+  else delete out.gamut;
+  return out as T;
 }
 
 /**
@@ -515,6 +554,9 @@ export function sameDevelop(a: DevelopSettings | null | undefined, b: DevelopSet
     JSON.stringify(x.rawWb ?? null) === JSON.stringify(y.rawWb ?? null) &&
     JSON.stringify(x.rawProfile ?? null) === JSON.stringify(y.rawProfile ?? null) &&
     sameBaseCurve(x.baseCurve, y.baseCurve) &&
+    // The switch is a change the roll must be written — and a layer's develop
+    // handed over for a wide render is not the one a cache baked for sRGB.
+    gamutOf(x) === gamutOf(y) &&
     // Switching a setting off is a change the roll must be written: the live
     // field moves, and so does what waits to come back.
     sameParked(x.parked, y.parked) &&
@@ -556,6 +598,9 @@ export function normaliseDevelop(raw: unknown): DevelopSettings {
     // Only with a base: a white balance in Kelvin is the RAW's, never a render's.
     out.rawWb = rawWhiteBalanceOrNull(src.rawWb);
     out.rawProfile = rawProfileOrNull(src.rawProfile);
+    // Only with a base, like the gain: a working gamut is the sensor's.
+    const gamut = normaliseGamut(src.gamut);
+    if (gamut) out.gamut = gamut;
   }
   const parked = normaliseParked(src.parked, Boolean(base));
   if (parked) out.parked = parked;
@@ -747,10 +792,8 @@ export function normaliseDevelopPresets(raw: unknown, readLook?: (raw: unknown) 
 
 // --- the maths --------------------------------------------------------------
 
-/** Rec.709 / sRGB luminance weights, in linear light. */
-const LUM_R = 0.2126;
-const LUM_G = 0.7152;
-const LUM_B = 0.0722;
+// Luminance weights, in linear light, are the working gamut's (`luminanceWeights`,
+// `DevelopShapers.lum`): Rec.709's literals unless the picture is wide.
 
 /**
  * 18 % grey, where contrast pivots — in the encoded domain the curve works
@@ -924,7 +967,8 @@ function whiteChannels(d: DevelopSettings): [number, number, number] {
 /** Luminance of that white. */
 function whiteLuminance(d: DevelopSettings): number {
   const w = whiteChannels(d);
-  return LUM_R * w[0] + LUM_G * w[1] + LUM_B * w[2];
+  const lum = luminanceWeights(gamutOf(d));
+  return lum[0] * w[0] + lum[1] * w[1] + lum[2] * w[2];
 }
 
 /** The base curve this develop applies per channel, resolved — null when it applies it on luminance, or has none. */
@@ -1022,12 +1066,15 @@ export function toneCurve(L: number, d: DevelopSettings, shape: ToneShape | null
  * so keeping it turns a clipped yellow near-white at once, and half a code
  * of red moved blue by twenty. Identity under white.
  */
-export function clipToDisplay(rgb: readonly [number, number, number]): [number, number, number] {
+export function clipToDisplay(
+  rgb: readonly [number, number, number],
+  lum: readonly [number, number, number] = LUM_SRGB,
+): [number, number, number] {
   const [r, g, b] = rgb;
   const max = r > g ? (r > b ? r : b) : g > b ? g : b;
   if (max <= 1) return [r, g, b];
   const min = r < g ? (r < b ? r : b) : g < b ? g : b;
-  const Y = LUM_R * r + LUM_G * g + LUM_B * b;
+  const Y = lum[0] * r + lum[1] * g + lum[2] * b;
   const w = Math.max(max - 1, min) / max;
   let kr = 1;
   let kg = 1;
@@ -1055,15 +1102,19 @@ export interface DevelopShapers {
   channels: ChannelShaper | null;
   /** A RAW's base curve applied per channel, the hue kept — before the tone curve; null for none. */
   base: ChannelBase | null;
+  /** The luminance weights of the develop's working gamut (`gamutOf`) — Rec.709's unless the picture is wide. */
+  lum: readonly [number, number, number];
 }
 
-const NO_SHAPERS: DevelopShapers = Object.freeze({ tone: null, luma: null, channels: null, base: null });
+const NO_SHAPERS: DevelopShapers = Object.freeze({ tone: null, luma: null, channels: null, base: null, lum: LUM_SRGB });
+const NO_SHAPERS_P3: DevelopShapers = Object.freeze({ ...NO_SHAPERS, lum: luminanceWeights('p3') });
 
 export function makeDevelopShapers(d: DevelopSettings): DevelopShapers {
   const tone = toneShape(d);
   const base = channelBase(d);
-  if (!tone && !base && isDefaultCurves(d.curves) && isDefaultLevels(d.levels)) return NO_SHAPERS;
-  return { tone, luma: makeLumaShaper(d.curves), channels: makeChannelShaper(d.curves, d.levels), base };
+  const gamut = gamutOf(d);
+  if (!tone && !base && isDefaultCurves(d.curves) && isDefaultLevels(d.levels)) return gamut ? NO_SHAPERS_P3 : NO_SHAPERS;
+  return { tone, luma: makeLumaShaper(d.curves), channels: makeChannelShaper(d.curves, d.levels), base, lum: luminanceWeights(gamut) };
 }
 
 /**
@@ -1105,6 +1156,11 @@ export function developLinear(
   let r = rgb[0] < 0 ? 0 : rgb[0];
   let g = rgb[1] < 0 ? 0 : rgb[1];
   let b = rgb[2] < 0 ? 0 : rgb[2];
+  // The working gamut's luminance: Rec.709's literals unless the picture is wide.
+  const lum = shapers.lum;
+  const LR = lum[0];
+  const LG = lum[1];
+  const LB = lum[2];
 
   // A RAW's white balance in Kelvin FIRST: it re-balances the capture as the
   // camera would have under that light, and every slider below — the
@@ -1158,7 +1214,7 @@ export function developLinear(
     }
   }
 
-  const Y = LUM_R * r + LUM_G * g + LUM_B * b;
+  const Y = LR * r + LG * g + LB * b;
   if (Y > 0 && shapers.tone) {
     // The curve reads the EXTENDED domain: a pixel above white is a number
     // the bands and the shoulder act on, which is how "highlights −100"
@@ -1178,7 +1234,7 @@ export function developLinear(
   // The luma curve rides the same ratio as the sliders' curve, for the same
   // reason: a grey must stay grey and no hue may rotate.
   if (shapers.luma) {
-    const Yl = LUM_R * r + LUM_G * g + LUM_B * b;
+    const Yl = LR * r + LG * g + LB * b;
     if (Yl > 0) {
       const Yc = Yl > 1 ? 1 : Yl;
       const L = fromLinear(Yc, 'srgb');
@@ -1201,7 +1257,7 @@ export function developLinear(
   }
 
   if (d.saturation || d.vibrance) {
-    const Y2 = LUM_R * r + LUM_G * g + LUM_B * b;
+    const Y2 = LR * r + LG * g + LB * b;
     let amount = d.saturation / 100;
     if (d.vibrance) {
       // How coloured the pixel already is, 0 (grey) .. 1 (a pure primary).
@@ -1225,10 +1281,10 @@ export function developLinear(
   // the pixel HAS once every global move is made.
   // Black and white takes the mixer's PLACE: its eight bands become eight
   // lights in grey, and the colour mixer waits, kept, for the colour to come back.
-  if (d.mono) [r, g, b] = monoLinear([r, g, b], d.mono);
-  else if (d.mixer && !isDefaultMixer(d.mixer)) [r, g, b] = mixLinear([r, g, b], d.mixer);
+  if (d.mono) [r, g, b] = monoLinear([r, g, b], d.mono, lum);
+  else if (d.mixer && !isDefaultMixer(d.mixer)) [r, g, b] = mixLinear([r, g, b], d.mixer, lum);
   // Then the wheels, which colour the RANGES of the picture as it now is.
-  if (d.grading && !isDefaultGrading(d.grading)) [r, g, b] = gradeLinear([r, g, b], d.grading);
+  if (d.grading && !isDefaultGrading(d.grading)) [r, g, b] = gradeLinear([r, g, b], d.grading, lum);
 
   return [r, g, b];
 }
@@ -1252,6 +1308,7 @@ export function developStage(
   return (r, g, b) => {
     const out = clipToDisplay(
       developLinear([toLinear(r, 'srgb') * gain, toLinear(g, 'srgb') * gain, toLinear(b, 'srgb') * gain], d, shapers),
+      shapers.lum,
     );
     return [fromLinear(out[0], 'srgb'), fromLinear(out[1], 'srgb'), fromLinear(out[2], 'srgb')];
   };
