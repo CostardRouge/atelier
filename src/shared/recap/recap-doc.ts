@@ -17,6 +17,7 @@
 
 import { developOrNull, type DevelopSettings } from '../develop/develop';
 import { readMaterial, type RawMaterial } from '../develop/raw-choice';
+import { readSensorCurve, type SensorCurve } from '../develop/sensor-curve';
 import { gradeOrNull, type SavedGrade } from '../lut/saved-grade';
 import { DEFAULT_TEXT_STYLE, readTextStyle, readTextStyles, type TextRole, type TextStyle } from './recap-text';
 import { readFrame, type Frame } from './recap-frame';
@@ -147,6 +148,11 @@ export interface RecapPicture {
    * render (an instance's proxy) or its sensor. Absent: the recap's, else Auto.
    */
   material?: RawMaterial;
+  /**
+   * The base curve its SENSOR is drawn with (`sensor-curve.ts`), where it is not the one its file opens on.
+   * Absent: a DNG's own intent, Standard on another RAW. Read only while the picture is on its sensor.
+   */
+  curve?: SensorCurve;
   /** A local RAW's embedded render, long edge, as its head states it — 0 for none; what Auto compares with the sensor (`width`/`height`). */
   renderEdge?: number;
   /** Where Winnow's geocoding put it: the most local name (a town, else a sight, else a region), its region, its country. */
@@ -600,6 +606,8 @@ export function readPicture(raw: unknown): RecapPicture | null {
   optNum('renderEdge', 0, 100000);
   const material = readMaterial(r.material);
   if (material) out.material = material;
+  const curve = readSensorCurve(r.curve);
+  if (curve) out.curve = curve;
   optNum('lat', -90, 90);
   optNum('lon', -180, 180);
   for (const k of ['device', 'lens', 'shutter', 'place', 'region', 'country'] as const) {

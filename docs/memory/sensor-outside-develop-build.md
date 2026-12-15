@@ -133,4 +133,36 @@ before touching `raw-choice.ts`, `sensor-still.ts`, `use-sensor-file.ts`,
   DNG as a local file (sensor ↔ camera render, Escape closes the menu only)
   and on a Winnow-shaped pool entry for the rows; the sensor of a real Winnow
   original was not fetched.
-
+- **The sensor's BASE CURVE chosen outside Develop (2026-12-15, his ask: «on
+  the develop instrument we have … linear, shadows etc, we might need the same
+  for the develop modal»).** `shared/develop/sensor-curve.ts` (pure):
+  `SensorCurve` = `file` (a DNG's intent, `dng-intent.md`) · `standard` ·
+  `contrast` · `shadows` · `linear`; a DNG opens on `file`, another RAW on
+  `standard`, and `file` is offered on a `.dng` only. `sensorStill` takes
+  `curve`: a named one is `openOnSensor` with that `baseCurve` at the METERED
+  gain, on luminance — the very picture the same word draws in the Develop
+  tool, which is what «the same» means; the intent is skipped then. **No
+  Auto**: seven of eight DJI files refuse the measured curve. **Stored only
+  where it differs from the opening** (`storedSensorCurve`), so a picture put
+  back and one never chosen for are one state and one print. Recap:
+  `RecapPicture.curve`, print key `<key>#sensor2:<curve>` (`printKey`'s third
+  argument; `picturePrintKey(pic, doc)` is what the stage, the deck and the
+  tray compare) — each curve's print is KEPT, the prune's `#.*` drops them
+  with the picture. `MaterialMenu.curve` (`MaterialCurve`) draws a second
+  group under the materials (`OverflowItem.caption`, «Base curve»), ticked
+  only on the sensor; a pick writes `curvePatch` = the curve AND
+  `material: 'sensor'` (a pick from the render climbs, as Develop's menu
+  does), at once, one undo step. The same prop reaches the card and the
+  sheet's chip (`SheetMaterial.curve`); the chip says a CHOSEN curve
+  (`SensorStillMark.curve`). `withDevelopOn(…, curve)`: *Apply to N other
+  pictures* carries the open picture's CHOSEN curve onto the other RAWs —
+  `landBaseCurve`'s rule; none chosen leaves each its own. **Measured, said to
+  him**: on FC7303 `0109` the named curves at the metered gain put 10–14 % of
+  the frame at white (the file's own: 0.1 %) — the meter reads DJI's locally
+  tone-mapped render. Named curves over the FILE's exposure instead would be
+  another meaning of the same words than Develop's: not built, his call.
+  Trips and the Studio do not pass `curve` (their menu sits beside the door);
+  `sensorStillFile` takes it the day they store one. Driven at 1440 on a
+  public DJI DNG as a local file (Linear, Lifted shadows, the render, a curve
+  picked from the render, the chip, the keys kept) and the menu at 390; the
+  batch carry by its spec only.

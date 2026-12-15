@@ -10,6 +10,7 @@
  */
 
 import type { DevelopBase } from './develop';
+import type { SensorCurve } from './sensor-curve';
 
 export interface SensorStillMark {
   /** The RAW it was read from. */
@@ -20,6 +21,8 @@ export interface SensorStillMark {
   rung: DevelopBase | null;
   /** A develop made in the Develop tool was rendered into it whole. */
   developed: boolean;
+  /** The base curve it was CHOSEN to be drawn with (`sensor-curve.ts`); absent on the one its file opens on. */
+  curve?: SensorCurve | null;
 }
 
 const marks = new WeakMap<File, SensorStillMark>();

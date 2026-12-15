@@ -14,6 +14,7 @@
 
 import { isRawImage } from '../library/assets';
 import { autoMaterial, materialOf, type RawMaterial } from '../develop/raw-choice';
+import { openingSensorCurve, sensorCurveOf, storedSensorCurve, type SensorCurve } from '../develop/sensor-curve';
 import type { RecapDoc, RecapPicture } from './recap-doc';
 
 /** A still whose file is a camera RAW — the pictures the material menu is offered on. */
@@ -47,9 +48,44 @@ export function materialIsAuto(pic: RecapPicture, doc: Pick<RecapDoc, 'raw'>): b
  */
 const SENSOR_PRINT = '#sensor2';
 
-/** The key `pic`'s print is kept under for `material`: the sensor's is a second print beside the render's. */
-export function printKey(key: string, material: RawMaterial): string {
-  return material === 'sensor' ? `${key}${SENSOR_PRINT}` : key;
+/**
+ * The key `pic`'s print is kept under for `material`: the sensor's is a second
+ * print beside the render's, and a sensor drawn with a CHOSEN base curve
+ * (`RecapPicture.curve`) a third — `<key>#sensor2:linear` — so going back and
+ * forth between two curves never reads the RAW again.
+ */
+export function printKey(key: string, material: RawMaterial, curve?: SensorCurve | null): string {
+  if (material !== 'sensor') return key;
+  return curve ? `${key}${SENSOR_PRINT}:${curve}` : `${key}${SENSOR_PRINT}`;
+}
+
+/** The base curve `pic`'s sensor is drawn with: its own choice, else what its file opens on. */
+export function pictureCurve(pic: Pick<RecapPicture, 'name' | 'curve'>): SensorCurve {
+  return sensorCurveOf(pic.curve, pic.name);
+}
+
+/** The curve as `printKey` takes it: nothing for the opening, so an untouched picture keeps the print it has. */
+export function printCurve(pic: Pick<RecapPicture, 'name' | 'curve'>): SensorCurve | undefined {
+  return storedSensorCurve(pictureCurve(pic), pic.name);
+}
+
+/** The key the print of `pic` is kept under as `doc` reads it — its material and, on the sensor, its curve. */
+export function picturePrintKey(pic: RecapPicture, doc: Pick<RecapDoc, 'raw'>): string {
+  return printKey(pic.key, pictureMaterial(pic, doc), printCurve(pic));
+}
+
+/**
+ * What a pick of `curve` writes on `pic`: the curve (nothing for the opening)
+ * AND the sensor — a base curve acts on the sensor alone, so a pick from the
+ * camera render climbs, as the Develop tool's menu does.
+ */
+export function curvePatch(pic: Pick<RecapPicture, 'name'>, curve: SensorCurve): Pick<RecapPicture, 'material' | 'curve'> {
+  return { material: 'sensor', curve: storedSensorCurve(curve, pic.name) };
+}
+
+/** Whether `curve` is the one `pic`'s file opens on — said beside its row. */
+export function isOpeningCurve(pic: Pick<RecapPicture, 'name'>, curve: SensorCurve): boolean {
+  return curve === openingSensorCurve(pic.name);
 }
 
 /** A print kept under an EARLIER sensor recipe (and its small copy): never read again, dropped at the next prune. */

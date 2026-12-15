@@ -360,4 +360,20 @@ describe('a develop spread from the sheet', () => {
     expect(withDevelopOn(doc, [], numbers)).toBe(doc);
     expect(withDevelopOn(doc, ['nope'], numbers)).toBe(doc);
   });
+
+  it('carries a chosen base curve onto the RAWs among them, and leaves each its own when none was chosen', () => {
+    const doc = dump([pic(0, { name: 'a.DNG', curve: 'shadows' }), pic(1, { name: 'b.ARW' }), pic(2, { name: 'c.jpg' }), pic(3, { name: 'd.DNG' })]);
+    const numbers = { ...DEFAULT_DEVELOP, exposure: 0.4 };
+    const carried = new Map(withDevelopOn(doc, ['p0', 'p1', 'p2', 'p3'], numbers, 'linear').pictures.map((p) => [p.key, p]));
+    expect(carried.get('p0')?.curve).toBe('linear');
+    expect(carried.get('p1')?.curve).toBe('linear');
+    expect(carried.get('p2')?.curve).toBeUndefined();
+    expect(carried.get('p3')?.curve).toBe('linear');
+    // Standard is an ARW's opening: stored as nothing there, as a choice on a DNG.
+    const standard = new Map(withDevelopOn(doc, ['p1', 'p3'], numbers, 'standard').pictures.map((p) => [p.key, p]));
+    expect(standard.get('p1')?.curve).toBeUndefined();
+    expect(standard.get('p3')?.curve).toBe('standard');
+    // None chosen at the source: each keeps its own.
+    expect(withDevelopOn(doc, ['p0'], numbers).pictures[0].curve).toBe('shadows');
+  });
 });

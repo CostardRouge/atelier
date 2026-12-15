@@ -19,7 +19,10 @@
  * it on real DJI files (`docs/dji-dng-rendering.md`). Any other RAW — and a
  * DNG whose intent needs a gain table map — still opens as a roll's follower
  * on `opensOn: 'sensor'` leaves Develop: the gain metered as the stage meters
- * it, `openOnSensor`'s curve.
+ * it, `openOnSensor`'s curve. A host may ask for another curve by name
+ * (`SensorStillOptions.curve`, `sensor-curve.ts`): the Develop tool's
+ * Standard, High contrast, Lifted shadows or Linear, drawn as that tool draws
+ * them.
  *
  * What comes back is the picture AS TAKEN, 8 bits, the way the camera's render
  * would have been handed over: the host's own develop, look and export run on
@@ -40,7 +43,7 @@ import { maxRenderSize } from '../render/graph-grader';
 import { meterRaw } from './roll-choice-source';
 import { renderRollPicture } from './roll-render';
 import { openOnSensor } from './raw-choice';
-import { appliedProfile, decodeProfileOf, isRawDevelop, type DevelopBase, type DevelopSettings } from './develop';
+import { appliedProfile, decodeProfileOf, DEFAULT_DEVELOP, isRawDevelop, type DevelopBase, type DevelopSettings } from './develop';
 import { isRawImage } from '../library/assets';
 import { rawSizes } from '../exif/raw-probe';
 import { knownIdentity, mediaOrigin } from '../projects/media-identity';
@@ -48,6 +51,7 @@ import { fetchSourceFile, sensorSourceFor } from './sensor-source';
 import { dngIntent } from './dng-intent';
 import { readHeadProfile } from './profile-curve';
 import { autoFactsOf, autoMaterial, materialOf, type RawMaterial } from './raw-choice';
+import type { SensorCurve } from './sensor-curve';
 
 export interface SensorStill {
   /** The picture as taken, a JPEG of at most the asked long edge. */
@@ -78,6 +82,13 @@ export interface SensorStillOptions {
    * and adds only its look and its passes. Absent: as taken (`openOnSensor`).
    */
   develop?: DevelopSettings | null;
+  /**
+   * The base curve it is drawn with as taken (`sensor-curve.ts`): `file`, what
+   * a DNG asks for, or one of the Develop tool's curves at the gain it meters.
+   * Absent: `file` — which a RAW that states no intent answers with Standard.
+   * A taken `develop` carries its own curve; this is not read then.
+   */
+  curve?: SensorCurve | null;
 }
 
 const HELD = 6;
@@ -93,14 +104,15 @@ export function sensorStill(file: File, opts: SensorStillOptions): Promise<Senso
   const purpose = opts.purpose ?? 'stage';
   const edge = sensorStillEdge(opts.edge, purpose);
   const develop = opts.develop && isRawDevelop(opts.develop) ? opts.develop : null;
-  const key = `${fileKey(file)}|${edge}|${opts.quality ?? 0.92}|${develop ? JSON.stringify(develop) : '-'}`;
+  const curve = develop ? null : (opts.curve ?? 'file');
+  const key = `${fileKey(file)}|${edge}|${opts.quality ?? 0.92}|${develop ? JSON.stringify(develop) : '-'}|${curve ?? '-'}`;
   const hit = held.get(key);
   if (hit) {
     held.delete(key);
     held.set(key, hit);
     return hit;
   }
-  const made = makeSensorStill(file, edge, { ...opts, develop });
+  const made = makeSensorStill(file, edge, { ...opts, develop, curve });
   held.set(key, made);
   // A failed or cancelled one is never held.
   made.catch(() => held.delete(key));
@@ -120,11 +132,13 @@ async function makeSensorStill(file: File, edge: number, opts: SensorStillOption
   // A taken develop keeps its rung where the file still carries it, else the top it can reach (`raw.md`).
   const rung = own && own.base && rungsFor(cal).includes(own.base) ? own.base : topRung(cal);
   // As taken, a DNG is drawn as its own tags ask (`dng-intent.ts`); a develop taken from Develop is itself.
-  const intent = own ? null : dngIntent(await readHeadProfile(file));
+  // A curve chosen by name is the Develop tool's: its curve on luminance, at the gain the stage meters.
+  const named = !own && opts.curve && opts.curve !== 'file' ? opts.curve : null;
+  const intent = own || named ? null : dngIntent(await readHeadProfile(file));
   const gain = own && own.rawGain && own.rawGain > 0 ? own.rawGain : intent ? 1 : metered.gain;
   const profile = (own && appliedProfile(own)) ?? metered.profile ?? null;
   const develop = {
-    ...(own ?? openOnSensor(null)),
+    ...(own ?? openOnSensor(named ? { ...DEFAULT_DEVELOP, baseCurve: { kind: named } } : null)),
     base: rung,
     rawGain: gain,
     ...(profile ? { rawProfile: profile } : {}),

@@ -47,6 +47,10 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 - Recap: a slide whose picture is still on its way — a RAW being downloaded and read from its sensor can take a
   while — shows a turning ring on its thumbnail under the stage. In the Pictures tab a RAW you added shows its
   picture as soon as it is read, where its tile stayed a file name until the recap was reopened.
+- Recap: a RAW on its sensor chooses its **base curve**, as in the Develop tool — *The file's own* (a DNG),
+  *Standard*, *High contrast*, *Lifted shadows* or *Linear* — under the camera render / sensor rows of the picture's
+  menu, on its card and on the chip of Develop's sheet. The chip says a chosen curve, each one's copy is kept, and
+  *Apply to N other pictures* carries it to the other RAWs with the numbers.
 - Winnow picker: *Search further* at the foot of a description's results (« bird ») asks Winnow for the next 200
   closest, as many times as you like, when the first answer is not enough.
 

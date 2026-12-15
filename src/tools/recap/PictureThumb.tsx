@@ -4,17 +4,18 @@ import type { RecapPicture } from '../../shared/recap/recap-doc';
 import type { WinnowClient } from '../../shared/sources/winnow/client';
 import { Icons } from '../../shared/ui/icons';
 import { getPrint, onPrint } from './recap-store';
-import { printKey } from '../../shared/recap/recap-raw';
+import { printCurve, printKey } from '../../shared/recap/recap-raw';
 import { smallKey } from '../../shared/recap/recap-small';
 
 /** The copies of a picture this device may hold, lightest first: its small ones, then its prints (`recap-small.ts`). */
-function keptKeys(key: string): string[] {
-  const sensor = printKey(key, 'sensor');
-  return [smallKey(key), smallKey(sensor), key, sensor];
+function keptKeys(pic: RecapPicture): string[] {
+  // Its sensor as drawn with its own base curve, else as its file opens — a tile says WHICH picture, not its tones.
+  const sensors = [...new Set([printKey(pic.key, 'sensor', printCurve(pic)), printKey(pic.key, 'sensor')])];
+  return [smallKey(pic.key), ...sensors.map(smallKey), pic.key, ...sensors];
 }
 
-async function readKept(key: string): Promise<Blob | null> {
-  for (const k of keptKeys(key)) {
+async function readKept(pic: RecapPicture): Promise<Blob | null> {
+  for (const k of keptKeys(pic)) {
     const blob = await getPrint(k);
     if (blob) return blob;
   }
@@ -49,14 +50,14 @@ export default function PictureThumb({
     let alive = true;
     let found = false;
     const read = () =>
-      void readKept(pic.key).then((b) => {
+      void readKept(pic).then((b) => {
         if (!alive || !b) return;
         found = true;
         setKept(b);
       });
     read();
     // Nothing kept yet: wait for this picture's print, then stop listening.
-    const own = new Set(keptKeys(pic.key));
+    const own = new Set(keptKeys(pic));
     const stop = onPrint((key) => {
       if (!found && own.has(key)) read();
     });
@@ -64,7 +65,7 @@ export default function PictureThumb({
       alive = false;
       stop();
     };
-  }, [pic.key, remote, localImage]);
+  }, [pic.key, pic.curve, remote, localImage]);
   const url = useObjectUrl(localImage ?? kept);
   const src = remote ?? url;
   return (

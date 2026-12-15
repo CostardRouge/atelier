@@ -6,7 +6,7 @@ import type { RecapDoc, RecapPicture } from '../../shared/recap/recap-doc';
 import type { Drawable } from '../../shared/recap/recap-paint';
 import { printOf, type PrintContext } from './recap-media';
 import { getPrint, putPrint } from './recap-store';
-import { pictureMaterial, printKey } from '../../shared/recap/recap-raw';
+import { picturePrintKey, pictureMaterial } from '../../shared/recap/recap-raw';
 import { SMALL_EDGE, smallKey, smallSize } from '../../shared/recap/recap-small';
 
 export interface PicturesState {
@@ -82,10 +82,10 @@ export function useRecapPictures(doc: RecapDoc, keys: readonly string[], ctx: Pr
   ctxRef.current = ctx;
   const stackRef = useRef(stack);
   stackRef.current = stack;
-  // A RAW is loaded from its material (`recap-raw.ts`): a change of material is a different print.
+  // A RAW is loaded from its material and, on its sensor, its base curve (`recap-raw.ts`): a change of either is a different print.
   const wantKeys = keys.map((k) => {
     const pic = byKey.get(k);
-    return pic ? printKey(k, pictureMaterial(pic, doc)) : k;
+    return pic ? picturePrintKey(pic, doc) : k;
   });
   const loadedAs = useRef(new Map<string, string>());
   const keysKey = keys.join('|');
@@ -127,7 +127,7 @@ export function useRecapPictures(doc: RecapDoc, keys: readonly string[], ctx: Pr
     const smallOf = async (key: string) => {
       const pic = byKeyRef.current.get(key);
       if (!pic) return;
-      const own = printKey(key, pictureMaterial(pic, docRef.current));
+      const own = picturePrintKey(pic, docRef.current);
       if (smalls.current.get(key)?.as === own) return;
       // Its own, else its render's — a sensor still to be read shows the camera's render meanwhile.
       for (const as of own === key ? [own] : [own, key]) {
@@ -161,6 +161,8 @@ export function useRecapPictures(doc: RecapDoc, keys: readonly string[], ctx: Pr
       let ok = false;
       try {
         const material = pic ? pictureMaterial(pic, docRef.current) : 'render';
+        // Named as the document read it when the print was ASKED: a curve picked meanwhile is another print, asked next.
+        const as = pic ? picturePrintKey(pic, docRef.current) : key;
         const blob = pic ? await printOf(pic, ctxRef.current, material) : null;
         if (blob) {
           const bmp = await createImageBitmap(blob);
@@ -171,12 +173,12 @@ export function useRecapPictures(doc: RecapDoc, keys: readonly string[], ctx: Pr
           }
           bitmaps.current.get(key)?.close();
           bitmaps.current.set(key, bmp);
-          loadedAs.current.set(key, printKey(key, material));
+          loadedAs.current.set(key, as);
           ok = true;
           // Cut and kept BESIDE the landing, never before it: awaited here, eight prints reported one store write
           // late each and their renders fell into the film's first second (`check-perf recap-film`). A small that
           // cannot be made or kept changes nothing — the strip paints from the print.
-          if (Math.max(bmp.width, bmp.height) > SMALL_EDGE) void keepSmall(key, printKey(key, material), bmp).catch(() => undefined);
+          if (Math.max(bmp.width, bmp.height) > SMALL_EDGE) void keepSmall(key, as, bmp).catch(() => undefined);
         }
       } catch {
         ok = false;

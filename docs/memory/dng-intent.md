@@ -30,6 +30,9 @@ the camera's 1.8 %, see below; (3) a hard clip of a positive exposure — 15.6 %
 never read again and `pruneMedia` drops it (`isStalePrint`). **How to apply**: when what `sensorStill` opens on
 changes again, raise the figure — a kept print is a picture, not a cache of bytes.
 
+**The curve is a choice outside Develop since 2026-12-15** (`sensor-curve.ts`, `SensorStillOptions.curve`): `file`
+is this intent, the four named ones the Develop tool's at the METERED gain — `sensor-outside-develop-build.md`.
+
 **Not done, his call** (brief §6): the Develop TOOL still opens a climbed picture on Auto → Standard at the metered
 gain; no default noise reduction or sharpening; `FixBadPixels*` unread; sRGB only.
 
@@ -44,7 +47,8 @@ pale sky. **How to apply**: `ToneShape.base` is null in that mode (the curve has
 luminance) while the reference white and black still go through the curve; the head carries it as a SIXTH table row
 (`CubeHead.base`, domain `baseTop` = what a CHANNEL can reach, not the luminance) and `HEAD_APPLY` reads it for max
 and min — `check-render.mjs` holds GPU to CPU on three per-channel rows (≤ 0.66 code). A grey lands where the
-luminance mode puts it, to the bit. Only `dngIntent` sets it today; a menu choice for it is not built.
+luminance mode puts it, to the bit. Only `dngIntent` sets it: the curves a person picks by name (the Develop
+tool's menu, and `sensor-curve.ts` outside it) are on luminance.
 
 ## FixVignetteRadial rides the Gain map rung (2026-12-14)
 

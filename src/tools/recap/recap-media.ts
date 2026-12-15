@@ -17,7 +17,7 @@ import { rawSizes } from '../../shared/exif/raw-probe';
 import { sensorStill } from '../../shared/develop/sensor-still';
 import type { RawMaterial } from '../../shared/develop/raw-choice';
 import { heldOriginal, holdOriginal } from '../../shared/sources/original-cache';
-import { printKey } from '../../shared/recap/recap-raw';
+import { pictureCurve, printCurve, printKey } from '../../shared/recap/recap-raw';
 import { readEffectiveExif } from '../../shared/exif/read-exif';
 import { captureDay, captureMinute, captureSecond, dayFromName } from '../../shared/recap/recap-days';
 import { localKey, winnowKey, type RecapPicture } from '../../shared/recap/recap-doc';
@@ -243,7 +243,9 @@ const sensorReads = new Map<string, Promise<Blob | null>>();
 
 /** The sensor's print of `pic`: kept, else read from the RAW and kept. Null when the sensor cannot be reached or decoded. */
 async function sensorPrint(pic: RecapPicture, ctx: PrintContext): Promise<Blob | null> {
-  const kept = await getPrint(printKey(pic.key, 'sensor'));
+  // Its curve is part of what the print IS (`RecapPicture.curve`): one print, and one read in flight, per curve.
+  const key = printKey(pic.key, 'sensor', printCurve(pic));
+  const kept = await getPrint(key);
   if (kept) return kept;
   const read = async (): Promise<Blob | null> => {
     const raw = await sensorFileOf(pic, ctx).catch((err) => {
@@ -251,20 +253,20 @@ async function sensorPrint(pic: RecapPicture, ctx: PrintContext): Promise<Blob |
       return null;
     });
     if (!raw) return null;
-    const still = await sensorStill(raw, { edge: PRINT_EDGE, purpose: 'stage', signal: ctx.signal, quality: 0.88 }).catch((err) => {
+    const still = await sensorStill(raw, { edge: PRINT_EDGE, purpose: 'stage', signal: ctx.signal, quality: 0.88, curve: pictureCurve(pic) }).catch((err) => {
       if (ctx.signal?.aborted) throw err;
       return null;
     });
     if (!still) return null;
-    await putPrint(printKey(pic.key, 'sensor'), still.blob);
+    await putPrint(key, still.blob);
     return still.blob;
   };
   // A read its caller may abort is that caller's alone.
   if (ctx.signal) return read();
-  let going = sensorReads.get(pic.key);
+  let going = sensorReads.get(key);
   if (!going) {
-    going = read().finally(() => sensorReads.delete(pic.key));
-    sensorReads.set(pic.key, going);
+    going = read().finally(() => sensorReads.delete(key));
+    sensorReads.set(key, going);
   }
   return going;
 }

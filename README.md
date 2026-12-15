@@ -3787,7 +3787,16 @@ drone DNG), once for the session. The sensor's copy is kept like any other,
 decoded once per picture and device; on a phone it is decoded at 2560 px at
 most. A DNG's sensor is drawn as its file asks (the exposure it states, its
 tone curve), so it sits where the camera's own picture does; a copy kept
-under the earlier reading is made again. An export with *Originals* reads a RAW on its sensor again at the
+under the earlier reading is made again. Under the two rows of that menu —
+on the card and in Develop's sheet alike — a **Base curve** group chooses the
+tone curve the sensor is drawn with, the Develop tool's own choice: *The
+file's own* (a DNG's opening), *Standard* (another RAW's), *High contrast*,
+*Lifted shadows* or *Linear*, each drawn as the same word is in Develop, at
+the gain Develop meters. A curve picked while the picture is on its render
+puts it on its sensor; the sheet's chip says a chosen one (*RAW · sensor ·
+linear · 8-bit*), each curve's copy is kept so going back costs nothing, and
+*Apply to N other pictures* carries a chosen curve to the other RAWs with the
+numbers. An export with *Originals* reads a RAW on its sensor again at the
 density of the page that enlarges it (4096 px at most), and never takes a
 RAW's small camera render in place of the copy already on the stage.
 

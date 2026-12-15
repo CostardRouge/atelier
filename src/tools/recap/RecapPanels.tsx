@@ -36,9 +36,10 @@ import { carouselCount, countMax, flowKeys, withCount, withRemoved, withReplaced
 import type { WinnowClient } from '../../shared/sources/winnow/client';
 import Button from '../../shared/ui/Button';
 import PictureCard from '../../shared/ui/PictureCard';
-import MaterialMenu, { type MaterialRow } from '../../shared/develop/MaterialMenu';
+import MaterialMenu, { type MaterialCurve, type MaterialRow } from '../../shared/develop/MaterialMenu';
+import { openingSensorCurve, sensorCurveChoices } from '../../shared/develop/sensor-curve';
 import type { RawMaterial } from '../../shared/develop/raw-choice';
-import { isRawPicture, materialIsAuto, materialLabel, pictureMaterial, rawCount, withRawMaterial } from '../../shared/recap/recap-raw';
+import { curvePatch, isRawPicture, materialIsAuto, materialLabel, pictureCurve, pictureMaterial, rawCount, withRawMaterial } from '../../shared/recap/recap-raw';
 import DevelopDoor from '../../shared/develop/DevelopDoor';
 import { InspectorSection, SliderRow, TextField, ToggleField, fieldClass } from '../../shared/ui/Inspector';
 import Segmented from '../../shared/ui/Segmented';
@@ -293,6 +294,19 @@ export function materialRows(pic: RecapPicture): MaterialRow[] {
   ];
 }
 
+/**
+ * The sensor's base curve of a RAW picture, for the same two menus: a pick writes the curve AND the sensor
+ * (`curvePatch`) — a curve acts on the sensor alone, so one chosen from the render climbs.
+ */
+export function materialCurve(pic: RecapPicture, change: Change): MaterialCurve {
+  return {
+    current: pictureCurve(pic),
+    choices: sensorCurveChoices(pic.name),
+    opening: openingSensorCurve(pic.name),
+    onPick: (curve) => change((d) => withPicture(d, pic.key, curvePatch(pic, curve))),
+  };
+}
+
 export function SlotSection({
   doc,
   slot,
@@ -358,6 +372,7 @@ export function SlotSection({
                 current={pictureMaterial(pic, doc)}
                 auto={materialIsAuto(pic, doc)}
                 rows={materialRows(pic)}
+                curve={materialCurve(pic, change)}
                 className="w-full"
                 onPick={(m) => {
                   change((d) => withPicture(d, pic.key, { material: m }));

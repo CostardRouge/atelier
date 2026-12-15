@@ -14,6 +14,8 @@ import { looksAlike } from '../sources/winnow/picture-rules';
 import { byTime, resolveRecap, type RecapSlot, type ResolvedRecap } from './recap-slots';
 import type { RecapPage } from './recap-layout';
 import { isBlankDevelop, type DevelopSettings } from '../develop/develop';
+import { storedSensorCurve, type SensorCurve } from '../develop/sensor-curve';
+import { isRawImage } from '../library/assets';
 
 /** The carousel's pictures as the person sees them: its flow places' pictures, by key, in their places' order. */
 export function flowKeys(resolved: ResolvedRecap): string[] {
@@ -403,9 +405,12 @@ export function shownPhotoAround(resolved: ResolvedRecap, key: string): ShownAro
  * `develop` written onto each picture of `keys`, each as its own copy — the
  * recap's look stays the recap's. Blank numbers store «as shot» (null), as
  * the sheet's Done does. A picture's material (render · sensor), frame and
- * place are its own and stay. One step for the editor's undo.
+ * place are its own and stay. With `curve` — the base curve the source's
+ * sensor was CHOSEN to be drawn with — the RAWs among them take it too, as a
+ * paste carries a base curve in the Develop tool; without, each keeps its own.
+ * One step for the editor's undo.
  */
-export function withDevelopOn(doc: RecapDoc, keys: readonly string[], develop: DevelopSettings | null, now: number = Date.now()): RecapDoc {
+export function withDevelopOn(doc: RecapDoc, keys: readonly string[], develop: DevelopSettings | null, curve?: SensorCurve | null, now: number = Date.now()): RecapDoc {
   const on = new Set(keys);
   if (!on.size) return doc;
   const blank = !develop || isBlankDevelop(develop);
@@ -413,7 +418,9 @@ export function withDevelopOn(doc: RecapDoc, keys: readonly string[], develop: D
   const pictures = doc.pictures.map((p) => {
     if (!on.has(p.key) || p.kind !== 'photo') return p;
     hit = true;
-    return { ...p, develop: blank ? null : { ...develop } };
+    // A chosen base curve lands with the numbers on a RAW (`sensor-curve.ts`); none chosen leaves each its own.
+    const lands = curve && isRawImage(p.name);
+    return { ...p, develop: blank ? null : { ...develop }, ...(lands ? { curve: storedSensorCurve(curve, p.name) } : {}) };
   });
   return hit ? withRecap(doc, { pictures }, now) : doc;
 }

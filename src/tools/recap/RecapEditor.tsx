@@ -47,7 +47,7 @@ import { isHelpKey } from '../../shared/ui/editor-keys';
 import useEditorKeys from '../../shared/ui/use-editor-keys';
 import { useIsCompact } from '../../shared/ui/use-layout-mode';
 import { useSurface } from '../../shared/ui/use-surface';
-import { AboutSection, BackgroundSection, LayoutSection, MotionSection, SlotSection, SourcesSection, materialRows, type Change } from './RecapPanels';
+import { AboutSection, BackgroundSection, LayoutSection, MotionSection, SlotSection, SourcesSection, materialCurve, materialRows, type Change } from './RecapPanels';
 import { isTripOpener } from '../../shared/recap/recap-opener';
 import { openerTripFrom } from '../../shared/recap/recap-opener-trip';
 import OpenerSection from './OpenerSection';
@@ -58,7 +58,7 @@ import RecapStage, { sameSelection, type Selection } from './RecapStage';
 import { fillFromWinnow } from './recap-fill';
 import { pictureOfFile, pictureOfRow, printAs, sensorFileOf } from './recap-media';
 import { sensorStill } from '../../shared/develop/sensor-still';
-import { isRawPicture, materialIsAuto, pictureMaterial, printKey } from '../../shared/recap/recap-raw';
+import { isRawPicture, materialIsAuto, pictureCurve, pictureMaterial, picturePrintKey, printCurve } from '../../shared/recap/recap-raw';
 import { markRenderPrint, markSensorStill } from '../../shared/develop/sensor-still-mark';
 import { getClip, getPrint, getValue, putThumb, setValue } from './recap-store';
 import { useDeckStills } from './use-deck-stills';
@@ -792,6 +792,8 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
   const developPic = developing ? doc.pictures.find((p) => p.key === developing) : null;
   // What the sheet's picture is read from: the picture's own material — its card's menu, and the sheet's chip.
   const developMaterial = developPic ? pictureMaterial(developPic, doc) : 'render';
+  // On its sensor, the base curve it is drawn with is part of what is read: another curve is another print.
+  const developCurve = developPic && developMaterial === 'sensor' ? pictureCurve(developPic) : null;
   // The file the sheet works on, named with its picture: the sheet PAGES (its deck, below), and the render right after a
   // page still holds the picture before — its file must never reach the next one's sheet, not for a frame.
   const [developRead, setDevelopRead] = useState<{ key: string; file: File } | null>(null);
@@ -827,7 +829,7 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
         const file = new File([print.blob], `${pic.name.replace(/\.[^.]+$/, '')}.jpg`, { type: 'image/jpeg' });
         // The sheet's chip names what the print was made from, never «JPEG · 8-bit» (`sensor-still-mark.ts`).
         if (print.material === 'sensor') {
-          if (pic.width && pic.height) markSensorStill(file, { raw: pic.name, sensor: { width: pic.width, height: pic.height }, rung: null, developed: false });
+          if (pic.width && pic.height) markSensorStill(file, { raw: pic.name, sensor: { width: pic.width, height: pic.height }, rung: null, developed: false, curve: printCurve(pic) ?? null });
         } else if (pic.origin === 'winnow') markRenderPrint(file, { of: pic.name, via: 'proxy' });
         else if (isRawPicture(pic)) markRenderPrint(file, { of: pic.name, via: 'render' });
         // A sensor asked for and not reached: the render's print is shown, and the sheet says so.
@@ -837,7 +839,7 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
     return () => {
       alive = false;
     };
-  }, [developing, developMaterial]);
+  }, [developing, developMaterial, developCurve]);
   useEffect(() => {
     if (developPic) stack.setDevelop(developPic.develop ?? null);
   }, [developing]);
@@ -854,7 +856,8 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
         label: `Apply to ${n} other picture${n === 1 ? '' : 's'}`,
         all: `Apply to all ${n + 1} pictures`,
         hint: 'the other photographs this recap shows',
-        run: (settings: DevelopSettings) => change((d) => withDevelopOn(d, developOthers, settings)),
+        // The open picture's base curve goes with its numbers where it chose one — as a paste carries it in Develop.
+        run: (settings: DevelopSettings) => change((d) => withDevelopOn(d, developOthers, settings, d.pictures.find((p) => p.key === developing)?.curve)),
       },
     ];
   }, [developOthers, change]);
@@ -866,7 +869,7 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
   const deckStill = useDeckStills([developAround?.previous ?? null, developAround ? developing : null, developAround?.next ?? null], async (key) => {
     const pic = doc.pictures.find((p) => p.key === key);
     if (!pic) return null;
-    const kept = (pictureMaterial(pic, doc) === 'sensor' ? await getPrint(printKey(key, 'sensor')) : null) ?? (await getPrint(key));
+    const kept = (pictureMaterial(pic, doc) === 'sensor' ? await getPrint(picturePrintKey(pic, doc)) : null) ?? (await getPrint(key));
     if (kept) return new File([kept], `${pic.name.replace(/\.[^.]+$/, '')}.jpg`, { type: 'image/jpeg' });
     const local = files.get(key);
     return local && drawsInImg(local) ? local : null;
@@ -928,7 +931,7 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
       if (pictureMaterial(pic, doc) === 'sensor') {
         const raw = await sensorFileOf(pic, { ...ctx, signal });
         if (!raw) return null;
-        const still = await sensorStill(raw, { edge: 4096, purpose: 'export', signal });
+        const still = await sensorStill(raw, { edge: 4096, purpose: 'export', signal, curve: pictureCurve(pic) });
         const bmp = await createImageBitmap(still.blob);
         const graded = gradedCopy(stack, pic, bmp);
         if (graded) {
@@ -1440,6 +1443,7 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
                   current: developMaterial,
                   auto: materialIsAuto(developPic, doc),
                   rows: materialRows(developPic),
+                  curve: materialCurve(developPic, change),
                   busy: developReading && developMaterial === 'sensor',
                   onPick: (m) => {
                     const key = developPic.key;

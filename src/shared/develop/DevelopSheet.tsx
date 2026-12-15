@@ -20,7 +20,7 @@ import type { DevelopSettings } from './develop';
 import { developButtonClass, developLegendClass, developPillClass } from './develop-classes';
 import { PRESS_LOOK } from '../ui/press';
 import type { DevelopApplyVerb, DevelopPresets } from './develop-host';
-import MaterialMenu, { type MaterialRow } from './MaterialMenu';
+import MaterialMenu, { type MaterialCurve, type MaterialRow } from './MaterialMenu';
 import type { RawMaterial } from './raw-choice';
 
 /** The slider folds the sheet draws: its colour sliders are in White balance and Presence (lab L2). */
@@ -106,6 +106,8 @@ export interface SheetMaterial {
   auto: boolean;
   rows: readonly MaterialRow[];
   onPick: (material: RawMaterial) => void;
+  /** The sensor's base curve — the Develop tool's *Base curve*, under the materials (`sensor-curve.ts`). */
+  curve?: MaterialCurve | null;
   /** The sensor is being read: the picture on screen is still the one before. */
   busy?: boolean;
 }
@@ -461,6 +463,7 @@ function DevelopSheetBody({
                 auto={material.auto}
                 rows={material.rows}
                 onPick={material.onPick}
+                curve={material.curve}
                 busy={material.busy}
                 pill={chip}
                 className="flex-initial"

@@ -1,5 +1,6 @@
 import OverflowMenu, { type OverflowItem } from '../ui/OverflowMenu';
 import type { RawMaterial } from './raw-choice';
+import { SENSOR_CURVE_ADDS, SENSOR_CURVE_LABELS, type SensorCurve } from './sensor-curve';
 import { developPillClass } from './develop-classes';
 
 export interface MaterialRow {
@@ -15,6 +16,21 @@ export interface MaterialRow {
 }
 
 /**
+ * The sensor's BASE curve under the materials — the Develop tool's own choice
+ * (`sensor-curve.ts`). A pick while the picture is on its render climbs to the
+ * sensor first, as that tool's menu does: the host's `onPick` writes both.
+ */
+export interface MaterialCurve {
+  /** The curve in force on the sensor. */
+  current: SensorCurve;
+  /** The curves this file offers, in order. */
+  choices: readonly SensorCurve[];
+  /** The one its file opens on — said beside its row. */
+  opening: SensorCurve;
+  onPick: (curve: SensorCurve) => void;
+}
+
+/**
  * A RAW's file NAME as the menu that chooses which material it is read from
  * — its camera render (or a source's proxy) or its sensor — outside the
  * Develop tool (`sensor-outside-develop.md`). Develop's own grammar: the name
@@ -22,7 +38,9 @@ export interface MaterialRow {
  * the file name truncates first so the material stays whole in a narrow card.
  *
  * Two rows and no rungs: the sensor is read at the top rung its file carries,
- * which is the Develop tool's ladder answered once.
+ * which is the Develop tool's ladder answered once. With `curve`, a second
+ * group under them: the sensor's base curve, ticked only while the picture is
+ * on its sensor — nothing of it acts on a render.
  *
  * With `pill` the trigger is the Develop sheet's own fidelity chip — «proxy ·
  * 8-bit · 2048 × 1365 ▾» — so the place that SAYS what the picture is read
@@ -35,6 +53,7 @@ export default function MaterialMenu({
   auto,
   rows,
   onPick,
+  curve = null,
   busy = false,
   materialOnly = false,
   pill,
@@ -46,6 +65,8 @@ export default function MaterialMenu({
   auto: boolean;
   rows: readonly MaterialRow[];
   onPick: (material: RawMaterial) => void;
+  /** The sensor's base curve, where the host lets it be chosen. */
+  curve?: MaterialCurve | null;
   /** The sensor is being read — said on the trigger. */
   busy?: boolean;
   /** The trigger says the material alone (the name is said elsewhere): beside a Develop door. */
@@ -73,6 +94,24 @@ export default function MaterialMenu({
       </span>
     ),
   }));
+  if (curve) {
+    curve.choices.forEach((c, i) => {
+      items.push({
+        id: `curve:${c}`,
+        rule: i === 0,
+        caption: i === 0 ? 'Base curve' : undefined,
+        checked: current === 'sensor' && c === curve.current,
+        title: `${SENSOR_CURVE_LABELS[c]} — ${SENSOR_CURVE_ADDS[c]}`,
+        onSelect: () => curve.onPick(c),
+        label: (
+          <span>
+            {SENSOR_CURVE_LABELS[c]}
+            {c === curve.opening && <span className="text-muted"> · as it opens</span>}
+          </span>
+        ),
+      });
+    });
+  }
   return (
     <OverflowMenu
       label={`Read ${name} from its camera render or its sensor`}
