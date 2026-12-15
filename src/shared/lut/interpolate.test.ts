@@ -153,6 +153,7 @@ describe('a cube with a head', () => {
       channels: null,
       saturation: 0,
       vibrance: 0,
+      lum: [0.2126, 0.7152, 0.0722],
       stage: (r, g, b) => [b, g, r],
     } };
     expect(sampleTetrahedral(lut, 0.2, 0.5, 0.8)).toEqual([0.8, 0.5, 0.2]);

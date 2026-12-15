@@ -96,6 +96,8 @@ function cubePass(options: CubePassOptions, inherited: Uploaded | null, inherite
     },
     id: 'cube',
     key: `cube:${identityKey(lut)}:${intensity}:${interpolation}`,
+    // The cube says what gamut its codes are in; the graph tags the canvas with it.
+    gamut: lut?.gamut ?? null,
     fragment: FRAGMENT,
     rows: OWN_ROWS,
     setUniforms(gl, program) {
@@ -239,6 +241,7 @@ export function bindHead(
   gl.uniform1i(at('u_headChannels'), head.channels ? 1 : 0);
   gl.uniform1f(at('u_headSat'), head.saturation);
   gl.uniform1f(at('u_headVib'), head.vibrance);
+  gl.uniform3f(at('u_headLum'), head.lum[0], head.lum[1], head.lum[2]);
   gl.activeTexture(gl.TEXTURE0);
   return keep;
 }

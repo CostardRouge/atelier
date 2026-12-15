@@ -50,7 +50,9 @@ import { bytesFromCodes16, codes16FromBytes, compositeBytesOver, resampleHalfInt
 import { encodePng16 } from '../media/png-write';
 import { toHalf, type HalfImage } from '../render/half-image';
 import type { ExportExif } from '../exif/stamp-exif';
-import { srgbIcc } from '../exif/icc-srgb';
+import { iccFor } from '../exif/icc-p3';
+import { canvasColorSpace, type Gamut, type GamutChoice } from '../colour/gamut';
+import { layersInGamut } from './layer';
 import { OUTPUT_SHARPEN_AMOUNT, sharpenBands } from './output-sharpen';
 import { watermarkLayout, type Watermark } from './watermark';
 import type { GainField } from '../render/gain-map';
@@ -66,7 +68,13 @@ export interface RollRenderOptions {
   aspect: string;
   /** The canvas round the crop (`border-layout.ts`), or null for the crop alone. */
   border: RollBorder | null;
-  /** The picture's own cube — its develop under its own look — or null as shot. */
+  /**
+   * The picture's own cube — its develop under its own look — or null as shot.
+   * Its GAMUT is the delivery's (`CubeLut.gamut`, `docs/display-p3.md`): a
+   * cube composed for Display P3 has its RAW decoded into P3, its files drawn
+   * on P3 canvases and tagged with the P3 profile. The caller decides it, by
+   * the develop it bakes the cube from (`withGamut`), and never with `hdr`.
+   */
   lut: CubeLut | null;
   /**
    * Where the file goes, at what size and quality — one or more
@@ -168,6 +176,8 @@ export interface RollOutput {
   hdr: Pick<UltraHdrResult, 'ultra' | 'headroom' | 'checked' | 'reason'> | null;
   /** What was written — a target asking for a 16-bit PNG this device could not make left a JPEG, said in `note`. */
   format: ExportFormat;
+  /** The gamut the file's pixels and profile are in: `'p3'`, or null for sRGB. */
+  gamut: Gamut | null;
   /** Why the file is not what the target asked, when it is not. */
   note: string | null;
 }
@@ -185,6 +195,8 @@ export interface RollRendered {
   height: number;
   /** The decoded source's own size — what the frame was cut from. */
   source: PictureSize;
+  /** The gamut every file of this picture left in — its cube's (`CubeLut.gamut`); null for sRGB. */
+  gamut: Gamut | null;
   /**
    * The density the picture was really graded and cut at: `source`, unless
    * the GPU could not take it whole (`fitPhotoForRender`), in which case it
@@ -261,7 +273,10 @@ export async function measurePicture(file: File): Promise<MeasuredPicture | null
   return size ? { width: size.width, height: size.height, viaRawPreview: size.viaRawPreview } : null;
 }
 
-export async function renderRollPicture(file: File, opts: RollRenderOptions): Promise<RollRendered> {
+export async function renderRollPicture(file: File, asked: RollRenderOptions): Promise<RollRendered> {
+  // A layer's develop is told the gamut the picture's numbers are in, once, here.
+  const gamut = deliveryGamut(asked);
+  const opts = gamut ? { ...asked, layers: layersInGamut(asked.layers, gamut) } : asked;
   if (opts.raw) return renderFromRaw(opts.raw, opts);
   // Decoded at what this device delivers from (`exportEdge`'s arithmetic): the GPU's cap on
   // a computer — the file whole, as before — and on a phone the ceiling a RAW
@@ -350,6 +365,8 @@ async function renderFromRaw(raw: { file: File; gain: number; profile?: ProfileR
     minLongEdge: decodeEdge ? decodeEdge * (opts.rawMargin ?? 2) : null,
     gain: raw.gain,
     profile: raw.profile,
+    // Into the gamut the cube's codes are in — never another.
+    gamut: deliveryGamut(opts),
     // The GPU's cap and, on a phone, the device's own export ceiling
     // (`raw-budget.ts`): a whole sensor is what a phone's tab dies of.
     maxEdge: rawDecodeEdge('export', klass, gpuMax),
@@ -408,6 +425,26 @@ async function renderFromRaw(raw: { file: File; gain: number; profile?: ProfileR
  */
 function withCalibration(opts: RollRenderOptions) {
   return { ...opts, cameraWarp: opts.calibration?.warp ?? null };
+}
+
+/** The gamut a delivery is made in: its cube's. An HDR delivery is sRGB — asked with a wide cube it is a caller's mistake, said. */
+function deliveryGamut(opts: Pick<RollRenderOptions, 'lut' | 'hdr'>): Gamut | null {
+  const gamut = opts.lut?.gamut ?? null;
+  if (gamut && opts.hdr) throw new Error('An Ultra HDR delivery is made in sRGB: bake its cube without a gamut.');
+  return gamut;
+}
+
+/** A 2D context in the delivery's colour space — the default one for sRGB, to the letter. */
+function context2d(canvas: HTMLCanvasElement, gamut: GamutChoice, readsBack: boolean): CanvasRenderingContext2D | null {
+  if (gamut !== 'p3') return canvas.getContext('2d', readsBack ? { willReadFrequently: true } : undefined);
+  return canvas.getContext('2d', { colorSpace: canvasColorSpace('p3'), ...(readsBack ? { willReadFrequently: true } : {}) });
+}
+
+/** Bytes as an `ImageData` of the delivery's colour space: an untagged one is sRGB, and a P3 canvas would convert it. */
+function imageDataIn(bytes: Uint8ClampedArray<ArrayBuffer>, width: number, height: number | undefined, gamut: GamutChoice): ImageData {
+  if (gamut !== 'p3') return height === undefined ? new ImageData(bytes, width) : new ImageData(bytes, width, height);
+  // The constructor refuses an explicit `undefined` height: a band's own is its bytes over its width.
+  return new ImageData(bytes, width, height ?? bytes.length / 4 / width, { colorSpace: canvasColorSpace('p3') });
 }
 
 /** A grader's canvas copied to a 2D canvas, so a second render cannot replace it. */
@@ -488,7 +525,18 @@ async function deliver(
     );
   }
   const first = outputs[0];
-  return { outputs, blob: first.blob, width: first.width, height: first.height, source, gradedAt, hdr: first.hdr, sensor: null, capped: null };
+  return {
+    outputs,
+    blob: first.blob,
+    width: first.width,
+    height: first.height,
+    source,
+    gradedAt,
+    gamut: deliveryGamut(opts),
+    hdr: first.hdr,
+    sensor: null,
+    capped: null,
+  };
 }
 
 async function deliverOne(
@@ -509,9 +557,12 @@ async function deliverOne(
   const canvas = document.createElement('canvas');
   canvas.width = out.w;
   canvas.height = out.h;
+  // The file is drawn in the gamut its cube's codes are in: on a P3 canvas
+  // the grader's P3 canvas lands as it is, and `toBlob` encodes P3.
+  const gamut = deliveryGamut(opts);
   // A reduced copy is cut from the float picture: read back in this case.
   const fromFloat = Boolean(half) && cap !== null && cutsFromFloat(target, opts);
-  const ctx = canvas.getContext('2d', target.sharpen === 'off' && !fromFloat ? undefined : { willReadFrequently: true });
+  const ctx = context2d(canvas, gamut, !(target.sharpen === 'off' && !fromFloat));
   if (!ctx) throw new Error('Could not create a 2D canvas for export.');
   ctx.imageSmoothingQuality = 'high';
   if (fromFloat && half) {
@@ -527,12 +578,12 @@ async function deliverOne(
     resampleHalfInto(codes, out.w, snapRect(layout, out.w, out.h), half, framing);
     const dither = getDitherPreference() !== 'off' && target.quality >= DITHER_MIN_QUALITY;
     const bytes = bytesFromCodes16(codes, out.w, out.h, dither);
-    ctx.putImageData(new ImageData(bytes, out.w, out.h), 0, 0);
+    ctx.putImageData(imageDataIn(bytes, out.w, out.h, gamut), 0, 0);
   } else {
     drawDelivered(ctx, graded, gradedAt.width, gradedAt.height, framing, layout, opts.border);
   }
   // Sharpened for the SCREEN after the resize — the resize is what softened it.
-  sharpenCanvas(ctx, out.w, out.h, OUTPUT_SHARPEN_AMOUNT[target.sharpen]);
+  sharpenCanvas(ctx, out.w, out.h, OUTPUT_SHARPEN_AMOUNT[target.sharpen], gamut);
   // The mark AFTER the sharpening — it is not detail to bring back.
   const mark = target.watermark && opts.watermark?.text ? opts.watermark : null;
   if (mark) drawWatermark(ctx, out.w, out.h, mark.text, mark.style);
@@ -557,13 +608,14 @@ async function deliverOne(
       height: out.h,
       hdr: { ultra: result.ultra, headroom: result.headroom, checked: result.checked, reason: result.reason },
       format: 'jpeg',
+      gamut: null,
       note: null,
     };
   }
   const encoded = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', target.quality));
   if (!encoded) throw new Error('The browser could not encode this picture.');
   const blob = opts.stamp ? await opts.stamp(encoded, { width: out.w, height: out.h }) : encoded;
-  return { blob, width: out.w, height: out.h, hdr: null, format: 'jpeg', note: null };
+  return { blob, width: out.w, height: out.h, hdr: null, format: 'jpeg', gamut, note: null };
 }
 
 /**
@@ -600,7 +652,8 @@ async function deliverPng16(
   const canvas = document.createElement('canvas');
   canvas.width = out.w;
   canvas.height = out.h;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const gamut = deliveryGamut(opts);
+  const ctx = context2d(canvas, gamut, true);
   if (!ctx) throw new Error('Could not create a 2D canvas for export.');
   ctx.imageSmoothingQuality = 'high';
   const blank = document.createElement('canvas');
@@ -618,8 +671,9 @@ async function deliverPng16(
     compositeBytesOver(codes, out.w, out.h, ctx.getImageData(0, 0, out.w, out.h).data);
   }
   const exif = opts.exifFor ? opts.exifFor({ width: out.w, height: out.h }) : null;
-  const bytes = await encodePng16(codes, out.w, out.h, { exif: exif?.block ?? null, xmp: exif?.xmp ?? null, icc: srgbIcc() });
-  return { blob: new Blob([bytes as BlobPart], { type: 'image/png' }), width: out.w, height: out.h, hdr: null, format: 'png16', note: null };
+  // The half picture's codes are the cube's own — the profile says which gamut that is.
+  const bytes = await encodePng16(codes, out.w, out.h, { exif: exif?.block ?? null, xmp: exif?.xmp ?? null, icc: iccFor(gamut) });
+  return { blob: new Blob([bytes as BlobPart], { type: 'image/png' }), width: out.w, height: out.h, hdr: null, format: 'png16', gamut, note: null };
 }
 
 /** IEEE binary16 bits of a number in [0,1] — `half-image.ts`'s `toHalf`, named for what it does here. */
@@ -654,11 +708,11 @@ function drawWatermark(ctx: CanvasRenderingContext2D, w: number, h: number, text
  * as the whole canvas done at once, without a second copy of a 60-megapixel
  * file in memory.
  */
-function sharpenCanvas(ctx: CanvasRenderingContext2D, w: number, h: number, amount: number): void {
+function sharpenCanvas(ctx: CanvasRenderingContext2D, w: number, h: number, amount: number, gamut: GamutChoice = null): void {
   sharpenBands(
     {
       read: (top, rows) => ctx.getImageData(0, top, w, rows).data,
-      write: (rows, top) => ctx.putImageData(new ImageData(rows, w), 0, top),
+      write: (rows, top) => ctx.putImageData(imageDataIn(rows, w, undefined, gamut), 0, top),
     },
     w,
     h,

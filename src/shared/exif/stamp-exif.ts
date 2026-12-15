@@ -32,9 +32,11 @@
  * Only `stampExif` touches a `Blob`; the choice itself is pure.
  */
 
-import { buildExifBlock } from './exif-build';
+import { buildExifBlock, EXIF_UNCALIBRATED } from './exif-build';
 import { readExifBlock, retagExifBlock, withExifBlock, withXmpPacket } from './exif-block';
 import { withIccProfile } from './icc-srgb';
+import { iccFor } from './icc-p3';
+import type { Gamut, GamutChoice } from '../colour/gamut';
 import { isEmptyExif, parseExif, type ExifData, type GpsCoord } from './exif-parser';
 import { captureYear, deliveryXmp, resolveRights, type DeliveryIdentity, type DeliveryRights } from './delivery-meta';
 import { ALL_META, filterExif, keepsWholeBlock, type MetaChoice } from './meta-groups';
@@ -65,6 +67,8 @@ export interface ExportExif {
   located: boolean;
   /** The XMP packet the file carries: the signature, and the rights where there are some. */
   xmp: string;
+  /** The gamut the file's pixels are in (`AuthorMeta.gamut`): which profile it carries. Absent: sRGB. */
+  gamut?: Gamut | null;
 }
 
 /** The author's half of what a delivered picture says (`delivery-meta.ts`). */
@@ -84,6 +88,12 @@ export interface AuthorMeta {
    * whether or not that position leaves.
    */
   placeOf?: (gps: GpsCoord) => DeliveryPlace | null;
+  /**
+   * The gamut the delivered pixels are in (`colour/gamut.ts`): Display P3
+   * writes EXIF `ColorSpace` as uncalibrated and the file carries the P3
+   * profile. Absent: sRGB, every file before it.
+   */
+  gamut?: GamutChoice;
 }
 
 export interface DeliveredSize {
@@ -105,6 +115,7 @@ export function exportExifBlock(
   author: AuthorMeta = {},
 ): ExportExif {
   const keep = author.keep ?? ALL_META;
+  const wide: Gamut | null = author.gamut === 'p3' ? 'p3' : null;
   const fallbackYear = author.fallbackYear ?? new Date().getFullYear();
   const caption = keep.words ? author.caption?.trim() || null : null;
   const title = keep.words ? author.title?.trim() || null : null;
@@ -124,7 +135,7 @@ export function exportExifBlock(
   const signed = (block: Uint8Array<ArrayBuffer>, account: ExifAccount, rights: DeliveryRights, capture: ExifData | null): ExportExif => {
     const tags = authorTags(keep, rights, caption);
     const place = placeFrom(capture);
-    return { block, account, rights, tags, keep, place, located, xmp: deliveryXmp({ ...rights, title, caption, place }) };
+    return { block, account, rights, tags, keep, place, located, xmp: deliveryXmp({ ...rights, title, caption, place }), ...(wide ? { gamut: wide } : {}) };
   };
   // What leaves of the capture, once the choice has had its say.
   const kept = (exif: ExifData) => filterExif(exif, keep);
@@ -143,27 +154,28 @@ export function exportExifBlock(
           pixelHeight: delivered.height,
           software: ATELIER_SOFTWARE,
           ...authorTags(keep, rights, caption),
+          ...(wide ? { colorSpace: EXIF_UNCALIBRATED } : {}),
         });
         return signed(block, 'block', rights, mergeExif(own, vouched));
       }
       // A group left out: the block is REBUILT from its fields, and what the
       // fields do not name — the maker notes, the serials — stays behind.
       const merged = mergeExif(own, vouched) ?? own;
-      return signed(build(kept(merged), delivered, authorTags(keep, rights, caption)), 'fields', rights, merged);
+      return signed(build(kept(merged), delivered, authorTags(keep, rights, caption), wide), 'fields', rights, merged);
     }
     const fields = parseExif(head.buffer.slice(head.byteOffset, head.byteOffset + head.byteLength));
     const merged = mergeExif(isEmptyExif(fields) ? null : fields, vouched);
     if (merged && !isEmptyExif(merged)) {
       const rights = rightsOf(merged);
-      return signed(build(kept(merged), delivered, authorTags(keep, rights, caption)), 'fields', rights, merged);
+      return signed(build(kept(merged), delivered, authorTags(keep, rights, caption), wide), 'fields', rights, merged);
     }
   }
   if (vouched && !isEmptyExif(vouched)) {
     const rights = rightsOf(vouched);
-    return signed(build(kept(vouched), delivered, authorTags(keep, rights, caption)), 'vouched', rights, vouched);
+    return signed(build(kept(vouched), delivered, authorTags(keep, rights, caption), wide), 'vouched', rights, vouched);
   }
   const rights = rightsOf(null);
-  return signed(build({}, delivered, authorTags(keep, rights, caption)), 'none', rights, null);
+  return signed(build({}, delivered, authorTags(keep, rights, caption), wide), 'none', rights, null);
 }
 
 /** The author's three tags, as the writers take them: a string writes, null clears the capture's, undefined keeps it. */
@@ -192,12 +204,13 @@ function authorTags(keep: MetaChoice, rights: DeliveryRights, caption: string | 
   return tags;
 }
 
-function build(exif: ExifData, delivered: DeliveredSize, tags: AuthorTags): Uint8Array<ArrayBuffer> {
+function build(exif: ExifData, delivered: DeliveredSize, tags: AuthorTags, gamut: GamutChoice = null): Uint8Array<ArrayBuffer> {
   return buildExifBlock(exif, {
     software: ATELIER_SOFTWARE,
     pixelWidth: delivered.width,
     pixelHeight: delivered.height,
     ...tags,
+    ...(gamut === 'p3' ? { colorSpace: EXIF_UNCALIBRATED } : {}),
   });
 }
 
@@ -215,7 +228,7 @@ export async function stampExif(jpeg: Blob, exif: ExportExif, delivered: Deliver
       bytes = withExifBlock(bytes, exif.block);
     } catch {
       const fields = parseExif(exif.block.buffer.slice(exif.block.byteOffset));
-      bytes = withExifBlock(bytes, build(filterExif(fields, exif.keep), delivered, exif.tags));
+      bytes = withExifBlock(bytes, build(filterExif(fields, exif.keep), delivered, exif.tags, exif.gamut));
     }
   }
   try {
@@ -224,8 +237,9 @@ export async function stampExif(jpeg: Blob, exif: ExportExif, delivered: Deliver
     // Signed in the EXIF alone.
   }
   // The colour space the pixels are IN, said rather than left to a reader's
-  // guess (`icc-srgb.ts`): the canvas encodes sRGB, so the tag moves no pixel.
-  bytes = withIccProfile(bytes);
+  // guess (`icc-srgb.ts`, `icc-p3.ts`): the canvas encoded in that space, so
+  // the tag moves no pixel — and it REPLACES the profile the browser wrote.
+  bytes = withIccProfile(bytes, iccFor(exif.gamut));
   return new Blob([bytes], { type: 'image/jpeg' });
 }
 

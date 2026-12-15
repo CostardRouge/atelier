@@ -24,14 +24,16 @@ import type { RenderPass } from '../render/graph';
 import { rasteriseBrushFrom, releaseBrushWorking, type BrushRaster, type BrushRasterState } from '../render/brush-raster';
 import { cloneMask, sameMask, type BrushStroke, type Mask } from '../render/mask';
 import { cloneParts, drawingLayers, sameParts, type AdjustLayer, type MaskPart } from './layer';
-import { cloneDevelop, sameDevelop, type DevelopSettings } from './develop';
+import { cloneDevelop, gamutOf, sameDevelop, type DevelopSettings } from './develop';
 
 /** One layer's develop as a cube: the correction alone, no look, no transform. */
 export function layerCube(
   develop: DevelopSettings,
   interpolation: Interpolation = getDefaultLutInterpolation(),
 ): CubeLut | null {
-  return composeLutStack([], 'none', interpolation, develop);
+  // A layer's develop carries a gamut only when its host widened it for a
+  // wide render (`layersInGamut`): the cube is then the gamut's, like the picture's.
+  return composeLutStack([], 'none', interpolation, develop, gamutOf(develop));
 }
 
 /**

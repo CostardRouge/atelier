@@ -45,6 +45,7 @@ import { fromLinear } from '../lut/transfer';
 import { toHalf, type HalfImage } from '../render/half-image';
 import { compiledHueSat, PROPHOTO_TO_SRGB, SRGB_TO_PROPHOTO, type HueSatTable } from './hue-sat-map';
 import { mul3 } from './white-balance';
+import { fromSrgbMatrix, toSrgbMatrix, type GamutChoice } from '../colour/gamut';
 
 /** The three floats per pixel a RAW becomes before it is packed. */
 export interface LinearRgb {
@@ -501,6 +502,13 @@ export function applyCameraMatrix(
   from: number,
   to: number,
   hueSat: HueSatTable | null = null,
+  /**
+   * The plane's GAMUT (`colour/gamut.ts`): for Display P3, linear sRGB → P3
+   * is one more 3×3 folded in BEFORE the clip, so a colour the sensor saw
+   * past sRGB is clipped at P3's edge instead of sRGB's. Absent: sRGB, the
+   * plane it always wrote, to the code.
+   */
+  gamut: GamutChoice = null,
 ): void {
   const lin = bt709Table();
   const code = bt709CodeTable();
@@ -508,8 +516,9 @@ export function applyCameraMatrix(
   // colour before the clip: the way there is folded into the matrix, the way
   // back is one more 3×3 after the map.
   const map = hueSat ? compiledHueSat(hueSat) : null;
-  const [m0, m1, m2, m3, m4, m5, m6, m7, m8] = map ? mul3(SRGB_TO_PROPHOTO, matrix as number[]) : matrix;
-  const [p0, p1, p2, p3, p4, p5, p6, p7, p8] = PROPHOTO_TO_SRGB;
+  const out = fromSrgbMatrix(gamut) as number[] | null;
+  const [m0, m1, m2, m3, m4, m5, m6, m7, m8] = map ? mul3(SRGB_TO_PROPHOTO, matrix as number[]) : out ? mul3(out, matrix as number[]) : matrix;
+  const [p0, p1, p2, p3, p4, p5, p6, p7, p8] = out ? mul3(out, PROPHOTO_TO_SRGB) : PROPHOTO_TO_SRGB;
   const io = new Float64Array(3);
   for (let i = from * 3, end = to * 3; i < end; i += 3) {
     const r = lin[rgb16[i]];
@@ -536,6 +545,18 @@ export function applyCameraMatrix(
   }
 }
 
+/** A plane's linear RGB → linear ProPhoto, where a profile's tables work: sRGB's own matrix, or through sRGB from a wide gamut. */
+function toProPhoto(gamut: GamutChoice): readonly number[] {
+  const back = toSrgbMatrix(gamut) as number[] | null;
+  return back ? mul3(SRGB_TO_PROPHOTO, back) : SRGB_TO_PROPHOTO;
+}
+
+/** Linear ProPhoto → a plane's linear RGB. */
+function fromProPhoto(gamut: GamutChoice): readonly number[] {
+  const out = fromSrgbMatrix(gamut) as number[] | null;
+  return out ? mul3(out, PROPHOTO_TO_SRGB) : PROPHOTO_TO_SRGB;
+}
+
 /**
  * A profile's LOOK TABLE (C6) over a plane `applyCameraMatrix` already wrote —
  * BT.709 codes, sRGB primaries — in place: decoded to light, through the
@@ -544,11 +565,11 @@ export function applyCameraMatrix(
  * the table comes AFTER exposure, and the exposure is metered on the plane
  * the matrix made.
  */
-export function applyLookTable(rgb16: Uint16Array, look: (io: Float64Array) => void, from: number, to: number): void {
+export function applyLookTable(rgb16: Uint16Array, look: (io: Float64Array) => void, from: number, to: number, gamut: GamutChoice = null): void {
   const lin = bt709Table();
   const code = bt709CodeTable();
-  const [m0, m1, m2, m3, m4, m5, m6, m7, m8] = SRGB_TO_PROPHOTO;
-  const [p0, p1, p2, p3, p4, p5, p6, p7, p8] = PROPHOTO_TO_SRGB;
+  const [m0, m1, m2, m3, m4, m5, m6, m7, m8] = toProPhoto(gamut);
+  const [p0, p1, p2, p3, p4, p5, p6, p7, p8] = fromProPhoto(gamut);
   const io = new Float64Array(3);
   for (let i = from * 3, end = to * 3; i < end; i += 3) {
     const r = lin[rgb16[i]];
@@ -571,9 +592,9 @@ export function applyLookTable(rgb16: Uint16Array, look: (io: Float64Array) => v
 }
 
 /** The same over LINEAR light (a box-averaged picture, sRGB primaries), in place; values are kept as they come, never clipped. */
-export function applyLookLinear(data: Float32Array, look: (io: Float64Array) => void, from: number, to: number): void {
-  const [m0, m1, m2, m3, m4, m5, m6, m7, m8] = SRGB_TO_PROPHOTO;
-  const [p0, p1, p2, p3, p4, p5, p6, p7, p8] = PROPHOTO_TO_SRGB;
+export function applyLookLinear(data: Float32Array, look: (io: Float64Array) => void, from: number, to: number, gamut: GamutChoice = null): void {
+  const [m0, m1, m2, m3, m4, m5, m6, m7, m8] = toProPhoto(gamut);
+  const [p0, p1, p2, p3, p4, p5, p6, p7, p8] = fromProPhoto(gamut);
   const io = new Float64Array(3);
   for (let i = from * 3, end = to * 3; i < end; i += 3) {
     const r = data[i];

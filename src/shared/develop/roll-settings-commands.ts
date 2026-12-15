@@ -59,7 +59,7 @@ function refuse(label: string, path: string, asked: unknown, back: unknown): nev
   throw new CommandError('invalid', `${name} = ${JSON.stringify(readAt(asked, path))} cannot be stored — it reads back as ${JSON.stringify(readAt(back, path))}`);
 }
 
-const EXPORT_KEYS = ['targets', 'replace', 'hdr', 'hdrStops', 'metadata', 'watermark', 'timelapse'] as const;
+const EXPORT_KEYS = ['targets', 'replace', 'hdr', 'hdrStops', 'space', 'metadata', 'watermark', 'timelapse'] as const;
 
 /**
  * `current` with `patch` written over it. Top-level fields replace; an object

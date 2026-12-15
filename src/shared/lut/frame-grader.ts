@@ -11,6 +11,7 @@ import { getDefaultLutInterpolation } from './lut-gl';
 import { makeGraphGrader } from '../render/graph-grader';
 import type { RenderPass } from '../render/graph';
 import type { HalfImage } from '../render/half-image';
+import type { Gamut } from '../colour/gamut';
 
 /**
  * What a grader takes: any picture a canvas can draw, or a half-float picture
@@ -37,7 +38,18 @@ export interface FrameGrader {
   lost?(): boolean;
   /** Told once when the context is lost and when it comes back; returns the unsubscribe. */
   onContextChange?(listener: (state: 'lost' | 'restored') => void): () => void;
+  /**
+   * The gamut this grader's canvas is tagged with, for its life — its first
+   * cube's (`GraphGrader.gamut`). Absent or null: sRGB. A cube of another
+   * gamut needs another grader (`sameGamut`).
+   */
+  gamut?: Gamut | null;
   dispose(): void;
+}
+
+/** Whether `grader` can draw `lut`: a grader is made for one gamut, as for one size. */
+export function sameGamut(grader: Pick<FrameGrader, 'gamut'>, lut: CubeLut | null | undefined): boolean {
+  return (grader.gamut ?? null) === (lut?.gamut ?? null);
 }
 
 /**
@@ -114,6 +126,7 @@ export function makeFrameGrader(
   );
   if (passes.length || before.length) grader.setExtraPasses(passes, before);
   return {
+    gamut: grader.gamut,
     render: (source, sourceSeconds) => grader.render(source, sourceSeconds),
     setPasses: (next, nextBefore = []) => grader.setExtraPasses(next, nextBefore),
     setFilm: (next) => grader.setFilm(next),

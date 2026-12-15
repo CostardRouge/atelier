@@ -180,7 +180,7 @@ function rotateHue(r: number, g: number, b: number, degrees: number): [number, n
  * One pixel in LINEAR light through the mixer; the very same values when the
  * pixel is grey or the bands it sits in are at 0.
  */
-export function mixLinear(rgb: readonly [number, number, number], m: ColourMixer): [number, number, number] {
+export function mixLinear(rgb: readonly [number, number, number], m: ColourMixer, lum: readonly [number, number, number] = LUM): [number, number, number] {
   let [r, g, b] = rgb;
   // A value above white is read on its COLOUR: scaled into range, mixed, and
   // scaled back, so a RAW's headroom keeps its hue and its brightness.
@@ -204,14 +204,14 @@ export function mixLinear(rgb: readonly [number, number, number], m: ColourMixer
   }
   if (!dh && !ds && !dl) return [r, g, b];
 
-  const Y0 = LUM[0] * r + LUM[1] * g + LUM[2] * b;
+  const Y0 = lum[0] * r + lum[1] * g + lum[2] * b;
   if (dh) {
     const [hr, hg, hb] = rotateHue(er, eg, eb, (dh / 100) * HUE_REACH * reach);
     r = toLinear(hr, 'srgb') * scale;
     g = toLinear(hg, 'srgb') * scale;
     b = toLinear(hb, 'srgb') * scale;
     // The light it had: rotating toward yellow brightens, toward blue darkens.
-    const Y1 = LUM[0] * r + LUM[1] * g + LUM[2] * b;
+    const Y1 = lum[0] * r + lum[1] * g + lum[2] * b;
     if (Y1 > 0) {
       const k = Y0 / Y1;
       r *= k;
@@ -321,9 +321,9 @@ export function withMonoValue(m: MonoMix | null | undefined, band: MixerBand, va
  * own luminance whatever the mix says, and a value above white is read on
  * its colour like the mixer's.
  */
-export function monoLinear(rgb: readonly [number, number, number], m: MonoMix): [number, number, number] {
+export function monoLinear(rgb: readonly [number, number, number], m: MonoMix, lum: readonly [number, number, number] = LUM): [number, number, number] {
   const [r, g, b] = rgb;
-  const Y = LUM[0] * r + LUM[1] * g + LUM[2] * b;
+  const Y = lum[0] * r + lum[1] * g + lum[2] * b;
   const top = Math.max(r, g, b);
   const scale = top > 1 ? top : 1;
   const { hue, sat } = hueSat(fromLinear(r / scale, 'srgb'), fromLinear(g / scale, 'srgb'), fromLinear(b / scale, 'srgb'));

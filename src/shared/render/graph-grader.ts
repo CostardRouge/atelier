@@ -20,6 +20,7 @@ import { makeCubePass } from './cube-pass';
 import { makeFilmPass } from './film-pass';
 import { createRenderGraph, type RenderPass, type RenderPrecision, type RenderSource } from './graph';
 import { isHalfImage, type HalfImage } from './half-image';
+import type { Gamut } from '../colour/gamut';
 
 /** What a grader takes: any picture a canvas can draw, or a half-float picture of our own. */
 type GradeSource = CanvasImageSource | HalfImage;
@@ -34,6 +35,13 @@ export interface GraphGrader extends FrameGrader {
   onContextChange(listener: (state: 'lost' | 'restored') => void): () => void;
   /** What the intermediate buffers really are here — 'byte' where float16 cannot be rendered to. */
   precision: RenderPrecision;
+  /**
+   * The gamut this grader draws in — its FIRST cube's (`CubeLut.gamut`), for
+   * its life: its canvas is tagged with it (`createRenderGraph`). A cube of
+   * another gamut needs another grader, as a picture of another size does;
+   * the owner asks here before it calls `setLut`.
+   */
+  gamut: Gamut | null;
   /** The longest edge this GPU takes (`RenderGraph.maxSize`); Infinity where there is no GPU. */
   maxSize: number;
   /**
@@ -123,10 +131,12 @@ export function makeGraphGrader(
   film: FilmTexture | null = null,
 ): GraphGrader {
   const canvas = makeExportCanvas(width, height);
-  const graph = createRenderGraph(canvas);
+  const gamut: Gamut | null = lut?.gamut ?? null;
+  const graph = createRenderGraph(canvas, gamut);
   if (!graph) {
     return {
       precision: 'byte',
+      gamut: null,
       maxSize: Number.POSITIVE_INFINITY,
       // A half-float picture has no 2D form to hand back: without WebGL2 a
       // RAW draws as a blank, said once, rather than as an exception in a
@@ -163,6 +173,7 @@ export function makeGraphGrader(
 
   return {
     precision: graph.precision,
+    gamut: graph.gamut,
     maxSize: graph.maxSize,
     setExtraPasses(passes, before = []) {
       for (const pass of extra) if (!passes.includes(pass) && !before.includes(pass)) graph.releasePass(pass);

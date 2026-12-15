@@ -401,6 +401,7 @@ describe('reading a stored roll', () => {
       replace: false,
       hdr: false,
       hdrStops: 2,
+      space: 'srgb',
       metadata: DEFAULT_ROLL_EXPORT.metadata,
       watermark: DEFAULT_ROLL_EXPORT.watermark,
       timelapse: DEFAULT_ROLL_EXPORT.timelapse,
@@ -455,6 +456,7 @@ describe('reading a stored roll', () => {
       replace: true,
       hdr: false,
       hdrStops: 2,
+      space: 'srgb',
       metadata: DEFAULT_ROLL_EXPORT.metadata,
       watermark: DEFAULT_ROLL_EXPORT.watermark,
       timelapse: DEFAULT_ROLL_EXPORT.timelapse,
@@ -470,6 +472,10 @@ describe('reading a stored roll', () => {
     // The HDR delivery: off unless said, its reach clamped to the stops a RAW keeps.
     expect(readRollExport({ hdr: true, hdrStops: 9.6 })).toMatchObject({ hdr: true, hdrStops: 4 });
     expect(readRollExport({ hdr: 'yes', hdrStops: 0 })).toMatchObject({ hdr: false, hdrStops: 1 });
+    // The colour space: sRGB unless the roll says Display P3 in so many letters.
+    expect(readRollExport({ space: 'p3' }).space).toBe('p3');
+    expect(readRollExport({ space: 'adobe' }).space).toBe('srgb');
+    expect(readRollExport({}).space).toBe('srgb');
     expect(readRollExport({ longEdge: null })).toEqual({ ...DEFAULT_ROLL_EXPORT });
     expect(readRollExport('junk')).toEqual({ ...DEFAULT_ROLL_EXPORT });
     // M3: what leaves is read group by group, a roll written before it as All.

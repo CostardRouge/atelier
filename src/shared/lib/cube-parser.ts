@@ -51,6 +51,11 @@ export interface CubeHead {
   /** −100..100, as `developLinear` takes them. */
   saturation: number;
   vibrance: number;
+  /**
+   * The luminance weights of the gamut the head's numbers are in
+   * (`colour/gamut.ts`): Rec.709's, or Display P3's on a wide picture.
+   */
+  lum: readonly [number, number, number];
   /** The head as a stage, encoded in and out — what the CPU samplers call. */
   stage: (r: number, g: number, b: number) => [number, number, number];
 }
@@ -73,6 +78,14 @@ export interface CubeLut {
   domainMax: [number, number, number];
   /** A develop's head, applied per pixel before the lattice (`CubeHead`); a parsed file never has one. */
   head?: CubeHead | null;
+  /**
+   * The gamut the cube's INPUT and OUTPUT codes are in: `'p3'` for a cube
+   * composed for a wide render (`composeLutStack` on a develop that says so),
+   * absent for sRGB — every parsed file and every cube before it. What the
+   * render graph reads to give its canvas a colour space, and a RAW's decode
+   * its primaries: the cube says what its numbers mean.
+   */
+  gamut?: 'p3';
 }
 
 /** Matches `KEYWORD` at the start of a (trimmed) line. */

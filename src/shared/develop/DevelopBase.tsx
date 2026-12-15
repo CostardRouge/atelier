@@ -20,6 +20,8 @@ function curveLine(curve: BaseCurve | null): string {
 }
 import { CHOICE_WORDS, type RollChoice } from './roll-choice';
 import { fullPixels, groupRenditions, rowFigures } from './base-menu';
+import DevelopGamutRow from './DevelopGamutRow';
+import type { Gamut } from '../colour/gamut';
 
 export type { DevelopBase } from './develop';
 
@@ -202,6 +204,8 @@ export function DevelopBaseMenu({
   onBaseCurve = null,
   offersProfileCurve = false,
   offersFileCurve = false,
+  gamut = null,
+  onGamut = null,
   calibration,
   roll = null,
   className = '',
@@ -243,6 +247,12 @@ export function DevelopBaseMenu({
   offersProfileCurve?: boolean;
   /** The file states an intent of its own — a DNG (`dng-intent.ts`): `File` is offered among the curves. */
   offersFileCurve?: boolean;
+  /**
+   * The sensor's working COLOUR SPACE (`DevelopSettings.gamut`) and the verb
+   * that sets it (`DevelopGamutRow.tsx`); absent outside a host that shows it.
+   */
+  gamut?: Gamut | null;
+  onGamut?: ((next: Gamut | null) => void) | null;
   /** What the RAW's own calibration asks for, once read; null when it carries none. */
   calibration?: string | null;
   /**
@@ -285,7 +295,8 @@ export function DevelopBaseMenu({
     steps.length +
     (roll ? 3 : 0) +
     (onSensor && gain && onRemeter && !fileExposure ? 1 : 0) +
-    (steps.length > 0 && onBaseCurve ? CURVE_CHOICES.length : 0);
+    (steps.length > 0 && onBaseCurve ? CURVE_CHOICES.length : 0) +
+    (onSensor && onGamut ? 2 : 0);
   const curveKind: BaseCurveKind = baseCurve?.kind ?? 'linear';
   // `Profile` and `File` only where the file carries one — or where it is already chosen.
   const curveChoices = CURVE_CHOICES.filter(
@@ -420,6 +431,7 @@ export function DevelopBaseMenu({
           {onSensor && <span className="font-mono text-3xs leading-relaxed text-muted">{curveLine(baseCurve)}</span>}
         </div>
       )}
+      {onSensor && onGamut && <DevelopGamutRow gamut={gamut} onGamut={(next) => pick(() => onGamut(next))} />}
       {onSensor && gain && onRemeter && !fileExposure && (
         <button
           type="button"

@@ -260,7 +260,16 @@ export interface BuildExifOptions {
   /** The delivered picture's own size, which is never the original's. */
   pixelWidth?: number;
   pixelHeight?: number;
+  /**
+   * EXIF `ColorSpace`: 1 (sRGB) unless given. A file in another space says
+   * `EXIF_UNCALIBRATED` and lets its ICC profile speak, as cameras and phones
+   * do — the tag has no word for Display P3.
+   */
+  colorSpace?: number;
 }
+
+/** EXIF `ColorSpace` for anything that is not sRGB: «uncalibrated», read the profile. */
+export const EXIF_UNCALIBRATED = 0xffff;
 
 /**
  * An EXIF block (a TIFF stream) holding everything `exif` says.
@@ -287,7 +296,7 @@ export function buildExifBlock(exif: ExifData, options: BuildExifOptions = {}): 
 
   const exifIfd: Field[] = [
     { tag: EXIF.exifVersion, type: UNDEFINED, values: '0232' },
-    { tag: EXIF.colorSpace, type: SHORT, values: [1] },
+    { tag: EXIF.colorSpace, type: SHORT, values: [options.colorSpace ?? 1] },
     rational(EXIF.exposureTime, exif.exposureTime),
     rational(EXIF.fNumber, exif.fNumber),
     short(EXIF.exposureProgram, exif.exposureProgram),

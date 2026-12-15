@@ -22,6 +22,9 @@ import { straightMono } from '../../shared/develop/mixer';
 import DevelopGrading from '../../shared/develop/DevelopGrading';
 import DevelopSliders from '../../shared/develop/DevelopSliders';
 import DevelopViewport, { StageFacts } from '../../shared/develop/DevelopViewport';
+import { renderGamut } from '../../shared/colour/gamut';
+import { openingGamut } from '../../shared/develop/raw-choice';
+import { useDisplayP3 } from '../../shared/colour/use-display-p3';
 import {
   isRawDevelop,
   DEFAULT_DEVELOP,
@@ -29,6 +32,7 @@ import {
   decodeProfileOf,
   baseRung,
   developBase,
+  gamutOf,
   developLines,
   isBlankDevelop,
   profilePending,
@@ -1003,9 +1007,17 @@ function PictureWorkbench({
   // (mixer, mono, grading) re-walks the lattice, and only then is it deferred.
   const deferredTail = useDeferredValue(tailToDefer(developNow));
   const cubeWith = cubeDevelop(developNow, deferredTail);
-  const { composeWith } = stack;
-  const draftCube = useMemo(() => composeWith(cubeWith), [composeWith, cubeWith]);
   const wantsRaw = baseRung(developNow.base) > 0 && sensor !== null;
+  // The gamut the STAGE draws in (`docs/display-p3.md`): Display P3 only for
+  // a picture on its sensor whose working gamut is P3, on a screen that shows
+  // it. Everywhere else the stage is the sRGB path, to the bit — and every
+  // cube the stage is handed is baked in this one gamut, so its decode, its
+  // canvases and its before side cannot disagree.
+  const displayP3 = useDisplayP3();
+  const stageGamut = renderGamut(wantsRaw ? gamutOf(developNow) : null, displayP3);
+  const stackCompose = stack.composeWith;
+  const composeWith = useCallback((d: DevelopSettings | null) => stackCompose(d, stageGamut), [stackCompose, stageGamut]);
+  const draftCube = useMemo(() => composeWith(cubeWith), [composeWith, cubeWith]);
   const [rawFile, setRawFile] = useState<File | null>(null);
   // Developed from the sensor's own data right now — where a measured lens
   // profile applies by itself (`lens-profile.ts`).
@@ -1032,7 +1044,7 @@ function PictureWorkbench({
         if (!alive) return;
         fail(`${source.name} could not be fetched: ${err instanceof Error ? err.message : String(err)}`);
         if (followingRef.current) setRollOff(true);
-        else patchDraft({ base: null, rawGain: null, rawProfile: null });
+        else patchDraft({ base: null, rawGain: null, rawProfile: null, gamut: null });
       });
     return () => {
       alive = false;
@@ -1386,7 +1398,7 @@ function PictureWorkbench({
     // tap is the work's.
     onTap: compact && immersive && (focused || (!sheetOpen && tab !== 'crop')) ? onFocusMode : undefined,
   });
-  const beforeView = useSplitBefore(draft.draft, before, stack.composeWith);
+  const beforeView = useSplitBefore(draft.draft, before, composeWith);
   const picture = useDevelopPicture({
     file: shownFile,
     videoTimeSeconds: clipStart,
@@ -1448,7 +1460,7 @@ function PictureWorkbench({
     // data never arrived is not a base.
     onRawAborted: () => {
       if (following) setRollOff(true);
-      else patchDraft({ base: null, rawGain: null, rawWb: null, rawProfile: null });
+      else patchDraft({ base: null, rawGain: null, rawWb: null, rawProfile: null, gamut: null });
       tell('Opening the RAW was cancelled — back on the render');
     },
     onRawDecoded: (info) => {
@@ -1625,7 +1637,7 @@ function PictureWorkbench({
       full: shownFile === file ? (sensorSize ?? proxyOriginalSize) : null,
     };
   }, [wantsRaw, rawSize, measured, sensorSize, proxyOriginalSize, shownFile, file]);
-  const fidelity = pictureFidelity(shownFile, developNow.base, fidelityPixels, renderPrecisionHere());
+  const fidelity = pictureFidelity(shownFile, developNow.base, fidelityPixels, renderPrecisionHere(), stageGamut);
   const subject = useSubjectMasks({
     layers: layersDraft,
     // `BadgeSource.image` is typed as `CanvasImageSource`, which admits an
@@ -2360,7 +2372,7 @@ function PictureWorkbench({
   const hdrStops = exportSettings.hdrStops;
   const makeHdrPreview = useCallback(async (): Promise<HdrPreview | null> => {
     const dark = onSensor
-      ? picture.deliveredWith(stack.composeWith({ ...developNow, exposure: developNow.exposure - hdrStops }))
+      ? picture.deliveredWith(composeWith({ ...developNow, exposure: developNow.exposure - hdrStops }))
       : null;
     const sdr = picture.delivered();
     if (!sdr) return null;
@@ -3048,7 +3060,7 @@ function PictureWorkbench({
           }}
           onBase={(next) => {
             if (next === 'proxy') {
-              patchDraft({ base: null, rawGain: null, rawProfile: null });
+              patchDraft({ base: null, rawGain: null, rawProfile: null, gamut: null });
               return;
             }
             const climbing = baseRung(developNow.base) === 0;
@@ -3062,7 +3074,7 @@ function PictureWorkbench({
             // the coming decode with the gain (`camera-profiles.md`).
             patchDraft(
               climbing
-                ? { base: next, rawProfile: PROFILE_PENDING, baseCurve: cloneBaseCurve(draft.draft.baseCurve) ?? openingCurve }
+                ? { base: next, rawProfile: PROFILE_PENDING, baseCurve: cloneBaseCurve(draft.draft.baseCurve) ?? openingCurve, ...openingGamut() }
                 : { base: next },
             );
             if (climbing && isDefaultDetail(detailDraft)) openingDetailDue.current = true;
@@ -3078,6 +3090,11 @@ function PictureWorkbench({
           offersProfileCurve={Boolean(profileCurve) && (!fileIntent || Boolean(chosenDcp))}
           offersFileCurve={Boolean(fileIntent)}
           onBaseCurve={(next) => patchDraft({ baseCurve: next })}
+          gamut={gamutOf(developNow)}
+          onGamut={(next) => {
+            patchDraft({ gamut: next });
+            tell(next ? 'developed in Display P3 — shown wide on a screen that has it, written wide where the export asks' : 'developed in sRGB');
+          }}
           calibration={calibration?.summary ?? null}
           roll={
             onRollChoice && rollPhotos > 1 && !clip
@@ -3733,6 +3750,7 @@ function PictureWorkbench({
               exporting={anyExporting}
               lockedSince={anyProgress?.startedAt ?? null}
               hdrRun={exports.lastRun?.hdr ?? null}
+              spaceRun={exports.lastRun?.space ?? null}
               pictures={deliveryTable}
               openExif={shotExif}
               picture={entry}

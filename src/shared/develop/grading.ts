@@ -188,9 +188,9 @@ function computeHueGain(hue: number): [number, number, number] {
  * ENTERS the stage, so a wheel's own luminance cannot move a pixel into
  * another range half-way.
  */
-export function gradeLinear(rgb: readonly [number, number, number], g: ColourGrading): [number, number, number] {
+export function gradeLinear(rgb: readonly [number, number, number], g: ColourGrading, lum: readonly [number, number, number] = LUM): [number, number, number] {
   let [r, gg, b] = rgb;
-  const Y0 = LUM[0] * r + LUM[1] * gg + LUM[2] * b;
+  const Y0 = lum[0] * r + lum[1] * gg + lum[2] * b;
   if (Y0 <= 0) return [r, gg, b];
   const L = fromLinear(Y0 > 1 ? 1 : Y0, 'srgb');
   const w = zoneWeights(L, g.blending, g.balance);
@@ -215,7 +215,7 @@ export function gradeLinear(rgb: readonly [number, number, number], g: ColourGra
   }
   if (!moved) return [r, gg, b];
   // Back to the light it had, then the light the sliders ask for.
-  const Y1 = LUM[0] * r + LUM[1] * gg + LUM[2] * b;
+  const Y1 = lum[0] * r + lum[1] * gg + lum[2] * b;
   const k = Y1 > 0 ? (Y0 / Y1) * Math.pow(2, stops) : 1;
   return [r * k, gg * k, b * k];
 }

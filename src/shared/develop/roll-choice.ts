@@ -32,6 +32,7 @@
 import { isDefaultDevelop, isRawDevelop, type DevelopSettings } from './develop';
 import { cloneBaseCurve, openingBaseCurve, type BaseCurve } from './base-curve';
 import { statesIntent } from './sensor-curve';
+import { openingGamut } from './raw-choice';
 import { PROFILE_PENDING } from '../raw/dng-color';
 import { isClipName } from '../library/assets';
 import type { Rendition } from '../media/renditions';
@@ -166,7 +167,7 @@ export function ontoRollSensor(
   // The camera profile with the gain, at the next metering (`camera-profiles.md`); the curve the
   // roll's followers open on — a DNG's own intent, read at its next decode or by the run (`sensorOpens`).
   const baseCurve = develop.baseCurve ? openingBaseCurve(develop.baseCurve) : followerCurve(opens, target.ref.name, undefined);
-  return { ...develop, base: 'gain', rawGain: null, rawProfile: PROFILE_PENDING, baseCurve };
+  return { ...develop, base: 'gain', rawGain: null, rawProfile: PROFILE_PENDING, baseCurve, ...openingGamut() };
 }
 
 export interface RollAnswer {

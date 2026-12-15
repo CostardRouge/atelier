@@ -25,6 +25,7 @@ import type { FilmTexture } from '../film/film-texture';
 import type { CubeLut } from '../lib/cube-parser';
 import type { FrameGrader, GradeSource, PassGrader } from './frame-grader';
 import type { RenderPass } from '../render/graph';
+import { canvasColorSpace, type GamutChoice } from '../colour/gamut';
 
 export type RasterSurface = OffscreenCanvas | HTMLCanvasElement;
 
@@ -69,7 +70,19 @@ function isCanvas(source: GradeSource): source is RasterSurface {
  * what makes the browser upload it once and cache it — a GPU-backed
  * OffscreenCanvas measured as slow to draw as the WebGL canvas itself.
  */
-export const copyToRaster: CopyPicture = (picture, into) => {
+export const copyToRaster: CopyPicture = (picture, into) => rasterCopy(picture, into, null);
+
+/**
+ * The same copy for a grader of `gamut` (`FrameGrader.gamut`): a held copy on
+ * an sRGB surface would be the grader's Display P3 canvas converted and
+ * CLIPPED — the stage would show the wide picture once, then its sRGB self
+ * from the second paint on. For sRGB, `copyToRaster` itself.
+ */
+export function rasterCopier(gamut: GamutChoice): CopyPicture {
+  return gamut === 'p3' ? (picture, into) => rasterCopy(picture, into, 'p3') : copyToRaster;
+}
+
+function rasterCopy(picture: CanvasImageSource, into: RasterSurface | null, gamut: GamutChoice): RasterSurface | null {
   if (!isCanvas(picture) || picture.width <= 0 || picture.height <= 0) return null;
   const { width, height } = picture;
   let surface = into;
@@ -84,23 +97,23 @@ export const copyToRaster: CopyPicture = (picture, into) => {
       return null;
     }
   }
-  const ctx = surface.getContext('2d', { willReadFrequently: true }) as
-    | OffscreenCanvasRenderingContext2D
-    | CanvasRenderingContext2D
-    | null;
+  // A surface is made for ONE gamut and reused only by the grader it was made
+  // for, whose gamut never changes: the settings always match the context.
+  const settings = gamut === 'p3' ? { willReadFrequently: true, colorSpace: canvasColorSpace('p3') } : { willReadFrequently: true };
+  const ctx = surface.getContext('2d', settings) as OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D | null;
   if (!ctx) return null;
   // Replace, never blend: a graded picture with transparency must not keep
   // the last copy showing through it.
   ctx.globalCompositeOperation = 'copy';
   ctx.drawImage(picture, 0, 0);
   return surface;
-};
+}
 
 /**
  * Wrap a grader so it grades each picture once. Disposing the wrapper
  * disposes the grader it holds.
  */
-export function holdGrades(inner: FrameGrader, copy: CopyPicture = copyToRaster): HeldGrader {
+export function holdGrades(inner: FrameGrader, copy: CopyPicture = rasterCopier(inner.gamut)): HeldGrader {
   let source: GradeSource | null = null;
   /**
    * Which SOURCE instant the held picture was graded at.
@@ -122,6 +135,8 @@ export function holdGrades(inner: FrameGrader, copy: CopyPicture = copyToRaster)
   const lookable = (inner as Partial<PassGrader>).setLut;
 
   return {
+    // The grader's own, for its life: what an owner asks before a new look (`sameGamut`).
+    gamut: inner.gamut ?? null,
     ...(swappable
       ? {
           setPasses(passes: readonly RenderPass[], before: readonly RenderPass[] = []) {

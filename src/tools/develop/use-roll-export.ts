@@ -1,3 +1,4 @@
+import { exportGamut, type SpaceRun } from '../../shared/develop/export-space';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { CubeLut } from '../../shared/lib/cube-parser';
 import { pictureAspectRatio } from '../../shared/develop/crop-aspect';
@@ -74,6 +75,7 @@ import {
   DEFAULT_DEVELOP,
   developBase,
   isRawDevelop,
+  gamutOf,
   decodeProfileOf,
   profilePending,
   rawGainOf,
@@ -143,6 +145,8 @@ export interface RollRun {
   sourceId: string | null;
   /** The HDR delivery, when the roll asked for one: how many files carry a gain map, and the most it lifts. */
   hdr: { asked: number; ultra: number; headroom: number; checked: number | null } | null;
+  /** The Display P3 delivery, when the roll asked for one: how many pictures left wide (`export-space.ts`). */
+  space: SpaceRun | null;
 }
 
 export interface RollExports {
@@ -466,6 +470,7 @@ export function useRollExport({
     const sourceIds = new Set<string>();
     const failures: string[] = [];
     const hdrRun = r.export.hdr ? { asked: 0, ultra: 0, headroom: 0, checked: null as number | null } : null;
+    const spaceRun: SpaceRun | null = r.export.space === 'p3' ? { asked: 0, wide: 0, hdr: 0 } : null;
     // The place index (`delivery-place.ts`), loaded once per run and only when
     // the roll writes a place: 2 MB from our own origin, never at boot. An
     // index that will not load names nothing, and the run says so below.
@@ -806,6 +811,12 @@ export function useRollExport({
           // A RAW develop whose RAW is out of reach renders its numbers on the
           // render WITHOUT the base: the gain belongs to the sensor's range.
           const develop = raw ? picture.develop : picture.develop && isRawDevelop(picture.develop) ? withoutBase(picture.develop) : picture.develop;
+          // The gamut THIS picture leaves in (`export-space.ts`): Display P3
+          // only where the roll asks, the picture works in it and its sensor
+          // is what the run decodes — and never an Ultra HDR file, which is
+          // sRGB. Everything below bakes and stamps in it.
+          const leavesHdr = Boolean(hdrRun && raw && develop);
+          const gamut = exportGamut(develop, r.export.space, { fromRaw: Boolean(raw), hdr: leavesHdr });
           // The HDR delivery needs the sensor's data: an 8-bit render holds
           // nothing above white, and a map made from one would be flat. So
           // it is asked only of a picture leaving from its RAW, and the run
@@ -832,6 +843,7 @@ export function useRollExport({
               caption: picture.caption,
               keep: r.export.metadata,
               placeOf,
+              gamut,
             });
             stamped.account = exif.account;
             if (placeOf && exif.located && !exif.place?.city) unplaced.push(picture.ref.name);
@@ -858,7 +870,7 @@ export function useRollExport({
             framing: picture.framing,
             aspect: picture.aspect,
             border: picture.border,
-            lut: await cubeFor(picture.grade ?? null, develop),
+            lut: await cubeFor(picture.grade ?? null, develop, gamut),
             targets: r.export.targets,
             keystone: picture.keystone ?? null,
             lens: picture.lens ?? null,
@@ -891,6 +903,11 @@ export function useRollExport({
           // the file left without it, and the run says so.
           for (const look of await missingIn(picture.grade ?? null)) {
             failures.push(`${picture.ref.name} left without the look ${look.name}: ${look.reason.replace(/\.$/, '')}`);
+          }
+          if (spaceRun) {
+            spaceRun.asked += 1;
+            if (out.gamut === 'p3') spaceRun.wide += 1;
+            else if (leavesHdr && gamutOf(develop) === 'p3') spaceRun.hdr += 1;
           }
           if (hdrRun && out.hdr) {
             if (out.hdr.ultra) {
@@ -1006,7 +1023,7 @@ export function useRollExport({
       // Only the files from ONE instance, so a future send-home plan refuses
       // nothing it did not have to.
       const sourceId = sourceIds.size === 1 ? [...sourceIds][0] : null;
-      setLastRun({ names, assetIds, sourceId, hdr: hdrRun });
+      setLastRun({ names, assetIds, sourceId, hdr: hdrRun, space: spaceRun });
     } catch (err) {
       setNote(err instanceof Error ? err.message : 'The pictures could not be exported.');
     } finally {

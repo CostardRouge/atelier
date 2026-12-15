@@ -107,6 +107,7 @@ uniform bool u_headLuma;
 uniform bool u_headChannels;
 uniform float u_headSat;
 uniform float u_headVib;
+uniform vec3 u_headLum;       // the luminance weights of the head's gamut (CubeHead.lum)
 uniform bool u_headBase;      // a RAW's base curve applied per channel (CubeHead.base)
 uniform float u_headBaseTop;  // its table's domain (CubeHead.baseTop)
 uniform sampler2D u_headTables; // R32F, tableSize × 6 rows: tone, luma, red, green, blue, base
@@ -137,7 +138,6 @@ float _headTable(int row, float x) {
   float b = texelFetch(u_headTables, ivec2(j, row), 0).r;
   return mix(a, b, p - float(i));
 }
-const vec3 _HEAD_LUM = vec3(0.2126, 0.7152, 0.0722);
 vec3 applyHead(vec3 enc) {
   vec3 c = clamp(enc, 0.0, 1.0);
   vec3 lin = vec3(_headToLinear(c.r), _headToLinear(c.g), _headToLinear(c.b)) * u_headGain;
@@ -162,11 +162,11 @@ vec3 applyHead(vec3 enc) {
   // on the extended domain, where a RAW's headroom is a number the shoulder
   // brings under white.
   if (u_headTone) {
-    float Y = dot(lin, _HEAD_LUM);
+    float Y = dot(lin, u_headLum);
     if (Y > 0.0) lin *= _headTable(0, _headEncodeTone(Y) / u_headToneTop) / Y;
   }
   if (u_headLuma) {
-    float Y = dot(lin, _HEAD_LUM);
+    float Y = dot(lin, u_headLum);
     if (Y > 0.0) {
       float Yc = min(Y, 1.0);
       lin *= _headTable(1, _headToSrgb(Yc)) / Yc;
@@ -183,7 +183,7 @@ vec3 applyHead(vec3 enc) {
     }
   }
   if (u_headSat != 0.0 || u_headVib != 0.0) {
-    float Y2 = dot(lin, _HEAD_LUM);
+    float Y2 = dot(lin, u_headLum);
     float amount = u_headSat / 100.0;
     if (u_headVib != 0.0) {
       float mx = max(lin.r, max(lin.g, lin.b));
@@ -200,7 +200,7 @@ vec3 applyHead(vec3 enc) {
   float mx = max(lin.r, max(lin.g, lin.b));
   if (mx > 1.0) {
     float mn = min(lin.r, min(lin.g, lin.b));
-    float Yd = dot(lin, _HEAD_LUM);
+    float Yd = dot(lin, u_headLum);
     vec3 kept = Yd >= 1.0 ? vec3(1.0) : Yd + (lin - Yd) * ((1.0 - Yd) / (mx - Yd));
     lin = mix(lin / mx, kept, max(mx - 1.0, mn) / mx);
   }

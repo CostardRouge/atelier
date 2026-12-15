@@ -25,11 +25,13 @@
  * Pure and DOM-free.
  */
 
+import type { GamutChoice } from '../colour/gamut';
 import {
   DEFAULT_DEVELOP,
   developOrNull,
   isDefaultDevelop,
   sameDevelop,
+  withGamut,
   type DevelopSettings,
 } from './develop';
 import {
@@ -188,6 +190,27 @@ export function layerDraws(l: AdjustLayer): boolean {
 
 export function drawingLayers(layers: readonly AdjustLayer[] | null | undefined): AdjustLayer[] {
   return (layers ?? []).filter(layerDraws);
+}
+
+const widened = new WeakMap<AdjustLayer, AdjustLayer>();
+
+/**
+ * The same layers for a render in `gamut` (`docs/display-p3.md`): each
+ * layer's develop told the gamut its numbers are in, so a local saturation
+ * reads the picture's own luminance. For sRGB — every render before the
+ * field — the very list handed in. A widened layer is kept per layer object,
+ * so a cache keyed on identity does not bake it again each render.
+ */
+export function layersInGamut<T extends readonly AdjustLayer[] | null | undefined>(layers: T, gamut: GamutChoice): T {
+  if (gamut !== 'p3' || !layers?.length) return layers;
+  return layers.map((layer) => {
+    let out = widened.get(layer);
+    if (!out) {
+      out = { ...layer, develop: withGamut(layer.develop, 'p3') };
+      widened.set(layer, out);
+    }
+    return out;
+  }) as unknown as T;
 }
 
 /**

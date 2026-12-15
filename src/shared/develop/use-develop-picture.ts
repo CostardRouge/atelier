@@ -3,7 +3,9 @@ import type { ProfileRequest, RawProfile } from '../raw/dng-color';
 import { toLinear } from '../lut/transfer';
 import { filmTextureKey, isSilentTexture, type FilmTexture } from '../film/film-texture';
 import type { CubeLut } from '../lib/cube-parser';
-import { makeFrameGrader } from '../lut/frame-grader';
+import { makeFrameGrader, sameGamut } from '../lut/frame-grader';
+import { context2dIn } from '../colour/canvas-gamut';
+import type { Gamut } from '../colour/gamut';
 import { segmentationView, type SegmentView } from './segment-view';
 
 /** How long the geometry must stand still before the subject model is shown it again. */
@@ -69,7 +71,7 @@ import {
   sameGeometry,
   type PictureGeometry,
 } from '../render/picture-geometry';
-import { cloneLayer, cloneLayers, drawingLayers, sameLayer, sameLayers, type AdjustLayer } from './layer';
+import { cloneLayer, cloneLayers, drawingLayers, layersInGamut, sameLayer, sameLayers, type AdjustLayer } from './layer';
 import { exceptRaster, makeLayerPassCache, type LayerPassCache, type MaskFlash, type MaskOverlayStyle } from './layer-render';
 import type { BrushRaster } from '../render/brush-raster';
 import type { PixelView } from '../ui/use-pixel-view';
@@ -285,6 +287,12 @@ function graderFrom(
    */
   postVignette: PostVignetteInput | null = null,
 ): HeldGrader | null {
+    // A RAW decoded into one gamut is drawn only through a cube of the same
+    // (`docs/display-p3.md`): for the beat between a gamut's change and its
+    // decode landing, nothing is graded and the caller draws the picture as shot.
+    if (s.gpu && (s.gamut ?? null) !== (lut?.gamut ?? null)) return null;
+    // A layer's develop reads the gamut the picture's numbers are in.
+    stack = layersInGamut(stack, lut?.gamut);
     const overlayOf = overlay?.layer ?? null;
     const overlayExcept = overlayOf ? exceptRaster(overlayOf, rasters) : null;
     // The grader the last picture left, if this slot has none yet (D7).
@@ -329,7 +337,10 @@ function graderFrom(
     // A new LOOK on the same picture is swapped in place: a develop slider
     // bakes a new cube per step, and a rebuilt grader was a new WebGL2
     // context per step (the audit of 2026-09-22).
-    if (cur && cur.lut !== lut && cur.w === s.width && cur.h === s.height && cur.grader.setLut) {
+    // — but only a look of the grader's own GAMUT: its canvas is tagged for
+    // life (`sameGamut`), so another gamut's cube falls through to a rebuild,
+    // as a picture of another size does.
+    if (cur && cur.lut !== lut && cur.w === s.width && cur.h === s.height && cur.grader.setLut && sameGamut(cur.grader, lut)) {
       cur.grader.setLut(lut);
       cur.lut = lut;
     }
@@ -506,6 +517,12 @@ export interface DevelopPicture {
   canvasSize: { w: number; h: number } | null;
   /** The cube it is painted through: develop → look → output. */
   cube: CubeLut | null;
+  /**
+   * The gamut the stage draws in — its cube's (`CubeLut.gamut`): the sensor
+   * is decoded into it and the three picture canvases are made in it, so the
+   * viewport KEYS them on it (`canvasKey`); null for sRGB.
+   */
+  gamut: Gamut | null;
   view: PictureZoom;
   /**
    * Share of the picture, from the left, painted AS SHOT — the "before" side;
@@ -985,6 +1002,11 @@ export function useDevelopPicture({
   // decodes nothing.
   const askedProfileKey = profileKeyOf(raw?.profile ?? null);
   const decodedProfileKey = useRef<string | null>(null);
+  // The gamut the sensor is decoded INTO is the stage's CUBE's — the host
+  // decides one thing, the cube it bakes (`renderGamut`, `composeWith`), and
+  // the decode and the canvases follow it here, so they cannot disagree. A
+  // change decodes again, as a file's does.
+  const rawGamut: Gamut | null = cube?.gamut === 'p3' ? 'p3' : null;
   const onRawDecodedRef = useRef(onRawDecoded);
   onRawDecodedRef.current = onRawDecoded;
   const onRawAbortedRef = useRef(onRawAborted);
@@ -1030,6 +1052,7 @@ export function useDevelopPicture({
           budgetPixels: stageBudget(),
           gain: rawGainRef.current,
           profile: rawProfileRef.current,
+          gamut: rawGamut,
           // The GPU's cap and, on a phone, the device's own ceiling
           // (`raw-budget.ts`): a RAW is the one source decoded in the tab's
           // own memory, and a phone's tab was killed for the whole of it.
@@ -1044,7 +1067,7 @@ export function useDevelopPicture({
           const canvas = document.createElement('canvas');
           canvas.width = d.width;
           canvas.height = d.height;
-          if (d.bytes) canvas.getContext('2d')?.putImageData(d.bytes, 0, 0);
+          if (d.bytes) context2dIn(canvas, d.gamut)?.putImageData(d.bytes, 0, 0);
           if (!cancelled) {
             decodedProfileKey.current = profileKeyOf(d.profile);
             onRawDecodedRef.current?.({
@@ -1060,7 +1083,7 @@ export function useDevelopPicture({
               profile: d.profile,
             });
           }
-          return { image: canvas, width: d.width, height: d.height, gpu: d.half, release: () => {} };
+          return { image: canvas, width: d.width, height: d.height, gpu: d.half, gamut: d.gamut, release: () => {} };
         })
       : isVideoSource(file)
         ? loadBadgeSource(file, videoTimeSeconds, { budgetPixels: stageBudget() })
@@ -1096,7 +1119,7 @@ export function useDevelopPicture({
       controller.abort();
       if (loaded) retired.current.push(loaded);
     };
-  }, [file, videoTimeSeconds, rawFile, decodeNonce]);
+  }, [file, videoTimeSeconds, rawFile, decodeNonce, rawGamut]);
   useEffect(() => {
     if (!rawFile || askedProfileKey === 'resolve' || decodedProfileKey.current === null) return;
     if (askedProfileKey === decodedProfileKey.current) return;
@@ -1324,7 +1347,7 @@ export function useDevelopPicture({
       canvas.width = w;
       canvas.height = h;
     }
-    const ctx = canvas.getContext('2d');
+    const ctx = context2dIn(canvas, rawGamut);
     if (!ctx) return;
     // Under the hand the picture is graded at HALF the stage's size through
     // a grader of its own and drawn up (`stage-hand.ts`); the stage's own
@@ -1401,7 +1424,7 @@ export function useDevelopPicture({
         canvas.width = w;
         canvas.height = h;
       }
-      const ctx = canvas.getContext('2d');
+      const ctx = context2dIn(canvas, rawGamut);
       if (!ctx) return;
       ctx.clearRect(0, 0, w, h);
       if (layout && framing) drawPictureIn(ctx, graded, source.width, source.height, framing, layout);
@@ -1426,7 +1449,7 @@ export function useDevelopPicture({
       canvas.width = w;
       canvas.height = h;
     }
-    const ctx = canvas.getContext('2d');
+    const ctx = context2dIn(canvas, rawGamut);
     if (!ctx) return;
     ctx.clearRect(0, 0, w, h);
     if (layout && framing) drawPictureIn(ctx, source.image, source.width, source.height, framing, layout);
@@ -2164,7 +2187,7 @@ export function useDevelopPicture({
   // leaves, so the steady state costs nothing.
   const loupeSlot = useRef<GraderSlot>({ cache: makeLayerPassCache(), current: null });
   const loupeCanvasRef = useRef<HTMLCanvasElement>(null);
-  const [full, setFull] = useState<{ source: BadgeSource; file: File; rawFile: File | null; fileWidth: number } | null>(null);
+  const [full, setFull] = useState<{ source: BadgeSource; file: File; rawFile: File | null; fileWidth: number; gamut: Gamut | null } | null>(null);
   const [loupeState, setLoupeState] = useState<LoupeState>('idle');
   const isClip = Boolean(file && isVideoSource(file));
   const loupeWanted = loupe && Boolean(source) && view.magnifying && !isClip;
@@ -2172,7 +2195,7 @@ export function useDevelopPicture({
   sourceRef.current = source;
   useEffect(() => {
     if (!loupeWanted || !file) return;
-    if (full && full.file === file && full.rawFile === rawFile) return;
+    if (full && full.file === file && full.rawFile === rawFile && (!rawFile || full.gamut === rawGamut)) return;
     // A RAW decoded WHOLE is exactly what a phone cannot hold — the stage
     // already works its sensor at the device's ceiling (`raw-budget.ts`), so
     // there is nothing closer to decode: the loupe says so instead of trying
@@ -2202,6 +2225,7 @@ export function useDevelopPicture({
       ? decodeRaw(rawFile, {
           gain: rawGainRef.current,
           profile: rawProfileRef.current,
+          gamut: rawGamut,
           maxEdge: rawDecodeEdge('loupe', deviceClass(), maxRenderSize()),
           signal: controller.signal,
           quiet: true,
@@ -2210,9 +2234,9 @@ export function useDevelopPicture({
           const canvas = document.createElement('canvas');
           canvas.width = d.width;
           canvas.height = d.height;
-          if (d.bytes) canvas.getContext('2d')?.putImageData(d.bytes, 0, 0);
+          if (d.bytes) context2dIn(canvas, d.gamut)?.putImageData(d.bytes, 0, 0);
           return {
-            source: { image: canvas, width: d.width, height: d.height, gpu: d.half, release: () => {} },
+            source: { image: canvas, width: d.width, height: d.height, gpu: d.half, gamut: d.gamut, release: () => {} },
             fileWidth: d.sourceWidth,
           };
         })
@@ -2233,7 +2257,7 @@ export function useDevelopPicture({
         }
         setFull((prev) => {
           prev?.source.release();
-          return { source: s, file, rawFile, fileWidth };
+          return { source: s, file, rawFile, fileWidth, gamut: rawGamut };
         });
         const stage = sourceRef.current;
         setLoupeState(stage && s.width <= stage.width ? 'same' : 'ready');
@@ -2246,7 +2270,7 @@ export function useDevelopPicture({
       cancelled = true;
       controller.abort();
     };
-  }, [loupeWanted, file, rawFile, full]);
+  }, [loupeWanted, file, rawFile, full, rawGamut]);
   // Released a moment after the view comes back under 1:1, and at once when
   // the picture changes — a 24-megapixel decode is not kept for a look that
   // ended.
@@ -2311,7 +2335,7 @@ export function useDevelopPicture({
       canvas.width = vw;
       canvas.height = vh;
     }
-    const ctx = canvas.getContext('2d');
+    const ctx = context2dIn(canvas, rawGamut);
     if (!ctx) return;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, vw, vh);
@@ -2734,6 +2758,7 @@ export function useDevelopPicture({
     canvasRef,
     canvasSize,
     cube,
+    gamut: rawGamut,
     view,
     wipe: shownWipe,
     beforeCanvasRef,

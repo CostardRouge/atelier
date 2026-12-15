@@ -22,10 +22,11 @@
  */
 import { isRawDevelop, type DevelopBase, type DevelopSettings } from '../../shared/develop/develop';
 import { cloneBaseCurve, type BaseCurve } from '../../shared/develop/base-curve';
+import { openingGamut } from '../../shared/develop/raw-choice';
 import { PROFILE_PENDING, type RawProfile } from '../../shared/raw/dng-color';
 
 /** The material a picture on the roll's sensor takes from the roll. */
-export type RollBase = Pick<DevelopSettings, 'base' | 'rawGain' | 'rawProfile' | 'baseCurve'>;
+export type RollBase = Pick<DevelopSettings, 'base' | 'rawGain' | 'rawProfile' | 'baseCurve' | 'gamut'>;
 
 export interface DevelopNowInput {
   /** The editor's draft. */
@@ -63,11 +64,21 @@ export function developNowOf({ draft, stored, followsSensor, followGain, followP
         // Resolved by the stage's first decode (C4), held for the visit.
         rawProfile: followProfile ?? PROFILE_PENDING,
         baseCurve: cloneBaseCurve(draft.baseCurve) ?? cloneBaseCurve(followCurve) ?? { kind: 'standard' },
+        // A picture opened on the roll's sensor is a new opening: its working gamut with it.
+        ...openingGamut(),
       }
     : null;
   if (settling && stored) {
     return {
-      now: { ...draft, base: stored.base, rawGain: stored.rawGain, rawProfile: stored.rawProfile ?? null, baseCurve: stored.baseCurve ?? null },
+      now: {
+        ...draft,
+        base: stored.base,
+        rawGain: stored.rawGain,
+        rawProfile: stored.rawProfile ?? null,
+        baseCurve: stored.baseCurve ?? null,
+        // The stored picture's own working gamut, or none: a stored picture never moves.
+        ...(stored.gamut ? { gamut: stored.gamut } : {}),
+      },
       settling,
       rollBase,
     };

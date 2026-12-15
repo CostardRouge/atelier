@@ -55,18 +55,22 @@ target (`readTargets(raw.targets, legacy)`), so an old roll exports as it did.
   the roll's own. Personal export presets across rolls are not built (the
   preset book would be their home).
 
-## Everything an export writes is sRGB, and a P3 source is CLIPPED (2026-09-23, measured)
+## An export is sRGB unless the roll asks for Display P3 (2026-09-23, rev. 2026-12-15)
 
-Not a choice anyone made: the grader uploads with WebGL's default
-`unpackColorSpace = 'srgb'` into an sRGB buffer, the delivered canvas is a
-default 2D canvas, and LibRaw is asked for sRGB. Measured: a Display P3 red
-decodes as `254,0,0` in P3 and leaves the grader as `234,51,35` — sRGB red.
-The browser itself would carry P3 (canvas, JPEG profile, `ImageBitmap`,
-WebGL2's colour-space attributes all work here). Wide gamut is item 25 and a
-WORKING-SPACE decision — a Rec.709 `.cube` fed P3 values shifts every colour —
-briefed in `docs/lightroom-gaps.md` §11 and waiting on him. Until then, do not
-"fix" one of the three places alone: a P3 buffer under an sRGB canvas, or a
-P3 upload into Rec.709 maths, changes colours without widening anything.
+Until 2026-12-15 everything an export wrote was sRGB, by three defaults nobody chose (the grader's upload and
+buffer, the delivered 2D canvas, LibRaw asked for sRGB); that audit is `docs/lightroom-gaps.md` §11. Since then
+(`docs/display-p3.md`, `display-p3.md`): `RollExport.space` (`srgb` · `p3`, absent = sRGB, roll-wide like `hdr`),
+the Export tab's *Colour space* section, and `export-space.ts` (pure) — `exportGamut(develop, space, { fromRaw, hdr })`
+gives ONE picture its gamut: P3 only where the roll asks, the picture's working gamut is P3 and its sensor is what
+the run decodes; never an Ultra HDR file. `use-roll-export.ts` bakes the cube in that gamut (`cubeFor(grade,
+develop, gamut)`) and `roll-render.ts` reads it OFF THE CUBE (`deliveryGamut`): the RAW's decode, the layers'
+develops (`layersInGamut`), the delivered canvas (`context2d`), every `ImageData` put back (`imageDataIn` — the
+float cut and the sharpening), the profile (`iccFor`: a JPEG's `APP2`, a PNG's `iCCP`) and EXIF `ColorSpace`
+(`0xFFFF`, uncalibrated, written by the builder and over a copied block's own entry). `RollOutput.gamut` and
+`RollRun.space` say what left. **How to apply**: never give `renderRollPicture` a gamut of its own — the cube is the
+one statement; a wide cube with `hdr` throws. A P3 target of a picture that is not wide leaves sRGB and is COUNTED,
+not converted: a P3 container round sRGB colours promises more than the file holds. Still true: do not "fix" one of
+the three places alone.
 
 ## A watermark is the roll's STYLE, drawn on the targets that ask (2026-09-23)
 
