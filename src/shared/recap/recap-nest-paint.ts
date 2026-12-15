@@ -41,6 +41,7 @@ import {
   type NestState,
   type Sim,
 } from './recap-nest';
+import { edgeGeometry, edgeMorph, edgePolygon, fillEdgeMask, type EdgeGeometry, type EdgeSettings } from './recap-nest-edge';
 
 const GROUND = '#100f0d';
 const MISSING = '#1b1813';
@@ -284,6 +285,71 @@ function roundPath(g: Ctx2D, W: number, H: number, r: number): void {
   else g.rect(0, 0, W, H);
 }
 
+/** The inset's outline (`recap-nest-edge.ts`) as a path in its `W × H` frame: a rounded box, or a diamond's polygon. */
+function edgePath(g: Ctx2D, geo: EdgeGeometry, W: number, H: number): void {
+  const cx = W / 2;
+  const cy = H / 2;
+  const poly = edgePolygon(geo);
+  g.beginPath();
+  if (poly) {
+    poly.forEach(([x, y], i) => (i ? g.lineTo(cx + x, cy + y) : g.moveTo(cx + x, cy + y)));
+    g.closePath();
+  } else if (geo.r > 0 && 'roundRect' in g) g.roundRect(cx - geo.hw, cy - geo.hh, geo.hw * 2, geo.hh * 2, Math.min(geo.r, geo.hw, geo.hh));
+  else g.rect(cx - geo.hw, cy - geo.hh, geo.hw * 2, geo.hh * 2);
+}
+
+/** The fade's alpha masks, a small canvas each, by what they depend on — a settled shape's is made once. */
+const MASK_W = 64;
+const masks = new Map<string, OffscreenCanvas>();
+function edgeMask(edge: EdgeSettings, W: number, H: number, radius: number, m: number): OffscreenCanvas | null {
+  if (typeof OffscreenCanvas === 'undefined') return null;
+  // The morph in 64 steps: a mask per step of a move, kept, costs nothing the second time round.
+  const step = Math.round(m * 64) / 64;
+  const key = `${edge.shape}|${edge.fade}|${edge.falloff}|${edge.edgeOpacity}|${Math.round(radius)}|${W}x${H}|${step}`;
+  const hit = masks.get(key);
+  if (hit) return hit;
+  const mh = Math.max(8, Math.round((MASK_W * H) / W));
+  const canvas = new OffscreenCanvas(MASK_W, mh);
+  const mg = canvas.getContext('2d');
+  if (!mg) return null;
+  const img = mg.createImageData(MASK_W, mh);
+  fillEdgeMask(img.data, MASK_W, mh, W, H, edge, radius, step);
+  mg.putImageData(img, 0, 0);
+  if (masks.size > 160) masks.clear();
+  masks.set(key, canvas);
+  return canvas;
+}
+
+/** Past this depth an inset is a few pixels: its fade is not worth a layer, its outline is. */
+const FADE_DEPTH = 4;
+
+/** Where the `W × H` frame under `T` falls on the canvas, in whole pixels inside it; null when it is off it. */
+function frameBox(base: Matrix, T: Sim, W: number, H: number, cw: number, ch: number): { x: number; y: number; w: number; h: number } | null {
+  const m = times(base, T);
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const [px, py] of [
+    [0, 0],
+    [W, 0],
+    [0, H],
+    [W, H],
+  ]) {
+    const x = m[0] * px + m[2] * py + m[4];
+    const y = m[1] * px + m[3] * py + m[5];
+    x0 = Math.min(x0, x);
+    y0 = Math.min(y0, y);
+    x1 = Math.max(x1, x);
+    y1 = Math.max(y1, y);
+  }
+  const x = Math.max(0, Math.floor(x0) - 1);
+  const y = Math.max(0, Math.floor(y0) - 1);
+  const w = Math.min(cw, Math.ceil(x1) + 1) - x;
+  const h = Math.min(ch, Math.ceil(y1) + 1) - y;
+  return w > 0 && h > 0 ? { x, y, w, h } : null;
+}
+
 /** Picture `j` of the chain under `T`, clipped to its frame, softened by `blurPx` canvas pixels. */
 function drawPicture(g: Ctx2D, base: Matrix, sc: Scene, j: number, T: Sim, alpha: number, blurPx: number): void {
   const pic = sc.Q[j];
@@ -358,10 +424,52 @@ function drawLevel(g: Ctx2D, base: Matrix, sc: Scene, j: number, T: Sim, alpha: 
   // The first inset grows its edge as it lands; the deeper ones wear it whole.
   const ramp = depth === 0 ? st.e : 1;
   const rad = (nest.radius / 100) * 0.5 * Math.min(sc.W, sc.H) * ramp;
+  // Its shape settles with the move (`edgeMorph`): the picture was the whole frame a moment ago.
+  const morph = depth === 0 ? edgeMorph(st.e) : 1;
+  const geo = edgeGeometry(nest.shape, sc.W, sc.H, rad, morph);
+  // A fading edge wears no border and no shadow — they would draw the line the fade removes.
+  const fades = nest.fade > 0;
+  if (fades && morph > 0 && depth < FADE_DEPTH) {
+    const cw = g.canvas.width;
+    const ch = g.canvas.height;
+    const box = frameBox(base, TC, sc.W, sc.H, cw, ch);
+    const layer = box ? scratch(`edge${depth}`, cw, ch) : null;
+    const mask = layer ? edgeMask(nest, sc.W, sc.H, rad, morph) : null;
+    if (box && layer && mask) {
+      // The inset and all it holds on a layer of their own, cut by the mask, then laid in: only its box is touched.
+      const lg = layer.g;
+      lg.save();
+      lg.setTransform(1, 0, 0, 1, 0, 0);
+      lg.globalAlpha = 1;
+      lg.globalCompositeOperation = 'source-over';
+      lg.beginPath();
+      lg.rect(box.x, box.y, box.w, box.h);
+      lg.clip();
+      lg.clearRect(box.x, box.y, box.w, box.h);
+      drawLevel(lg, base, sc, i, TC, 1, depth + 1, st);
+      lg.globalAlpha = 1;
+      lg.globalCompositeOperation = 'destination-in';
+      lg.imageSmoothingEnabled = true;
+      lg.imageSmoothingQuality = 'high';
+      setT(lg, base, TC);
+      lg.drawImage(mask, 0, 0, sc.W, sc.H);
+      lg.restore();
+      g.save();
+      // The outline as a crisp clip: the mask is small, and what is left AT the edge must stop on a clean line.
+      setT(g, base, TC);
+      edgePath(g, geo, sc.W, sc.H);
+      g.clip();
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.globalAlpha = alpha * a;
+      g.drawImage(layer.canvas, box.x, box.y, box.w, box.h, box.x, box.y, box.w, box.h);
+      g.restore();
+      return;
+    }
+  }
   g.save();
   setT(g, base, TC);
-  roundPath(g, sc.W, sc.H, rad);
-  if (nest.shadow > 0 && ramp > 0) {
+  edgePath(g, geo, sc.W, sc.H);
+  if (nest.shadow > 0 && ramp > 0 && !fades) {
     g.shadowColor = `rgba(0,0,0,${0.55 * (nest.shadow / 100) * ramp * alpha * a})`;
     g.shadowBlur = 26 * sc.px * ramp;
     g.shadowOffsetY = 8 * sc.px * ramp;
@@ -375,10 +483,10 @@ function drawLevel(g: Ctx2D, base: Matrix, sc: Scene, j: number, T: Sim, alpha: 
   g.clip();
   drawLevel(g, base, sc, i, TC, alpha * a, depth + 1, st);
   g.restore();
-  if (nest.border > 0 && ramp > 0) {
+  if (nest.border > 0 && ramp > 0 && !fades) {
     g.save();
     setT(g, base, TC);
-    roundPath(g, sc.W, sc.H, rad);
+    edgePath(g, geo, sc.W, sc.H);
     g.lineWidth = (nest.border * ramp) / scale;
     g.strokeStyle = BORDERS[nest.borderColour];
     g.globalAlpha = alpha * a;

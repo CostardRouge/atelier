@@ -55,6 +55,10 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
   neighbour, so the pull-back jumps less from one picture to the next. Your order and the proposal are shown as two
   ribbons of colours with their mean gap; *Strength* goes from your order to colour alone, *Keep the first picture*
   holds the opening, and nothing moves until *Apply* — one step to undo.
+- Recap, Nest: the inset's **edge** (Layout › Edge) — a *Shape* (rectangle, circle, diamond) that settles while the
+  camera pulls back, so a picture seen full frame never has its corners cut, and a fade that starts at the edge:
+  *Fade reach*, *Falloff* (linear, smooth, steep) and *Opacity at the edge*. A fading edge wears no border and no
+  shadow. A Nest made before keeps its hard rectangle.
 - Winnow picker: *Search further* at the foot of a description's results (« bird ») asks Winnow for the next 200
   closest, as many times as you like, when the first answer is not enough.
 

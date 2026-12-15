@@ -20,6 +20,7 @@
 
 import type { FilmPlan, PagePlan } from './recap-motion';
 import type { RecapLayout } from './recap-layout';
+import { NEST_FALLOFFS, NEST_SHAPES, type NestFalloff, type NestShape } from './recap-nest-edge';
 
 export type NestDirection = 'pull' | 'dive';
 export type NestEase = 'expo' | 'smooth' | 'linear';
@@ -57,6 +58,17 @@ export interface RecapNest {
   /** Corners, % of half the shorter side. */
   radius: number;
   shadow: number;
+  /**
+   * The inset's outline and its fade (`recap-nest-edge.ts`, lab 2): the
+   * rectangle as it was, a circle or a diamond — settling during the move —
+   * and a fade reaching `fade` % inward along `falloff`, leaving
+   * `edgeOpacity` % of the picture at its very edge. Defaults are the hard
+   * rectangle every Nest made before 2026-12-15 has.
+   */
+  shape: NestShape;
+  fade: number;
+  falloff: NestFalloff;
+  edgeOpacity: number;
   place: NestPlace;
   colourBy: 'dominant' | 'mean';
   /** Prefer calm areas, 0 = colour only. */
@@ -90,6 +102,10 @@ export const DEFAULT_NEST: RecapNest = {
   borderColour: 'white',
   radius: 0,
   shadow: 0,
+  shape: 'rect',
+  fade: 0,
+  falloff: 'smooth',
+  edgeOpacity: 0,
   place: 'colour',
   colourBy: 'dominant',
   calm: 20,
@@ -112,6 +128,8 @@ export const NEST_RANGES = {
   border: [0, 16],
   radius: [0, 30],
   shadow: [0, 100],
+  fade: [0, 100],
+  edgeOpacity: [0, 100],
   calm: [0, 100],
   margin: [0, 20],
   seed: [0, 9999],
@@ -160,6 +178,10 @@ export function readNest(raw: unknown): RecapNest {
     borderColour: oneOf(r.borderColour, ['white', 'paper', 'black'] as const, d.borderColour),
     radius: num(r.radius, R.radius, d.radius),
     shadow: num(r.shadow, R.shadow, d.shadow),
+    shape: oneOf(r.shape, NEST_SHAPES, d.shape),
+    fade: num(r.fade, R.fade, d.fade),
+    falloff: oneOf(r.falloff, NEST_FALLOFFS, d.falloff),
+    edgeOpacity: num(r.edgeOpacity, R.edgeOpacity, d.edgeOpacity),
     place: oneOf(r.place, ['colour', 'hand', 'chance'] as const, d.place),
     colourBy: oneOf(r.colourBy, ['dominant', 'mean'] as const, d.colourBy),
     calm: num(r.calm, R.calm, d.calm),

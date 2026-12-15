@@ -4,6 +4,7 @@ import { DEFAULT_COLOUR_ORDER, colourOrder, describeColourOrder, labCss, meanGap
 import { withFlowOrder } from '../../shared/recap/recap-selection';
 import type { ResolvedRecap } from '../../shared/recap/recap-slots';
 import type { Lab } from '../../shared/recap/recap-nest';
+import type { NestFalloff, NestShape } from '../../shared/recap/recap-nest-edge';
 import { DEFAULT_NEST, NEST_RANGES, type NestBorder, type NestDirection, type NestEase, type NestLevels, type NestPlace, type RecapNest } from '../../shared/recap/recap-nest';
 import { InspectorSection, SliderRow, ToggleField } from '../../shared/ui/Inspector';
 import Segmented from '../../shared/ui/Segmented';
@@ -17,6 +18,8 @@ import type { Change } from './RecapPanels';
  */
 
 const legend = 'font-mono text-2xs tracking-[0.14em] uppercase text-muted';
+/** Why the fade's own dials are at rest. */
+const NO_FADE = 'With a fade reach above 0';
 const R = NEST_RANGES;
 
 function useSet(change: Change) {
@@ -33,6 +36,7 @@ export function NestLayoutSection({ doc, change }: { doc: RecapDoc; change: Chan
   const n = doc.nest;
   const set = useSet(change);
   const placed = Object.keys(n.hand).length;
+  const fades = n.fade > 0;
   return (
     <>
       <InspectorSection id="recap-nest-place" title="Placement">
@@ -105,8 +109,37 @@ export function NestLayoutSection({ doc, change }: { doc: RecapDoc; change: Chan
       </InspectorSection>
       <InspectorSection id="recap-nest-edge" title="Edge">
         <div className="flex flex-col gap-1">
-          <SliderRow label="Border" value={n.border} min={R.border[0]} max={R.border[1]} step={1} reset={DEFAULT_NEST.border} format={(v) => (v ? `${v} px` : 'none')} onChange={(border) => set({ border })} />
-          {n.border > 0 && (
+          <span className={legend}>Shape</span>
+          <Segmented<NestShape>
+            size="sm"
+            fill
+            label="The inset’s shape"
+            value={n.shape}
+            onChange={(shape) => set({ shape })}
+            options={[
+              { id: 'rect', label: 'Rectangle' },
+              { id: 'circle', label: 'Circle', title: 'A true circle on the width — it crops the top and the bottom' },
+              { id: 'diamond', label: 'Diamond', title: 'A diamond on the width' },
+            ]}
+          />
+          <SliderRow label="Fade reach" value={n.fade} min={R.fade[0]} max={R.fade[1]} step={1} reset={DEFAULT_NEST.fade} format={(v) => (v ? `${v} %` : 'hard edge')} onChange={(fade) => set({ fade })} />
+          <span className={`${legend} mt-1`}>Falloff</span>
+          <Segmented<NestFalloff>
+            size="sm"
+            fill
+            label="How the fade falls off"
+            value={n.falloff}
+            onChange={(falloff) => set({ falloff })}
+            options={[
+              { id: 'linear', label: 'Linear', disabled: fades ? false : NO_FADE },
+              { id: 'smooth', label: 'Smooth', disabled: fades ? false : NO_FADE },
+              { id: 'steep', label: 'Steep', disabled: fades ? false : NO_FADE },
+            ]}
+          />
+          <SliderRow label="Opacity at the edge" value={n.edgeOpacity} min={R.edgeOpacity[0]} max={R.edgeOpacity[1]} step={1} reset={DEFAULT_NEST.edgeOpacity} format={(v) => `${v} %`} onChange={(edgeOpacity) => set({ edgeOpacity })} disabled={!fades} />
+          {/* A fading edge wears no border and no shadow: said on the rows, which stay where they are. */}
+          <SliderRow label="Border" value={n.border} min={R.border[0]} max={R.border[1]} step={1} reset={DEFAULT_NEST.border} format={(v) => (fades ? 'off while it fades' : v ? `${v} px` : 'none')} onChange={(border) => set({ border })} disabled={fades} />
+          {n.border > 0 && !fades && (
             <Segmented<NestBorder>
               size="sm"
               fill
@@ -120,8 +153,8 @@ export function NestLayoutSection({ doc, change }: { doc: RecapDoc; change: Chan
               ]}
             />
           )}
-          <SliderRow label="Corners" value={n.radius} min={R.radius[0]} max={R.radius[1]} step={1} reset={DEFAULT_NEST.radius} format={(v) => (v ? `${v} %` : 'square')} onChange={(radius) => set({ radius })} />
-          <SliderRow label="Shadow" value={n.shadow} min={R.shadow[0]} max={R.shadow[1]} step={1} reset={DEFAULT_NEST.shadow} format={(v) => (v ? `${v} %` : 'none')} onChange={(shadow) => set({ shadow })} />
+          <SliderRow label="Corners" value={n.radius} min={R.radius[0]} max={R.radius[1]} step={1} reset={DEFAULT_NEST.radius} format={(v) => (v ? `${v} %` : 'square')} onChange={(radius) => set({ radius })} disabled={n.shape !== 'rect'} />
+          <SliderRow label="Shadow" value={n.shadow} min={R.shadow[0]} max={R.shadow[1]} step={1} reset={DEFAULT_NEST.shadow} format={(v) => (fades ? 'off while it fades' : v ? `${v} %` : 'none')} onChange={(shadow) => set({ shadow })} disabled={fades} />
         </div>
       </InspectorSection>
     </>
