@@ -19,6 +19,8 @@ import {
   portableBaseCurve,
   sameBaseCurve,
   type BaseCurve,
+  carriesExposure,
+  needsFileCurve,
 } from './base-curve';
 import {
   DEFAULT_DEVELOP,
@@ -429,6 +431,31 @@ describe('the PROFILE base curve (C7: a DNG profile’s own tone curve)', () => 
     expect(describeBaseCurve(read)).toBe('curve Profile');
     expect(sameBaseCurve(read, { kind: 'profile', points: points.map((p) => ({ ...p })) })).toBe(true);
     expect(sameBaseCurve(read, { kind: 'profile' })).toBe(false);
+  });
+  it('keeps a file’s own intent as points, always per channel, and says when it stands in for the gain', () => {
+    const points = [
+      { x: 0, y: 0 },
+      { x: 0.5, y: 0.62 },
+      { x: 1, y: 1 },
+    ];
+    const read: BaseCurve = { kind: 'file', points, per: 'channels' };
+    // Per channel whether or not a stranger's file said so.
+    expect(normaliseBaseCurve({ kind: 'file', points })).toEqual({ kind: 'file', points, error: null, per: 'channels' });
+    expect(perChannels({ kind: 'file' })).toBe(true);
+    expect(perChannels({ kind: 'profile' })).toBe(false);
+    // To another picture the choice travels, never this file's curve.
+    expect(portableBaseCurve(read)).toEqual({ kind: 'file', per: 'channels' });
+    expect(landBaseCurve({ kind: 'file' }, read)).toEqual({ kind: 'file', points, error: null, per: 'channels' });
+    expect(needsFileCurve({ kind: 'file' })).toBe(true);
+    expect(needsFileCurve(read)).toBe(false);
+    // The exposure is in the curve only once the curve is read: unread, it draws Standard under the metered gain.
+    expect(carriesExposure(read)).toBe(true);
+    expect(carriesExposure({ kind: 'file' })).toBe(false);
+    expect(carriesExposure({ kind: 'profile', points })).toBe(false);
+    expect(drawnKind({ kind: 'file' })).toBe('standard');
+    expect(describeBaseCurve({ kind: 'file' })).toBe('curve File · not read, Standard');
+    expect(describeBaseCurve(read)).toBe('curve File · its own exposure');
+    expect(openingBaseCurve(read)).toEqual({ kind: 'file', points, error: null, per: 'channels' });
   });
 });
 

@@ -22,7 +22,9 @@
  * it, `openOnSensor`'s curve. A host may ask for another curve by name
  * (`SensorStillOptions.curve`, `sensor-curve.ts`): the Develop tool's
  * Standard, High contrast, Lifted shadows or Linear, drawn as that tool draws
- * them.
+ * them. As taken it also carries the detail its file's tags ask for — colour
+ * noise reduced by the capture's own noise model, the demosaiced sensor
+ * sharpened (`auto-detail.ts`, `openingDetail`).
  *
  * What comes back is the picture AS TAKEN, 8 bits, the way the camera's render
  * would have been handed over: the host's own develop, look and export run on
@@ -49,6 +51,7 @@ import { rawSizes } from '../exif/raw-probe';
 import { knownIdentity, mediaOrigin } from '../projects/media-identity';
 import { fetchSourceFile, sensorSourceFor } from './sensor-source';
 import { dngIntent } from './dng-intent';
+import { openingDetail } from './auto-detail';
 import { readHeadProfile } from './profile-curve';
 import { autoFactsOf, autoMaterial, materialOf, type RawMaterial } from './raw-choice';
 import type { SensorCurve } from './sensor-curve';
@@ -134,7 +137,12 @@ async function makeSensorStill(file: File, edge: number, opts: SensorStillOption
   // As taken, a DNG is drawn as its own tags ask (`dng-intent.ts`); a develop taken from Develop is itself.
   // A curve chosen by name is the Develop tool's: its curve on luminance, at the gain the stage meters.
   const named = !own && opts.curve && opts.curve !== 'file' ? opts.curve : null;
-  const intent = own || named ? null : dngIntent(await readHeadProfile(file));
+  const head = own ? null : await readHeadProfile(file);
+  const intent = own || named ? null : dngIntent(head);
+  // As taken, it also takes the noise reduction and the sharpening its file's own tags ask for
+  // (`openingDetail`, 2026-12-15) — what a Mac or Lightroom apply to every RAW, and what a camera's
+  // render already carries. A develop taken from Develop brings no detail record: none is invented for it.
+  const detail = own ? null : openingDetail(head);
   const gain = own && own.rawGain && own.rawGain > 0 ? own.rawGain : intent ? 1 : metered.gain;
   const profile = (own && appliedProfile(own)) ?? metered.profile ?? null;
   const develop = {
@@ -151,6 +159,7 @@ async function makeSensorStill(file: File, edge: number, opts: SensorStillOption
     aspect: 'original',
     border: null,
     lut,
+    detail,
     targets: [{ size: { mode: 'long', value: edge }, quality: opts.quality ?? 0.92, sharpen: 'off', format: 'jpeg' }],
     raw: { file, gain, profile },
     // A still delivered whole is never cropped: its half-size decode is enough as soon as it holds the edge.

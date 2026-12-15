@@ -20,7 +20,7 @@ import { contactSheetImage } from '../../shared/commands/contact-sheet-image';
 import { MAX_TARGETS } from '../../shared/develop/export-targets';
 import { identityNow, presetsNow, removeFromPresetBook, saveToPresetBook, setDeliveryIdentity } from '../../shared/develop/use-preset-book';
 import { SECTION_IDS, developControls, pictureSummary, rollSummary, targetPicture, withDevelopValues } from '../../shared/develop/develop-commands';
-import { CHOICE_WORDS, departsFromRoll, type RollChoice } from '../../shared/develop/roll-choice';
+import { CHOICE_WORDS, departsFromRoll, withRollChoice, type RollChoice } from '../../shared/develop/roll-choice';
 import { copyDevelop, hasCopiedDevelop, subscribeDevelopClipboard } from '../../shared/develop/develop-clipboard';
 import type { Keystone } from '../../shared/render/geometry';
 import type { LensCorrection } from '../../shared/render/lens';
@@ -1393,7 +1393,7 @@ export default function RollEditor({ roll, pictureId, onBack, onChange, onOpenPi
       run: (p) => {
         const choice = p.choice === 'none' ? null : (p.choice as RollChoice);
         const before = latest.current;
-        update((r) => ((r.opensOn ?? null) === choice ? r : { ...r, opensOn: choice, updatedAt: Date.now() }), 'agent');
+        update((r) => ((r.opensOn ?? null) === choice ? r : { ...withRollChoice(r, choice), updatedAt: Date.now() }), 'agent');
         const own = choice ? before.pictures.filter((x) => departsFromRoll(choice, x)).length : 0;
         return { opensOn: choice, keepTheirOwn: own };
       },
@@ -1448,7 +1448,7 @@ export default function RollEditor({ roll, pictureId, onBack, onChange, onOpenPi
     (opensOn: RollChoice | null) => {
       const before = latest.current;
       if ((before.opensOn ?? null) === opensOn) return;
-      update((r) => ({ ...r, opensOn, updatedAt: Date.now() }));
+      update((r) => ({ ...withRollChoice(r, opensOn), updatedAt: Date.now() }));
       const own = opensOn ? before.pictures.filter((p) => departsFromRoll(opensOn, p)).length : 0;
       setNotice(
         `${opensOn ? `The roll opens on ${CHOICE_WORDS[opensOn]}` : 'Each picture opens where it opens'}${
@@ -2803,6 +2803,7 @@ export default function RollEditor({ roll, pictureId, onBack, onChange, onOpenPi
               onAspect={(aspect, via) => handleAspect(open.id, aspect, via)}
               onRendition={(rendition) => handleRendition(open.id, rendition)}
               rollChoice={roll.opensOn ?? null}
+                rollSensorOpens={roll.sensorOpens ?? null}
               onRollChoice={handleRollChoice}
               rollPhotos={rollPhotos}
               siblings={openSiblings}

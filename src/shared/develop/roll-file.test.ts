@@ -66,6 +66,12 @@ describe('the roll file', () => {
     expect(parsed.ok && rollDocFromFile(parsed.file, 0, 'local').opensOn).toBe('sensor');
     const odd = parseRollFile(JSON.stringify({ ...toRollFile(sample(), 0), opensOn: 'everything' }));
     expect(odd.ok && odd.file.opensOn).toBeNull();
+    // What its sensor's followers open on travels with the choice; an unknown word is nothing.
+    const marked = parseRollFile(serializeRollFile(toRollFile({ ...sample(), opensOn: 'sensor', sensorOpens: 'file' }, 0)));
+    expect(marked.ok && rollDocFromFile(marked.file, 0, 'local').sensorOpens).toBe('file');
+    expect(parsed.ok && rollDocFromFile(parsed.file, 0, 'local').sensorOpens).toBeUndefined();
+    const strange = parseRollFile(JSON.stringify({ ...toRollFile(sample(), 0), opensOn: 'sensor', sensorOpens: 'auto' }));
+    expect(strange.ok && strange.file.sensorOpens).toBeUndefined();
   });
 
   it('comes back as a NEW roll on the importing source, holding exactly what was written', () => {

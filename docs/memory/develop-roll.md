@@ -1895,6 +1895,9 @@ reads it; the model it makes comes back as a verb (B4).
 
 ## Auto detail: the noise and the sharpen seeded from the ISO and the material (2026-10-07, A4 of `docs/auto-develop.md`)
 
+**2026-12-15 — on the sensor it reads the FILE's noise first, and a DNG opens with it on** (his «go 2»; the figures
+and the wiring are `dng-intent.md`, «The detail a DNG opens with»).
+
 `shared/develop/auto-detail.ts` (pure) + an *Auto detail* switch at
 the head of the Detail tab (`DetailPanel`'s `auto`), held by the workbench
 over the whole detail record through `use-value-switch.ts`. What it reads,

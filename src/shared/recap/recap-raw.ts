@@ -42,16 +42,17 @@ export function materialIsAuto(pic: RecapPicture, doc: Pick<RecapDoc, 'raw'>): b
 /**
  * The suffix of a sensor's print. Its figure is the RECIPE's: a print is the
  * sensor as `sensorStill` opens it, so when that opening changes the print
- * kept before is another picture and must be made again. `2` is a DNG opened
+ * kept before is another picture and must be made again. `3` adds the detail
+ * the file's tags ask for (`openingDetail`, 2026-12-15); `2` is a DNG opened
  * on its own intent (`dng-intent.ts`, 2026-12-14); a bare `#sensor` is the
  * metered gain under our Standard curve.
  */
-const SENSOR_PRINT = '#sensor2';
+const SENSOR_PRINT = '#sensor3';
 
 /**
  * The key `pic`'s print is kept under for `material`: the sensor's is a second
  * print beside the render's, and a sensor drawn with a CHOSEN base curve
- * (`RecapPicture.curve`) a third — `<key>#sensor2:linear` — so going back and
+ * (`RecapPicture.curve`) a third — `<key>#sensor3:linear` — so going back and
  * forth between two curves never reads the RAW again.
  */
 export function printKey(key: string, material: RawMaterial, curve?: SensorCurve | null): string {

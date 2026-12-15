@@ -172,7 +172,7 @@ export function applySections(
     if (!ids.includes(p.id) || p === source) return p;
     const next = withSections(p, source, sections);
     // Onto a picture on the roll's sensor, a sensor's numbers keep it there.
-    next.develop = ontoRollSensor(roll.opensOn, p, isRawDevelop(source.develop), next.develop);
+    next.develop = ontoRollSensor(roll.opensOn, p, isRawDevelop(source.develop), next.develop, roll.sensorOpens ?? null);
     if (sameSections(next, p)) return p;
     changed = true;
     return next;

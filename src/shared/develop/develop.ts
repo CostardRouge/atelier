@@ -65,6 +65,7 @@ import {
   type MonoMix,
 } from './mixer';
 import {
+  carriesExposure,
   cloneBaseCurve,
   describeBaseCurve,
   makeBaseShaper,
@@ -309,6 +310,8 @@ export function developBase(d: DevelopSettings | null | undefined): DevelopBase 
 /** The linear gain a RAW develop applies before its sliders; 1 for a render. */
 export function rawGainOf(d: DevelopSettings | null | undefined): number {
   if (!isRawDevelop(d)) return 1;
+  // Under the file's own intent the exposure is IN the curve (`carriesExposure`): the metered gain stands down.
+  if (carriesExposure(d?.baseCurve)) return 1;
   const g = d?.rawGain;
   return typeof g === 'number' && Number.isFinite(g) && g > 0 ? g : 1;
 }

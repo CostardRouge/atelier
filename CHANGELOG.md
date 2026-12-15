@@ -57,11 +57,34 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
   *Standard*, *High contrast*, *Lifted shadows* or *Linear* — under the camera render / sensor rows of the picture's
   menu, on its card and on the chip of Develop's sheet. The chip says a chosen curve, each one's copy is kept, and
   *Apply to N other pictures* carries it to the other RAWs with the numbers.
+- Recap, Nest: **Sort by colour** (Pictures tab) proposes an order in which each picture is close in colour to its
+  neighbour, so the pull-back jumps less from one picture to the next. Your order and the proposal are shown as two
+  ribbons of colours with their mean gap; *Strength* goes from your order to colour alone, *Keep the first picture*
+  holds the opening, and nothing moves until *Apply* — one step to undo.
+- Recap, Nest: the inset's **edge** (Layout › Edge) — a *Shape* (rectangle, circle, diamond) that settles while the
+  camera pulls back, so a picture seen full frame never has its corners cut, and a fade that starts at the edge:
+  *Fade reach*, *Falloff* (linear, smooth, steep) and *Opacity at the edge*. A fading edge wears no border and no
+  shadow. A Nest made before keeps its hard rectangle.
+- Recap, Nest: a **clip plays** where it showed its poster. Its slide's **This clip** says how it spends its time on
+  screen — *Whole clip* (stretched or squeezed into it, the speed said: «6.0 s in 3.0 s · 2×»), *Excerpt* (a part
+  chosen on its filmstrip, at 0.5×, 1× or 2×, looping when the clip is shorter) or *Still* (paused on one frame) —
+  and **On screen**, its own time, where every picture had the Nest's 1.1 s. It waits on its first frame before its
+  page and stops on its last once nested in the next picture.
 - Winnow picker: *Search further* at the foot of a description's results (« bird ») asks Winnow for the next 200
   closest, as many times as you like, when the first answer is not enough.
 
 ### Changed
 
+- Develop: a DNG newly put on its sensor opens as its file asks — a new **File** among the base curves (the
+  exposure the file states and its tone curve, per channel, in place of the metered exposure) and all the
+  calibration the file carries (gain map, vignette, warp), where it opened on *Auto* at the first rung. It is what a
+  Mac or Lightroom draw from the same file. A roll set to *RAW* from now on opens its DNGs the same way. Pictures
+  already developed and rolls already set to RAW do not change; *File* is one click away in their menu.
+- A DNG read from its sensor opens with the noise reduction and the sharpening its own file asks for — colour noise
+  reduced by the noise the file states (`NoiseProfile`), the demosaiced sensor sharpened — where it opened with
+  none. In Develop it is **Auto detail**, switched on when a DNG is put on its sensor and one click to take off, and
+  that switch now reads the file's own noise instead of its ISO; in Recap, Trips and the Studio the sensor's copy
+  carries it (Recap makes its kept copies again). Pictures already on their sensor in a roll do not change.
 - Recap: the window that makes a recap has two halves — a much bigger preview that plays the whole film and is titled
   with your period, and the settings beside it. The calendar's title is two lists, the month and the year, and your
   choice follows them. It opens on the precision you used last for that template, a Nest on the year.

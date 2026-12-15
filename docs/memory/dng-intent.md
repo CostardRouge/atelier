@@ -33,8 +33,66 @@ changes again, raise the figure — a kept print is a picture, not a cache of by
 **The curve is a choice outside Develop since 2026-12-15** (`sensor-curve.ts`, `SensorStillOptions.curve`): `file`
 is this intent, the four named ones the Develop tool's at the METERED gain — `sensor-outside-develop-build.md`.
 
-**Not done, his call** (brief §6): the Develop TOOL still opens a climbed picture on Auto → Standard at the metered
-gain; no default noise reduction or sharpening; `FixBadPixels*` unread; sRGB only.
+**Not done**: sRGB only (Display P3 is another session's). **`FixBadPixels*` MEASURED and deliberately NOT applied
+(2026-12-15, his «go 3»)**: only the Mavic Pro of the eight files lists bad pixels (`OpcodeList1`, in the RAW
+SubIFD — `raw-probe.ts` reads list 3 alone, IFD by IFD), and on the full-size decode at ×4 its 2 169 points are no
+further from their surround than random pixels (2.52 against 2.49 codes; none hot in the shadows). **How to apply**:
+do not build an opcode-list-1 repair on a hunch — it would have to follow a point through the decoder's flip, tiles,
+regions and half size (`raw-decoder.ts`) — unless a file of HIS shows dots at 100 %; then measure it the same way
+first (listed points against random ones, ring median, per channel).
+
+## The same opening inside the Develop tool — `File` (2026-12-15, his «go 1»)
+
+**Decision**: the intent is a base curve KIND of its own, `file` (word *File* in the menu), stored as points like
+Auto's and Profile's and always per channel (`perChannels`). **The gain stands down under it, in ONE place**:
+`rawGainOf` answers 1 where `carriesExposure(baseCurve)` (a `file` curve that is READ) — the metered `rawGain` stays
+stored, so *File* ↔ *Standard* is one patch either way, no re-meter, no re-decode, and the pair cannot disagree.
+Unread (`needsFileCurve`: a paste, a preset, a climb before the head was read) it draws Standard under the gain,
+like an unmeasured Auto; the workbench then reads THIS file's intent (`fileToRead`), or goes to Auto and says so
+where the file states none; the export fills it from the RAW, Standard where there is none (it cannot measure).
+`dngIntent` returns that kind, so `sensorStill` and the tool hold one curve. **Why not `rawGain: 1` beside a
+`profile` curve**: leaving for Standard would have needed a re-meter, and a preset would carry a gain of 1.
+**What opens on it — new openings only**: (1) the menu's climb, for a `.dng` (another RAW still opens on Auto);
+(2) a follower of a roll whose SENSOR was chosen from this day on — `RollDoc.sensorOpens: 'file'`, written by
+`withRollChoice` whenever the choice becomes `sensor` (the new-roll window, the menu's foot, the `develop.opensOn`
+command), carried by a `.roll.json`; absent, a follower is on Standard as before: a kept roll never moves.
+`followerCurve` is the one rule the stage (`developNowOf.followCurve`), the export's followed branch and
+`ontoRollSensor` share. **The rung moved with it**: a climb now lands on the TOP rung the file carries (it landed on
+`gain`), and such a roll's follower stands there too (`followBase`). **Why**: measured on FC7303 `0109`, *File* on
+the `gain` rung read 0.389 of mean luminance on the stage against the camera's 0.468 — the uncorrected vignette —
+and 0.500 on the top rung; the export always climbed to the top, so the stage was the one that differed.
+**Traps**: the workbench effect that reads a `file` curve must NOT run for a follower (`!following`) — patching the
+draft writes the picture; the delivery sentence builds its own synthetic follower (`use-roll-export.ts`, `open`) and
+must stand on the same rung or it claims «the file will differ from the stage». With *File* offered, the file's own
+*Profile* curve is hidden (it is half of it) unless a LOADED `.dcp` is chosen or the picture is already on it.
+The decoder is still handed the METERED gain (its 8-bit as-shot bytes, a look table's value axis) where
+`sensorStill` hands 1: differs only for a file that carries a `ProfileLookTable` — none of the eight DJI files.
+Driven at 1440 on that public DNG as a local file: the climb (File ticked, + Warp, «At the exposure its file
+states.»), Standard (0.80) and back, a roll created on RAW (follower unwritten, same picture), its export 4000 × 3000
+at 0.501 against the stage's 0.500. Not driven: a paste or preset carrying *File*, a Winnow roll, a `.dcp` loaded.
+
+## The detail a DNG opens with — noise and sharpen from its own tags (2026-12-15, his «go 2»)
+
+**Decision**: no second rule — the opening IS Auto detail (`auto-detail.ts`), which on the SENSOR now reads the
+file's own noise before its ISO: `DngProfile.noiseProfile` (tag 51041, the planes averaged; `baselineNoise`,
+`baselineSharpness` read beside it) → `relativeNoise` = σ / signal at 18 % → colour = 25 × n / 0.02 (Adobe's default
+at a small sensor's base ISO, capped 80), luminance from a bilateral range of `LUMINANCE_SIGMAS` × the encoded noise
+(0 until that passes the slider's first step, so base ISO gets none — as Adobe's default), masking = luminance, the
+sharpen 35 × `BaselineSharpness`. **Why the file and not the ISO**: all eight DJI files state a `NoiseProfile` and
+`BaselineNoise` = `BaselineSharpness` = 1; at «ISO 100» a Mini 2 measures 2.5 % and a Mavic 3 1.8 %, where the ISO
+rule gave both nothing. **Where it opens**: (1) `sensorStill` as taken passes `openingDetail(head)` to the render —
+never beside a TAKEN develop, which brings no detail record (none is invented for a picture that had none); Recap's
+print key is `#sensor3` for it; (2) the Develop tool's climb sets a flag and applies the Auto detail VERB once the
+picture is on its sensor and its tags are read, only where the detail is still default — so the switch shows ON and
+one click undoes it; another RAW states nothing and opens with none; (3) a follower of a roll with
+`sensorOpens: 'file'` draws `detailDraft ?? followDetail` (stage, facts corner, the Detail tab's sliders) and its
+export passes the same; **trap**: a follower's first develop write puts it on its OWN sensor, so that write also
+sets the detail draft (`followDetailRef`), or the sharpening it was seen with vanishes with the roll's base. The
+follower's Auto switch reads off while its values are the roll's — known, harmless (a click writes the same record).
+**Measured** on FC7303 `0109` at 4000 px, a 512 px crop: chroma high-frequency energy 2.4 → 1.7, luma 6.25 → 8.55,
+no halo seen. Every constant is a named taste constant; NOT matched against his Mac's own amounts. Driven in the
+pane: the climb (Auto detail lit, Colour 32, Amount 35, «the file's noise 2.5 % · the sensor») and a RAW roll's
+follower unwritten with the same values. Not driven: the follower's first write, a high-ISO file.
 
 ## A base curve applied per channel, the hue kept (`BaseCurve.per`, 2026-12-14)
 

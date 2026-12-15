@@ -91,14 +91,19 @@ Two things found on the way, which decided the design:
 
 ## 6. Left, in the order it would show — his calls
 
-1. **The Develop tool opens a climbed picture on Auto**, which these files refuse, so it falls to Standard at the
-   metered gain — the old look. Opening a DNG on its intent there too (new openings only: a stored picture never
-   moves) needs a word for it in the Base curve menu. Recommended.
-2. **No default noise reduction nor sharpening.** A Mac and Lightroom apply both to every RAW (Adobe: sharpening
-   40 / 1.0 / 25, colour noise 25, scaled by `BaselineNoise` / `BaselineSharpness`); DJI's small sensors show it.
-   The file states `NoiseProfile`, so a default amount could be derived rather than guessed.
-3. **Hot pixels**: `OpcodeList1`'s `FixBadPixelsList` (FC220) and `FixBadPixelsConstant` are not applied; LibRaw
-   ignores them.
+1. **BUILT 2026-12-15** (his «go»): the Develop tool opens a DNG newly on its sensor on its intent — *File* in the
+   Base curve menu — at the top rung its file carries, and a roll set to RAW from then on does the same; kept
+   pictures and rolls do not move (`docs/memory/dng-intent.md`).
+2. **BUILT 2026-12-15** (his «go»): a DNG on its sensor opens with the detail its tags ask for — Auto detail reading
+   `NoiseProfile` and `BaselineSharpness` (`docs/memory/dng-intent.md`). The amounts are derived from the file's
+   noise and Adobe's published defaults, not matched to a Mac's.
+3. **Hot pixels — MEASURED 2026-12-15, nothing to build** (his «go»): of the eight files only the Mavic Pro (FC220)
+   writes an `OpcodeList1` — a `FixBadPixelsList` of 2 169 points, in its raw SubIFD — and those pixels do not
+   stand out in the decode: at ×4 gain on the full 4000 × 3000 frame, the listed points sit 2.52 codes from the
+   median of their ring against 2.49 for as many random pixels, 12 channel samples of 6 471 are more than 20 codes
+   over against 2, and in the dark areas none is twice its surround. The seven newer bodies list none. A repair
+   would cross the decoder's tiles, flips and half sizes for a defect that is not on the picture; it is not built.
+   A DETECTED hot-pixel filter (a long night exposure, which no list covers) is another subject, not asked.
 4. **The camera's local tone mapping** (FC4382: shadows lifted far beyond the profile's curve) is not in the file's
    tags; only a local operator would follow it. Not proposed.
 5. **Display P3 output**: Apple renders RAW to P3; the suite delivers sRGB. A wider subject (the whole render core).

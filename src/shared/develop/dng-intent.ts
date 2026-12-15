@@ -55,7 +55,7 @@ export interface DngIntent {
   exposure: number;
   /** The tone curve is the file's own; false for the default one. */
   ownCurve: boolean;
-  /** The whole intent as one base curve, per channel; the gain it goes with is 1. */
+  /** The whole intent as one `file` base curve, per channel; the gain it goes with is 1 (`rawGainOf`). */
   curve: BaseCurve;
 }
 
@@ -163,5 +163,5 @@ export function dngIntent(facts: DngIntentFacts | null | undefined): DngIntent |
   const darker = exposureTone(exposure);
   const points = linearCurvePoints((x) => tone(clamp01(exposure > 0 ? shoulder(x * gain) : darker(x))));
   if (!points) return null;
-  return { exposure, ownCurve: own !== null, curve: { kind: 'profile', points, per: 'channels' } };
+  return { exposure, ownCurve: own !== null, curve: { kind: 'file', points, per: 'channels' } };
 }

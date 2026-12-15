@@ -72,6 +72,7 @@ import { formatBytes } from '../../shared/lib/format';
 import {
   BASE_LABELS,
   baseRung,
+  DEFAULT_DEVELOP,
   developBase,
   isRawDevelop,
   gamutOf,
@@ -80,10 +81,13 @@ import {
   rawGainOf,
   withoutBase,
 } from '../../shared/develop/develop';
-import { resolveRollChoice, rollChoiceFor } from '../../shared/develop/roll-choice';
+import { followerCurve, resolveRollChoice, rollChoiceFor } from '../../shared/develop/roll-choice';
 import { openOnSensor } from '../../shared/develop/raw-choice';
-import { needsProfileCurve } from '../../shared/develop/base-curve';
-import { profileCurveFor } from '../../shared/develop/profile-curve';
+import { needsFileCurve, needsProfileCurve } from '../../shared/develop/base-curve';
+import { dngIntent } from '../../shared/develop/dng-intent';
+import { openingDetail } from '../../shared/develop/auto-detail';
+import type { DetailSettings } from '../../shared/render/detail';
+import { profileCurveFor, readHeadProfile } from '../../shared/develop/profile-curve';
 import { captureRenditions, meterRaw } from '../../shared/develop/roll-choice-source';
 import {
   calibrationAt,
@@ -339,7 +343,12 @@ export function useRollExport({
   let open = stored;
   if (stored && openFile && openHanded === 'sensor') {
     const reach = sensorSourceFor(openFile, mediaOrigin(openFile), siblingsOf?.(openFile) ?? [], knownIdentity(openFile)?.assetId ?? null);
-    if (reach) open = { ...stored, develop: openOnSensor(stored.develop) };
+    if (reach) {
+      // On a roll whose sensor opens on the file's intent, a follower stands on the top rung its file carries —
+      // as its stage does (`develop-now.ts`) — so the sentence below never claims a difference that is not there.
+      const top = roll.sensorOpens === 'file' && rawCal?.file === openFile ? topRung(rawCal.cal) : null;
+      open = { ...stored, develop: { ...openOnSensor(stored.develop), ...(top && top !== 'proxy' ? { base: top } : {}) } };
+    }
   } else if (stored && openHanded === 'delivered' && openFollow?.file === openFile && openFollow.rendition) {
     open = { ...stored, rendition: openFollow.rendition };
   }
@@ -638,14 +647,19 @@ export function useRollExport({
           // On the roll's sensor: metered below like its stage, the camera
           // profile with the gain (`camera-profiles.md`).
           let followed = false;
+          // The detail a follower of the roll's sensor leaves with where it has none of its own (below).
+          let followDetail: DetailSettings | null = null;
           if (handed === 'delivered') {
             say('fetch', 'Reading the capture’s files');
             const answer = resolveRollChoice(await captureRenditions(file, origin, beside, identity?.assetId ?? null), 'delivered');
             if (answer.row) picture = { ...picture, rendition: answer.row.id };
           } else if (handed === 'sensor' && sensorSourceFor(file, origin, beside, identity?.assetId ?? null)) {
             followed = true;
+            // The roll's followers open a DNG on its own intent where the roll says so (`RollDoc.sensorOpens`):
+            // a `file` curve still to be read, filled below from the RAW once it is in hand — as its stage reads it.
+            const opens = picture.develop?.baseCurve ? null : followerCurve(r.sensorOpens, sensorSourceFor(file, origin, beside, identity?.assetId ?? null)?.name ?? picture.ref.name, undefined);
             // The recipe every instrument puts a picture on its sensor with (`raw-choice.ts`).
-            picture = { ...picture, develop: openOnSensor(picture.develop) };
+            picture = { ...picture, develop: openOnSensor(opens ? { ...(picture.develop ?? DEFAULT_DEVELOP), baseCurve: opens } : picture.develop) };
           }
           let raw: { file: File; gain: number; profile: ReturnType<typeof decodeProfileOf> } | null = null;
           if (isRawDevelop(picture.develop)) {
@@ -689,6 +703,15 @@ export function useRollExport({
                   develop: { ...picture.develop, baseCurve: points ? { kind: 'profile', points } : { kind: 'standard' } },
                 };
               }
+              // A File curve not read yet (a DNG newly on its sensor, the roll's opening, a preset, a paste)
+              // takes what this file asks for; a file that states none leaves on Standard, as an Auto the
+              // run cannot measure does.
+              if (rawFile && picture.develop && needsFileCurve(picture.develop.baseCurve)) {
+                const intent = dngIntent(await readHeadProfile(rawFile));
+                picture = { ...picture, develop: { ...picture.develop, baseCurve: intent?.curve ?? { kind: 'standard' } } };
+              }
+              // And the detail its tags ask for, as its stage shows it (`openingDetail`).
+              if (rawFile && followed && r.sensorOpens === 'file' && !picture.detail) followDetail = openingDetail(await readHeadProfile(rawFile));
               if (rawFile) raw = { file: rawFile, gain: rawGainOf(picture.develop), profile: decodeProfileOf(picture.develop) };
               else failures.push(`${picture.ref.name} is developed on its RAW, which is not reachable here — its render left instead`);
             }
@@ -855,7 +878,7 @@ export function useRollExport({
             // author said so — a body's JPEG is often corrected already.
             lensProfile: profileInEffect(picture.lensProfile, Boolean(raw)),
             layers: picture.layers ?? null,
-            detail: picture.detail ?? null,
+            detail: picture.detail ?? followDetail,
             vignette: picture.vignette ?? null,
             repair: picture.repair ?? null,
             // The picture's own texture, part of its look (roll v5). The

@@ -6,12 +6,13 @@ import { formatBytes } from '../lib/format';
 import { isClipName } from '../library/assets';
 import type { Rendition, RenditionRole } from '../media/renditions';
 import { BASE_LABELS, baseRung, signed, type DevelopBase } from './develop';
-import { BASE_CURVE_ADDS, BASE_CURVE_LABELS, needsMeasuring, needsProfileCurve, type BaseCurve, type BaseCurveKind } from './base-curve';
+import { BASE_CURVE_ADDS, BASE_CURVE_LABELS, carriesExposure, needsFileCurve, needsMeasuring, needsProfileCurve, type BaseCurve, type BaseCurveKind } from './base-curve';
 
 /** The line under the curves: what the chosen one IS — for Auto, measured or about to be. */
 function curveLine(curve: BaseCurve | null): string {
   const kind = curve?.kind ?? 'linear';
   if (needsProfileCurve(curve)) return 'reading the curve of this file’s colour profile… Standard meanwhile';
+  if (needsFileCurve(curve)) return 'reading what this file asks for… Standard meanwhile';
   if (kind !== 'auto') return BASE_CURVE_ADDS[kind];
   if (needsMeasuring(curve)) return 'measuring the camera’s curve on the render this file carries… Standard meanwhile';
   const off = curve?.error;
@@ -88,6 +89,7 @@ const RUNG_WORDS: Readonly<Record<DevelopBase, string>> = Object.freeze({
 
 /** The curves the menu offers, in its order — a word each, the full name in the tooltip. */
 const CURVE_CHOICES: readonly { kind: BaseCurveKind; word: string }[] = [
+  { kind: 'file', word: 'File' },
   { kind: 'auto', word: 'Auto' },
   { kind: 'profile', word: 'Profile' },
   { kind: 'standard', word: 'Standard' },
@@ -201,6 +203,7 @@ export function DevelopBaseMenu({
   baseCurve = null,
   onBaseCurve = null,
   offersProfileCurve = false,
+  offersFileCurve = false,
   gamut = null,
   onGamut = null,
   calibration,
@@ -242,6 +245,8 @@ export function DevelopBaseMenu({
   onBaseCurve?: ((next: BaseCurve) => void) | null;
   /** The file's colour profile carries a tone curve (C7): `Profile` is offered among the curves. */
   offersProfileCurve?: boolean;
+  /** The file states an intent of its own — a DNG (`dng-intent.ts`): `File` is offered among the curves. */
+  offersFileCurve?: boolean;
   /**
    * The sensor's working COLOUR SPACE (`DevelopSettings.gamut`) and the verb
    * that sets it (`DevelopGamutRow.tsx`); absent outside a host that shows it.
@@ -279,6 +284,9 @@ export function DevelopBaseMenu({
   // the roll's own list, and its proxy is then where it opens, not the roll's.
   const byRoll = (marked: boolean) => (marked && roll?.follows && roll.choice && !roll.reason ? 'the roll’s' : null);
 
+  // Under the file's own intent the exposure is the file's: nothing was metered, nothing to meter again.
+  const fileExposure = carriesExposure(baseCurve);
+
   // Nothing to choose — one file, no rung, no roll: the name stays TEXT. A
   // chevron over a menu that cannot change anything is an invitation to a
   // dead end.
@@ -286,12 +294,14 @@ export function DevelopBaseMenu({
     rows.filter((r) => r.role !== 'sensor' && !r.blocked).length +
     steps.length +
     (roll ? 3 : 0) +
-    (onSensor && gain && onRemeter ? 1 : 0) +
+    (onSensor && gain && onRemeter && !fileExposure ? 1 : 0) +
     (steps.length > 0 && onBaseCurve ? CURVE_CHOICES.length : 0) +
     (onSensor && onGamut ? 2 : 0);
   const curveKind: BaseCurveKind = baseCurve?.kind ?? 'linear';
-  // `Profile` only where the file carries one — or where it is already chosen.
-  const curveChoices = CURVE_CHOICES.filter((c) => c.kind !== 'profile' || offersProfileCurve || curveKind === 'profile');
+  // `Profile` and `File` only where the file carries one — or where it is already chosen.
+  const curveChoices = CURVE_CHOICES.filter(
+    (c) => (c.kind !== 'profile' || offersProfileCurve || curveKind === 'profile') && (c.kind !== 'file' || offersFileCurve || curveKind === 'file'),
+  );
 
   const words = (
     <>
@@ -361,13 +371,17 @@ export function DevelopBaseMenu({
         }
         sentence={
           onSensor
-            ? gain
+            ? fileExposure
+              ? 'At the exposure its file states.'
+              : gain
               ? `Metered ${ev ? `${signed(ev, 1)} EV` : 'at its white'}.`
               : (status ?? 'Decoding the sensor’s data…')
             : null
         }
         onPick={() => {
-          if (!onSensor) pick(() => onBase(steps[0]));
+          // A picture newly on its sensor takes ALL the calibration its file carries (2026-12-15): the export
+          // always climbed to the top rung, so a stage left on the first one showed a vignette the file never had.
+          if (!onSensor) pick(() => onBase(steps[steps.length - 1]));
         }}
       />
       {steps.length > 1 && (
@@ -390,25 +404,26 @@ export function DevelopBaseMenu({
             <span className="font-mono text-3xs tracking-[0.12em] uppercase text-muted">Base curve</span>
             <InfoDot about="the base curve">
               The tone curve the sensor’s light gets before any slider — what a camera puts in its JPEG and a RAW
-              decoded linear lacks. Auto measures the camera’s own curve on the render inside this file, once, and
+              decoded linear lacks. File is what a DNG asks for — the exposure it states and its tone curve, per
+              channel — in place of the metered exposure: what a Mac or Lightroom opens it on. Auto measures the camera’s own curve on the render inside this file, once, and
               keeps it; where that render is too small or does not follow one curve it says so and uses Standard.
               Profile is the curve a DNG’s own colour profile carries, where it carries one. Standard, Contrast and
               Shadows are curves made here, not Capture One’s; Linear is the sensor as it is.
-              It acts only on the sensor, on brightness alone, so no colour turns.
+              They act only on the sensor; all but File on brightness alone, so no colour turns.
             </InfoDot>
           </div>
           <Segmented<BaseCurveKind>
             size="sm"
-            // Five words fit a row of the menu, six do not: Profile makes two rows of three.
-            columns={curveChoices.length > 5 ? 3 : curveChoices.length}
+            // Five words fit a row of the menu, six do not: two rows of three, of four and three with all seven.
+            columns={curveChoices.length > 6 ? 4 : curveChoices.length > 5 ? 3 : curveChoices.length}
             label="The sensor’s base curve"
             value={curveKind}
             onChange={(next) =>
               pick(() => {
-                if (!onSensor) onBase(steps[0]);
-                // Auto again on a measured Auto keeps its measurement, Profile on a read
-                // Profile its curve: never re-measured or re-read silently.
-                if (next !== curveKind || (next !== 'auto' && next !== 'profile')) onBaseCurve({ kind: next });
+                if (!onSensor) onBase(steps[steps.length - 1]);
+                // Auto again on a measured Auto keeps its measurement, Profile or File on a read
+                // one its curve: never re-measured or re-read silently.
+                if (next !== curveKind || (next !== 'auto' && next !== 'profile' && next !== 'file')) onBaseCurve({ kind: next });
               })
             }
             options={curveChoices.map((c) => ({ id: c.kind, label: c.word, title: `${BASE_CURVE_LABELS[c.kind]} — ${BASE_CURVE_ADDS[c.kind]}` }))}
@@ -417,7 +432,7 @@ export function DevelopBaseMenu({
         </div>
       )}
       {onSensor && onGamut && <DevelopGamutRow gamut={gamut} onGamut={(next) => pick(() => onGamut(next))} />}
-      {onSensor && gain && onRemeter && (
+      {onSensor && gain && onRemeter && !fileExposure && (
         <button
           type="button"
           onClick={() => pick(onRemeter)}

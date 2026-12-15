@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { RecapDoc } from '../../shared/recap/recap-doc';
-import { clipTime, loopTime, pageAt, type FilmPlan } from '../../shared/recap/recap-motion';
+import { clipRate, clipTime, loopTime, pageAt, type FilmPlan } from '../../shared/recap/recap-motion';
 import type { Drawable, PaintSources } from '../../shared/recap/recap-paint';
 import type { WinnowClient } from '../../shared/sources/winnow/client';
 import { clipOf } from './recap-media';
@@ -176,8 +176,12 @@ export function useRecapClips(doc: RecapDoc, keys: readonly string[], ctx: { fil
         const h = held.current.get(key);
         const len = h?.ready && Number.isFinite(h.video.duration) ? h.video.duration : 0;
         const at = clipTime(windows, len, t);
-        if (at !== null) playingKeys.add(key);
-        keep(h, at);
+        // A clip that HOLDS a frame (a Nest's, before and after its page; a still) is paused: the painter asks
+        // for that frame and the paused element is seeked to it. One that runs, runs at its window's own rate.
+        const rate = clipRate(windows, len, t);
+        const runs = at !== null && rate > 0;
+        if (runs) playingKeys.add(key);
+        keep(h, runs ? at : null, runs ? Math.min(16, Math.max(0.0625, rate)) : 1);
       }
     }
     for (const [key, h] of held.current) if (!playingKeys.has(key) && key !== bgKey && !h.video.paused) h.video.pause();

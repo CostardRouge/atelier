@@ -108,12 +108,18 @@ export default function DetailPanel({
               shape="control"
               state={auto.state}
               onClick={auto.onClick}
-              hint="Set the noise reduction from the ISO and the sharpen from what the picture is developed from"
+              hint="Set the noise reduction from the file’s own noise, or its ISO, and the sharpen from what the picture is developed from"
             >
               Auto detail
             </AutoSwitch>
             <span className="font-mono text-3xs text-faint leading-relaxed">
-              {auto.facts.iso !== null ? `ISO ${Math.round(auto.facts.iso)}` : 'no ISO in the file'} · {MATERIAL_WORDS[auto.facts.material]}
+              {/* On its sensor a file that states its own noise is read by that, not by its ISO (`auto-detail.ts`). */}
+              {auto.facts.material === 'sensor' && auto.facts.noise
+                ? `the file’s noise ${(auto.facts.noise * 100).toFixed(1)} %`
+                : auto.facts.iso !== null
+                  ? `ISO ${Math.round(auto.facts.iso)}`
+                  : 'no ISO in the file'}{' '}
+              · {MATERIAL_WORDS[auto.facts.material]}
             </span>
           </FieldRow>
         </DevelopFold>

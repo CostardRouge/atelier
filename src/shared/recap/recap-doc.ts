@@ -18,6 +18,7 @@
 import { developOrNull, type DevelopSettings } from '../develop/develop';
 import { readMaterial, type RawMaterial } from '../develop/raw-choice';
 import { readSensorCurve, type SensorCurve } from '../develop/sensor-curve';
+import { readClipPlay, type ClipPlay } from './recap-clip-play';
 import { gradeOrNull, type SavedGrade } from '../lut/saved-grade';
 import { DEFAULT_TEXT_STYLE, readTextStyle, readTextStyles, type TextRole, type TextStyle } from './recap-text';
 import { readFrame, type Frame } from './recap-frame';
@@ -112,6 +113,12 @@ export interface RecapPicture {
   height?: number;
   /** A clip's length in seconds. */
   duration?: number;
+  /**
+   * How a clip spends its time on screen where the template plays it by
+   * settings — a Nest (`recap-clip-play.ts`): whole, an excerpt, a still, and
+   * its own time on screen. Absent: an excerpt at 1× from its start.
+   */
+  play?: ClipPlay;
   /** Winnow's culling, when it says: what the automatic pick ranks first. */
   stars?: number;
   picked?: boolean;
@@ -608,6 +615,8 @@ export function readPicture(raw: unknown): RecapPicture | null {
   if (material) out.material = material;
   const curve = readSensorCurve(r.curve);
   if (curve) out.curve = curve;
+  const play = readClipPlay(r.play);
+  if (play) out.play = play;
   optNum('lat', -90, 90);
   optNum('lon', -180, 180);
   for (const k of ['device', 'lens', 'shutter', 'place', 'region', 'country'] as const) {

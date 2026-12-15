@@ -32,7 +32,16 @@ Today it ships twelve tools, converging into a few editors:
   month as a calendar of its days, the same day a year, a month and a week ago,
   a week, a grid, a single picture, a photo dump over a carousel, or a **Nest**
   — each picture landing inside the next as the camera pulls back (or dives
-  in), on the spot whose colour matches, where you drag it, or by chance. The recap
+  in), on the spot whose colour matches, where you drag it, or by chance, as a
+  rectangle, a circle or a diamond whose edge may fade into the picture around
+  it (the shape settles while the camera pulls back). A clip in a Nest plays:
+  selected, its slide offers **This clip** — *Whole clip* (stretched into its
+  time on screen, the speed said), *Excerpt* (a part dragged on its filmstrip,
+  at 0.5×, 1× or 2×) or *Still* (one frame) — and its own *On screen* time; it
+  waits on its first frame before its page and stops on its last after, silent
+  like every recap clip; *Sort
+  by colour* proposes an order in which each picture is close in colour to its
+  neighbour — yours beside it, a strength, nothing moved until *Apply*. The recap
   fills itself from your Winnow (or your files) — or takes exactly the pictures
   you tick in the Winnow picker, in the order you ticked them (*Use these N*; a
   dump made *Chosen by me* opens on the picker, then on the folder you used) —
@@ -2161,6 +2170,13 @@ the file says — nothing under ISO 800 for luminance, each stop above adding
 more and holding the sharpen off the strong edges — and the sharpening from
 what the picture is developed from: the most on the sensor's own data, less
 on the camera's JPEG, none on a proxy, said; the radius and Detail are yours.
+On the sensor of a DNG that states its own noise (`NoiseProfile`: DJI's do),
+that figure is read in place of the ISO — two cameras at «ISO 100» are not
+one noise — and the file's `BaselineSharpness` scales the sharpening; **a DNG
+newly put on its sensor opens with Auto detail on** (a Mini 2 at its base ISO:
+colour noise 32, sharpen 35, no luminance reduction), as a Mac or Lightroom
+apply noise reduction and sharpening to every RAW. One click on the switch
+takes it off. A picture already on its sensor is left as it is.
 **Auto upright** (the Perspective fold) reads the lines that stand and lie —
 a building's edges, a wall's courses — and where they converge writes the
 Vertical and Horizontal that make them parallel, with the Zoom that hides
@@ -2744,8 +2760,8 @@ The curve is a choice about the numbers, so a preset and a paste carry it,
 but it acts only on a RAW's sensor: on a JPEG or a camera render it would
 apply the camera's curve twice, and waits there unused. A picture stored
 before the curve existed reads as *Linear* and does not change. It is chosen
-in the file's menu, under *The sensor*: **Base curve** — *Auto*,
-*Profile* (only where the file carries one), *Standard*, *Contrast*,
+in the file's menu, under *The sensor*: **Base curve** — *File* (a DNG),
+*Auto*, *Profile* (only where the file carries one), *Standard*, *Contrast*,
 *Shadows*, *Linear* — with the chosen curve said in
 one line under it (*our curve: a moderate S…*); picking one while the
 picture is on a render takes it to its sensor. **Auto** is the camera's own
@@ -2760,7 +2776,17 @@ thumbnail (under 640 px), frames another shape, or does not follow one curve
 *Standard*. **Profile** is the tone curve a DNG's own colour profile carries
 (an Adobe *Camera Matching* profile, an iPhone ProRAW): read from the file,
 kept on the picture like Auto's, and applied the same way, on brightness —
-where Adobe applies it per channel.
+where Adobe applies it per channel. **File** is what a DNG asks for as a
+whole: the exposure its tags state and its tone curve — its profile's, or
+the default one every DNG reader shares — as one curve applied per channel,
+the hue kept, in place of the metered exposure (which is kept, and comes
+back with any other curve). It is what a Mac, Lightroom or darktable open
+the same file on, and it is what **a DNG newly put on its sensor opens on**,
+with all the calibration its file carries (gain map, vignette, warp) rather
+than the first rung — the export always left from the top one. Another RAW
+still opens on Auto. A roll set to *RAW* from now on opens its DNGs the same
+way; a picture already developed, and a roll already set to RAW, stay
+exactly as they were.
 
 **Your own camera profile.** Under *Camera profile*, a RAW on its sensor can
 be developed with a `.dcp` you load from your own install (Adobe's *Adobe
@@ -2771,11 +2797,13 @@ fingerprint of its bytes; the picture stores that fingerprint and the
 profile's name, never the profile, so a roll kept on a Winnow carries none of
 it. Atelier ships no profile and downloads none. Opened on a device that does
 not hold it, the picture keeps the profile's colour matrix and says the rest
-is missing until the same `.dcp` is loaded there. A picture you put on its sensor opens on *Auto*; one the roll's
-*RAW* choice puts there opens on *Standard* (nothing is measured
-for a picture nobody opened), and a picture keeps the curve it already
-carries. A preset or a paste carries *Auto* as a choice, and it is measured
-again on the picture it lands on.
+is missing until the same `.dcp` is loaded there. A picture you put on its sensor opens on *File* when it is a DNG, on *Auto*
+otherwise; one the roll's *RAW* choice puts there opens on *File* too for a DNG
+— on a roll set to RAW since that opening exists — and on *Standard*
+otherwise (nothing is measured for a picture nobody opened), and a picture
+keeps the curve it already carries. A preset or a paste carries *Auto* or
+*File* as a choice, and it is measured or read again on the picture it lands
+on.
 A RAW is always
 shown from the render its camera wrote inside it, never from the browser's own
 decode of the whole file (Safari has one, and on an iPhone it was what closed
@@ -3805,8 +3833,9 @@ sensor, since that means downloading the whole original (about 74 MB for a
 drone DNG), once for the session. The sensor's copy is kept like any other,
 decoded once per picture and device; on a phone it is decoded at 2560 px at
 most. A DNG's sensor is drawn as its file asks (the exposure it states, its
-tone curve), so it sits where the camera's own picture does; a copy kept
-under the earlier reading is made again. Under the two rows of that menu —
+tone curve) and with the noise reduction and sharpening its tags ask for,
+so it sits where the camera's own picture does; a copy kept under an earlier
+reading is made again. Under the two rows of that menu —
 on the card and in Develop's sheet alike — a **Base curve** group chooses the
 tone curve the sensor is drawn with, the Develop tool's own choice: *The
 file's own* (a DNG's opening), *Standard* (another RAW's), *High contrast*,
