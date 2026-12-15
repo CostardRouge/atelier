@@ -41,7 +41,8 @@ const LUMINOUS: Partial<DevelopSettings> = {
 describe('a develop with a working gamut', () => {
   it('is stored only on a RAW rung, compared, cloned, and never carried to another picture', () => {
     expect(normaliseDevelop({ base: 'gain', rawGain: 2, gamut: 'p3' }).gamut).toBe('p3');
-    expect(normaliseDevelop({ gamut: 'p3' }).gamut).toBeUndefined();
+    // On a still, the gamut its numbers were set in (`stillWorkingGamut`).
+    expect(normaliseDevelop({ exposure: 0.5, gamut: 'p3' }).gamut).toBe('p3');
     expect(normaliseDevelop({ base: 'gain', gamut: 'rec2020' }).gamut).toBeUndefined();
     expect(sameDevelop(raw(), wide())).toBe(false);
     expect(sameDevelop(wide(), wide())).toBe(true);
@@ -161,7 +162,12 @@ describe('a cube composed for a wide develop', () => {
     expect(cube.head!.stage(0.7, 0.3, 0.2)).toEqual(narrow.head!.stage(0.7, 0.3, 0.2));
     // And a render that asks for P3 gets it even of a develop stored without the field.
     expect(composeLutStack([], 'none', 'tetrahedral', raw({ exposure: 0.5 }), 'p3')!.gamut).toBe('p3');
-    expect(composeLutStack([], 'none', 'tetrahedral', null, 'p3')).toBeNull();
+    // An untouched wide still: an identity cube that says its gamut, so its stage and export stay wide.
+    const asShot = composeLutStack([], 'none', 'tetrahedral', null, 'p3')!;
+    expect(asShot.gamut).toBe('p3');
+    expect(asShot.head ?? null).toBeNull();
+    expect(sampleWith(asShot, 0.9, 0.2, 0.1, 'tetrahedral').map((v) => +v.toFixed(6))).toEqual([0.9, 0.2, 0.1]);
+    expect(composeLutStack([], 'none', 'tetrahedral', null)).toBeNull();
   });
 
   it('wraps a look so it does to an sRGB colour exactly what it always did', () => {

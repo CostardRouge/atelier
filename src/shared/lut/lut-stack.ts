@@ -195,13 +195,14 @@ export function composeLutStack(
   // shadows when it did.
   const head = developHead(develop);
   const tail = develop && !isDefaultTail(develop) ? developTail(develop) : null;
-  const wide = gamut === 'p3' && develop ? ({ gamut: 'p3' } as const) : {};
+  // Wide even with no develop: an untouched P3 still is drawn through an identity cube that says so.
+  const wide = gamut === 'p3' ? ({ gamut: 'p3' } as const) : {};
   const inP3 = 'gamut' in wide;
   // Resolved once: inside the lattice walk each runs 3× (or 1×) per point.
   const transfer = makeTransfer(output);
   const correct = tail ? developStage(tail) : null;
   const developed = Boolean(head || correct);
-  if (active.length === 0 && !transform && !developed) return null;
+  if (active.length === 0 && !transform && !developed && !inP3) return null;
   // One look at full strength with nothing to bake into it keeps its OWN
   // lattice — exact, no resample — and a head rides on it as it is.
   if (!inP3 && !transform && !correct && active.length === 1 && active[0].intensity === 1) {

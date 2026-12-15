@@ -601,10 +601,11 @@ export function normaliseDevelop(raw: unknown): DevelopSettings {
     // Only with a base: a white balance in Kelvin is the RAW's, never a render's.
     out.rawWb = rawWhiteBalanceOrNull(src.rawWb);
     out.rawProfile = rawProfileOrNull(src.rawProfile);
-    // Only with a base, like the gain: a working gamut is the sensor's.
-    const gamut = normaliseGamut(src.gamut);
-    if (gamut) out.gamut = gamut;
   }
+  // On a RAW base the sensor's working gamut; on a still, the gamut its
+  // numbers were set in — a wide file's (`export-space.ts`, `stillWorkingGamut`).
+  const gamut = normaliseGamut(src.gamut);
+  if (gamut) out.gamut = gamut;
   const parked = normaliseParked(src.parked, Boolean(base));
   if (parked) out.parked = parked;
   const auto = normaliseAutoMemos(src.auto);

@@ -1,4 +1,5 @@
-import { exportGamut, type SpaceRun } from '../../shared/develop/export-space';
+import { exportGamut, stillWorkingGamut, type SpaceRun } from '../../shared/develop/export-space';
+import { stillGamutOf } from '../../shared/colour/still-gamut';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { CubeLut } from '../../shared/lib/cube-parser';
 import { pictureAspectRatio } from '../../shared/develop/crop-aspect';
@@ -816,7 +817,14 @@ export function useRollExport({
           // is what the run decodes — and never an Ultra HDR file, which is
           // sRGB. Everything below bakes and stamps in it.
           const leavesHdr = Boolean(hdrRun && raw && develop);
-          const gamut = exportGamut(develop, r.export.space, { fromRaw: Boolean(raw), hdr: leavesHdr });
+          // A still (an iPhone's JPEG or HEIC) leaves wide when its FILE is
+          // Display P3 and its develop was set in it or never set
+          // (`stillWorkingGamut`); read only when the roll asks for P3.
+          const still =
+            !raw && r.export.space === 'p3'
+              ? stillWorkingGamut(await stillGamutOf(source).catch(() => null), picture.develop)
+              : null;
+          const gamut = exportGamut(develop, r.export.space, { fromRaw: Boolean(raw), hdr: leavesHdr, still });
           // The HDR delivery needs the sensor's data: an 8-bit render holds
           // nothing above white, and a map made from one would be flat. So
           // it is asked only of a picture leaving from its RAW, and the run

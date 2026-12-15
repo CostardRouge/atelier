@@ -23,6 +23,8 @@ import DevelopGrading from '../../shared/develop/DevelopGrading';
 import DevelopSliders from '../../shared/develop/DevelopSliders';
 import DevelopViewport, { StageFacts } from '../../shared/develop/DevelopViewport';
 import { renderGamut } from '../../shared/colour/gamut';
+import { useStillGamut } from '../../shared/colour/use-still-gamut';
+import { stillWorkingGamut } from '../../shared/develop/export-space';
 import { openingGamut } from '../../shared/develop/raw-choice';
 import { useDisplayP3 } from '../../shared/colour/use-display-p3';
 import {
@@ -35,6 +37,8 @@ import {
   gamutOf,
   developLines,
   isBlankDevelop,
+  isRawDevelop,
+  withGamut,
   profilePending,
   signed,
   type DevelopSettings,
@@ -1014,7 +1018,22 @@ function PictureWorkbench({
   // cube the stage is handed is baked in this one gamut, so its decode, its
   // canvases and its before side cannot disagree.
   const displayP3 = useDisplayP3();
-  const stageGamut = renderGamut(wantsRaw ? gamutOf(developNow) : null, displayP3);
+  // A STILL's working gamut (step 9): its file's own — an iPhone's Display P3
+  // — for a picture never developed or developed in it; sRGB for one
+  // developed before (`stillWorkingGamut`). Read off the picture's own file:
+  // a capture's other rendition chosen for the stage (`RollPicture.rendition`)
+  // is drawn through this same gamut, converted by the browser on upload.
+  const stillFileGamut = useStillGamut(clip ? null : file);
+  // A NEW opening is decided once, when the file is read: a P3 still found as
+  // shot stays wide for the visit, whoever writes its first numbers — the
+  // sliders, an agent's `develop.set`, a paste — so the write-through below
+  // puts the gamut on the record they wrote. (The workbench is keyed per
+  // picture: this state is the visit's.)
+  const [openedWide, setOpenedWide] = useState<boolean | null>(null);
+  // Decided once the file is in hand and read — never on the beat before the picture's file arrives.
+  if (openedWide === null && file && !clip && stillFileGamut !== undefined) setOpenedWide(stillWorkingGamut(stillFileGamut, stored) === 'p3' && !isRawDevelop(stored));
+  const stillGamut = openedWide && !isRawDevelop(stored) ? 'p3' : stillWorkingGamut(stillFileGamut, stored);
+  const stageGamut = renderGamut(wantsRaw ? gamutOf(developNow) : stillGamut, displayP3);
   const stackCompose = stack.composeWith;
   const composeWith = useCallback((d: DevelopSettings | null) => stackCompose(d, stageGamut), [stackCompose, stageGamut]);
   const draftCube = useMemo(() => composeWith(cubeWith), [composeWith, cubeWith]);
@@ -1697,7 +1716,13 @@ function PictureWorkbench({
     // Keyed on the numbers themselves: `draft` is a new object every render.
     // A white balance set in kelvin is a number too, on the roll's sensor.
     // So is a base curve picked there: it binds the material like a number.
-    draft: isBlankDevelop(draft.draft) && !(rollBase && (draft.draft.rawWb || draft.draft.baseCurve)) ? null : draft.draft,
+    draft:
+      isBlankDevelop(draft.draft) && !(rollBase && (draft.draft.rawWb || draft.draft.baseCurve))
+        ? null
+        : // A still's numbers are written WITH the gamut they were set in.
+          isRawDevelop(draft.draft)
+          ? draft.draft
+          : withGamut(draft.draft, stillGamut),
     same: sameDevelop,
     // A picture on the roll's sensor writes the base WITH its first numbers:
     // they were set on the sensor's data and mean nothing on the render.
