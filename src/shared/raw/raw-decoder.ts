@@ -92,6 +92,7 @@ import {
 } from './raw-tiles';
 import { calibrationsFromLibraw, resolveProfile, type ProfileRequest, type RawProfile } from './dng-color';
 import { mul3, rawWhiteOrNull, type RawWhite } from './white-balance';
+import { canvasColorSpace, type Gamut, type GamutChoice } from '../colour/gamut';
 import {
   applyCameraMatrix,
   applyLookLinear,
@@ -187,6 +188,8 @@ export interface RawDecoded {
   meta: RawMeta;
   /** The camera profile folded into the conversion (`RawDecodeOptions.profile`), or null: LibRaw's colour. */
   profile: RawProfile | null;
+  /** The gamut `half` and `bytes` are in (`RawDecodeOptions.gamut`): `'p3'`, or null for sRGB. */
+  gamut: Gamut | null;
 }
 
 export interface RawDecodeOptions {
@@ -251,6 +254,16 @@ export interface RawDecodeOptions {
    * Absent: LibRaw's colour, to the code.
    */
   profile?: ProfileRequest;
+  /**
+   * The gamut to decode INTO (`colour/gamut.ts`, `docs/display-p3.md`):
+   * `'p3'` folds linear sRGB → Display P3 into the camera's matrix before the
+   * clip, so what the sensor saw past sRGB is kept to P3's edge; the plane,
+   * the half-floats and the as-shot bytes are then P3 codes, and the bytes
+   * say so. Absent: sRGB, to the code. It must be the gamut of the cube the
+   * picture is then graded through (`CubeLut.gamut`) — a P3 plane under an
+   * sRGB cube is a picture drawn too dull, the reverse too vivid.
+   */
+  gamut?: GamutChoice;
 }
 
 let instance: Promise<LibRawLike> | null = null;
@@ -440,7 +453,8 @@ export function boxFactorFor(width: number, height: number, opts: RawDecodeOptio
  */
 export function decodeCacheKey(file: File, opts: RawDecodeOptions): string {
   const region = opts.region ? `|region=${opts.region.x},${opts.region.y},${opts.region.w},${opts.region.h}` : '';
-  return `${fileKey(file)}|budget=${opts.budgetPixels ?? ''}|min=${opts.minLongEdge ?? ''}|edge=${opts.maxEdge ?? ''}${region}${profileToken(opts.profile)}`;
+  const gamut = opts.gamut === 'p3' ? '|gamut=p3' : '';
+  return `${fileKey(file)}|budget=${opts.budgetPixels ?? ''}|min=${opts.minLongEdge ?? ''}|edge=${opts.maxEdge ?? ''}${region}${profileToken(opts.profile)}${gamut}`;
 }
 
 /** The profile's part of a cache key: a stored matrix by its numbers, a resolve by its word. */
@@ -508,27 +522,45 @@ async function withLook(
   look: HueSatTable,
   gain: number,
   check: () => Promise<void>,
+  gamut: GamutChoice = null,
 ): Promise<void> {
   const fn = compiledHueSat(look, gain);
   if (!fn) return;
   for (let p = 0; p < pixels; p += BAND_PIXELS) {
-    applyLookTable(plane, fn, p, Math.min(pixels, p + BAND_PIXELS));
+    applyLookTable(plane, fn, p, Math.min(pixels, p + BAND_PIXELS), gamut);
     await check();
   }
 }
 
-/** The plane turned from camera colour to sRGB through `matrix`, in place, a band at a time. */
+/** The plane turned from camera colour to sRGB — or to `gamut` — through `matrix`, in place, a band at a time. */
 async function toSrgb(
   plane: Uint16Array,
   pixels: number,
   matrix: readonly number[],
   hueSat: HueSatTable | null,
   check: () => Promise<void>,
+  gamut: GamutChoice = null,
 ): Promise<void> {
   for (let p = 0; p < pixels; p += BAND_PIXELS) {
-    applyCameraMatrix(plane, matrix, p, Math.min(pixels, p + BAND_PIXELS), hueSat);
+    applyCameraMatrix(plane, matrix, p, Math.min(pixels, p + BAND_PIXELS), hueSat, gamut);
     await check();
   }
+}
+
+const IDENTITY3: readonly number[] = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+
+/** The gamut a decode's pictures are in: what was asked. */
+function gamutOfDecode(opts: RawDecodeOptions): Gamut | null {
+  return opts.gamut === 'p3' ? 'p3' : null;
+}
+
+/**
+ * The as-shot bytes as an `ImageData` that SAYS its gamut: an untagged one is
+ * sRGB to every canvas, and P3 codes read as sRGB draw a duller picture. For
+ * sRGB the constructor every decode always called.
+ */
+function shotImage(data: Uint8ClampedArray<ArrayBuffer>, width: number, height: number, gamut: GamutChoice): ImageData {
+  return gamut === 'p3' ? new ImageData(data, width, height, { colorSpace: canvasColorSpace('p3') }) : new ImageData(data, width, height);
 }
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null);
@@ -586,6 +618,7 @@ async function decodeJxl(
   const plane = await decodeJxlDngPlane(file, head, info, {
     profile: opts.profile,
     tables,
+    gamut: opts.gamut,
     region: opts.region ?? null,
     factorFor: (w, h) => boxFactorFor(w, h, opts),
     signal,
@@ -606,8 +639,8 @@ async function decodeJxl(
     const fn = compiledHueSat(look, gain);
     if (fn) {
       for (let p = 0; p < pixels; p += BAND_PIXELS) {
-        if (plane.linear) applyLookLinear(plane.linear.data, fn, p, Math.min(pixels, p + BAND_PIXELS));
-        else applyLookTable(plane.rgb16!, fn, p, Math.min(pixels, p + BAND_PIXELS));
+        if (plane.linear) applyLookLinear(plane.linear.data, fn, p, Math.min(pixels, p + BAND_PIXELS), opts.gamut);
+        else applyLookTable(plane.rgb16!, fn, p, Math.min(pixels, p + BAND_PIXELS), opts.gamut);
         await check();
       }
     }
@@ -640,6 +673,7 @@ async function decodeJxl(
       white: plane.color.white,
     },
     profile: plane.profile,
+    gamut: gamutOfDecode(opts),
   };
 }
 
@@ -837,16 +871,39 @@ async function decodeWhole(
   const { matrix } = found;
   let { profile } = found;
   if (matrix) {
-    await toSrgb(image.data, image.width * image.height, matrix, found.hueSat, async () => {
-      await yieldToMain();
-      if (signal.aborted) throw cancelled();
-    });
+    await toSrgb(
+      image.data,
+      image.width * image.height,
+      matrix,
+      found.hueSat,
+      async () => {
+        await yieldToMain();
+        if (signal.aborted) throw cancelled();
+      },
+      opts.gamut,
+    );
   } else {
     // Nothing of the camera's colour in the read: LibRaw's own sRGB, as before.
     console.warn(`[raw] ${file.name}: no camera matrix in the decoder's read; decoded in LibRaw's sRGB`);
     profile = null;
     image = await openAndDecode(raw, file, await readBytes(file, signal, cancelled), librawSettings(askedHalf, WHOLE_CROP, 1));
     if (signal.aborted) throw cancelled();
+    // LibRaw clipped at sRGB already: for a wide decode its plane is carried
+    // INTO the gamut (nothing past sRGB to find, but the numbers must be the
+    // gamut's own for the cube that reads them).
+    if (opts.gamut === 'p3') {
+      await toSrgb(
+        image.data,
+        image.width * image.height,
+        IDENTITY3,
+        null,
+        async () => {
+          await yieldToMain();
+          if (signal.aborted) throw cancelled();
+        },
+        'p3',
+      );
+    }
   }
 
   const width = image.width;
@@ -868,10 +925,17 @@ async function decodeWhole(
   let converting = opts;
   if (matrix && found.look) {
     const gain = opts.gain ?? autoBrightGainFromLibRaw(plane, width, height, bt709Table());
-    await withLook(plane, width * height, found.look, gain, async () => {
-      await yieldToMain();
-      if (signal.aborted) throw cancelled();
-    });
+    await withLook(
+      plane,
+      width * height,
+      found.look,
+      gain,
+      async () => {
+        await yieldToMain();
+        if (signal.aborted) throw cancelled();
+      },
+      opts.gamut,
+    );
     converting = { ...opts, gain };
   }
   const converted = await convert(plane, width, height, converting, withBytes, signal, cancelled, () => {
@@ -887,6 +951,7 @@ async function decodeWhole(
     tiles: 1,
     meta: metaOf(metadata),
     profile,
+    gamut: gamutOfDecode(opts),
   };
 }
 
@@ -960,8 +1025,8 @@ async function decodeTiled(
       if (found.look && opts.gain == null) throw new TilePlanMismatch('a look table without a stored gain');
       colour = { matrix: found.matrix, profile: found.profile, hueSat: found.hueSat, look: found.look };
     }
-    await toSrgb(image.data, image.width * image.height, colour.matrix, colour.hueSat, check);
-    if (colour.look) await withLook(image.data, image.width * image.height, colour.look, opts.gain!, check);
+    await toSrgb(image.data, image.width * image.height, colour.matrix, colour.hueSat, check, opts.gamut);
+    if (colour.look) await withLook(image.data, image.width * image.height, colour.look, opts.gain!, check, opts.gamut);
     let tilePlane: Uint16Array | null = image.data;
     image = undefined;
     // The tile's plane starts a margin above and to the left of its interior.
@@ -1010,6 +1075,7 @@ async function decodeTiled(
     tiles: tiles.length,
     meta: metaOf(metadata),
     profile: colour?.profile ?? null,
+    gamut: gamutOfDecode(opts),
   };
   if (linear) {
     const measured = opts.gain ?? autoBrightGain(linear);
@@ -1022,14 +1088,14 @@ async function decodeTiled(
     return {
       ...common,
       half: { kind: 'half', width: out.width, height: out.height, data: half },
-      bytes: shot ? new ImageData(shot, out.width, out.height) : null,
+      bytes: shot ? shotImage(shot, out.width, out.height, opts.gamut) : null,
       gain: measured,
     };
   }
   return {
     ...common,
     half: { kind: 'half', width: out.width, height: out.height, data: packed! },
-    bytes: bytes ? new ImageData(bytes, out.width, out.height) : null,
+    bytes: bytes ? shotImage(bytes, out.width, out.height, opts.gamut) : null,
     gain,
   };
 }
@@ -1092,7 +1158,7 @@ async function convert(
       packBytePixels(rgb16, byteTable, out, p, Math.min(pixels, p + BAND_PIXELS));
       await check();
     }
-    bytes = new ImageData(out, width, height);
+    bytes = shotImage(out, width, height, opts.gamut);
   }
   release();
   return { half, bytes, width, height, gain };
@@ -1120,7 +1186,7 @@ async function encodeBoxed(
   }
   return {
     half: { kind: 'half', width: linear.width, height: linear.height, data: half },
-    bytes: bytes ? new ImageData(bytes, linear.width, linear.height) : null,
+    bytes: bytes ? shotImage(bytes, linear.width, linear.height, opts.gamut) : null,
     width: linear.width,
     height: linear.height,
     gain,

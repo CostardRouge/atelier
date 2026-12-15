@@ -59,3 +59,23 @@ codes: greys stay grey, a saturated red's luminance is 7 % off.
 
 **`DevelopKey` excludes `gamut`** — it is the type of the SLIDER fields, and a string there breaks every
 `Record<DevelopKey, …>`.
+
+## The decoder clips at the gamut's edge, not at sRGB's (2026-12-15)
+
+**Decision**: `RawDecodeOptions.gamut` folds linear sRGB → P3 into the camera's matrix BEFORE the clip, in every
+path: `applyCameraMatrix` (and after its hue/sat map: the way back from ProPhoto goes to the gamut), `applyLookTable`
+/ `applyLookLinear` (in and out of ProPhoto through the gamut), `developTile` (`LinearDngColor.out`, the JPEG XL
+path), and LibRaw's own-sRGB fallback (its clipped plane carried in with the identity). `RawDecoded.gamut` says what
+came out; the as-shot `bytes` are an `ImageData` TAGGED `display-p3`; `decodeCacheKey` ends in `|gamut=p3`, so the
+two decodes of one file are held apart. Default arguments are the old call, to the code. **How to apply**: a decode's
+gamut MUST be its cube's (`CubeLut.gamut`) — read it there, never from the stored develop.
+
+**Measured on four public DJI DNGs** (`raw.pixls.us/data/DJI/`: FC7303 ×2, FC9287, FC4382), real decoder, headless,
+at the stage's 2 MP and at full density: in-gamut pixels agree between the two decodes to 5e-5 of linear light on
+average (the 16-bit code's rounding), and **under 0.01 % of a frame lies outside sRGB at decode** (deepest channel
+−0.03). Aerial landscapes hold almost nothing past sRGB before the develop; what P3 keeps on such a file is what the
+DEVELOP pushes out (a per-channel curve, a saturation). Do not promise a visible change on every RAW.
+
+**The metered gain is taken on the plane it is decoded into** (`autoBrightGain` reads the brightest CHANNEL): 1.465
+in sRGB against 1.514 in P3 on one file, 0–3 % apart on the four. It is stored once (`rawGain`), so one picture
+keeps one gain across screens; two devices may store slightly different ones for a picture first opened on each.

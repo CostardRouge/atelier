@@ -274,6 +274,11 @@ export interface LinearDngColor {
   white: RawWhite | null;
   /** The profile's hue/sat map, blended, applied after `rgbCam` and before the clip (C5). */
   hueSat?: HueSatTable | null;
+  /**
+   * Linear sRGB → the plane's own gamut (`colour/gamut.ts`), folded in before
+   * the clip like the matrix above; absent or null for an sRGB plane.
+   */
+  out?: readonly number[] | null;
 }
 
 /**
@@ -366,8 +371,9 @@ export function developTile(tile: TileSpec, frame: FrameSpec, target: TileTarget
   // The profile's hue/sat map (C5) works in linear ProPhoto: the way there
   // is folded into the matrix, the way back is one 3×3 after the map.
   const map = color.hueSat ? compiledHueSat(color.hueSat) : null;
-  const [M0, M1, M2, M3, M4, M5, M6, M7, M8] = map ? mul3(SRGB_TO_PROPHOTO, color.rgbCam) : color.rgbCam;
-  const [P0, P1, P2, P3, P4, P5, P6, P7, P8] = PROPHOTO_TO_SRGB;
+  const out = color.out ? [...color.out] : null;
+  const [M0, M1, M2, M3, M4, M5, M6, M7, M8] = map ? mul3(SRGB_TO_PROPHOTO, color.rgbCam) : out ? mul3(out, color.rgbCam) : color.rgbCam;
+  const [P0, P1, P2, P3, P4, P5, P6, P7, P8] = out ? mul3(out, PROPHOTO_TO_SRGB) : PROPHOTO_TO_SRGB;
   const io = new Float64Array(3);
   const { samples, channels, tileWidth, x0, y0, validWidth, validHeight } = tile;
   const factor = target.kind === 'sums' ? target.factor : 1;

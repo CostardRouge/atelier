@@ -28,6 +28,7 @@ import type { DngProfile } from '../exif/dng-profile';
 import { blendHueSat } from './hue-sat-map';
 import { resolveProfile, type ProfileRequest, type RawProfile } from './dng-color';
 import { mul3 } from './white-balance';
+import { fromSrgbMatrix, type GamutChoice } from '../colour/gamut';
 
 export interface JxlDngPlane {
   /** The shown frame's size at full density. */
@@ -61,6 +62,8 @@ export interface JxlDngRequest {
   profile?: ProfileRequest;
   /** Where the profile's tables come from — a loaded `.dcp` (C8) — when not the file's own. */
   tables?: DngProfile | null;
+  /** The plane's gamut (`RawDecodeOptions.gamut`): Display P3 folded in before the clip, or sRGB. */
+  gamut?: GamutChoice;
 }
 
 let codes: Uint16Array | null = null;
@@ -102,7 +105,9 @@ export async function decodeJxlDngPlane(file: File, head: ArrayBuffer, info: Lin
   const profile = resolveProfile(req.profile, own.white, tables);
   // The hue/sat map at the stored weight (C5), after the matrix, before the clip.
   const hueSat = profile?.hueSat ? blendHueSat(tables?.hueSatMap, profile.hueSat.weight) : null;
-  const color = profile ? { ...own, rgbCam: mul3(profile.matrix, own.rgbCam), hueSat } : own;
+  const folded = profile ? { ...own, rgbCam: mul3(profile.matrix, own.rgbCam), hueSat } : own;
+  const out = fromSrgbMatrix(req.gamut);
+  const color = out ? { ...folded, out } : folded;
   const rgb16 = factor === 1 ? new Uint16Array(width * height * 3) : null;
   const sums = factor === 1 ? null : new Float32Array(width * height * 3);
   codes ??= codeTable(linearToBt709);
