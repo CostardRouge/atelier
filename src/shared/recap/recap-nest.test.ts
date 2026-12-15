@@ -126,6 +126,29 @@ describe('the time', () => {
     close(mid.u, 0.5, 1e-9);
     expect(nestAt(looped, layoutOf(3), -1)).toEqual({ p: 0, u: 0 });
   });
+
+  it('gives a clip its own time on screen and one window every page carries', () => {
+    // The second of three pictures is a ten-second clip asked on screen for three seconds, whole.
+    const length = Object.assign((slot: string) => (slot === 'n:1' ? 10 : null), {
+      play: (slot: string) => (slot === 'n:1' ? { mode: 'whole' as const, speed: 1, start: 0, frame: 0, onScreen: 3 } : null),
+    });
+    const plan = nestPlan({ hold: 0.25, move: 0.85, loop: true }, layoutOf(3), length);
+    // Its page is three seconds: the Nest's move at its end, the rest held; the others keep the Nest's length.
+    expect(plan.pages.map((p) => +p.start.toFixed(2))).toEqual([0, 1.1, 4.1]);
+    close(plan.pages[1].length, 3);
+    expect(plan.pages[1].cells.get('n:1')).toEqual({ at: 1.1 + 2.15, dur: 0.85 });
+    close(plan.total, 5.2);
+    // The same window on every page: the clip is seen before its page (the host revealed) and after (the inset).
+    for (const page of plan.pages) expect(page.clips.get('n:1')).toEqual([{ from: 1.1, to: 4.1, fit: true, hold: true }]);
+    expect(plan.pages[0].clips.has('n:0')).toBe(false);
+    // Untouched, a clip takes the Nest's own time and plays from its start at 1×.
+    const plain = nestPlan({ hold: 0.25, move: 0.85, loop: true }, layoutOf(3), (slot) => (slot === 'n:1' ? 10 : null));
+    expect(plain.pages.map((p) => +p.start.toFixed(2))).toEqual([0, 1.1, 2.2]);
+    expect(plain.pages[0].clips.get('n:1')).toEqual([{ from: 1.1, to: 2.2, offset: 0, rate: 1, hold: true }]);
+    // A time on screen shorter than the move: the move takes it whole.
+    const short = nestPlan({ hold: 0.25, move: 0.85, loop: true }, layoutOf(3), Object.assign((slot: string) => (slot === 'n:1' ? 10 : null), { play: () => ({ mode: 'still' as const, speed: 1, start: 0, frame: 2, onScreen: 0.6 }) }));
+    expect(short.pages[1].cells.get('n:1')).toEqual({ at: 1.1, dur: 0.6 });
+  });
 });
 
 describe('where a picture lands', () => {

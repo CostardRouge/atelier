@@ -6,6 +6,8 @@ rendition), before adding a caller of `decodeRaw`, or before changing
 `carried-edit.ts`'s refusal of a sensor develop. The decoder is `raw.md`, the
 files of a capture `renditions.md`, a roll's own choice `roll-choice.md`.
 
+**What it opens on changed 2026-12-14**: a DNG taken as shot opens on its file's own intent, not on the metered gain under Standard — `dng-intent.md`. Where this file says «the gain metered … `openOnSensor`'s curve», read it for a RAW that is not a DNG.
+
 ## His ask, and what it decides (2026-11-10)
 
 *"RAW media loaded from Winnow or from local assets must have a way to use the

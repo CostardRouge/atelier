@@ -12,7 +12,14 @@
  * the white balance and the exposure, BEFORE the bands, the contrast and the
  * toe/shoulder of `toneShape`, which then act on what it hands over.
  *
- * Five choices:
+ * The choices:
+ * - `file` — what a DNG ASKS FOR (`dng-intent.ts`, 2026-12-15): the exposure
+ *   its tags state and its profile's tone curve, or the default one every DNG
+ *   reader shares, composed as one curve READ from the file and stored as
+ *   points. The one choice applied PER CHANNEL (`per`), and the one that
+ *   stands in for the metered gain: the file's exposure is in the curve, so
+ *   the develop's gain is 1 under it (`rawGainOf`). Offered only where the
+ *   file states an intent; until it is read it reads as `standard`;
  * - `linear` — today's sensor, bit for bit (also what an absent field reads as);
  * - `standard`, `contrast`, `shadows` — curves of OUR OWN design, said as
  *   such: Capture One's are unpublished and nothing here claims to be them;
@@ -40,10 +47,10 @@
 import { fromLinear, toLinear } from '../lut/transfer';
 import { makeCurve, type CurvePoint } from './curves';
 
-export type BaseCurveKind = 'linear' | 'standard' | 'contrast' | 'shadows' | 'auto' | 'profile';
+export type BaseCurveKind = 'linear' | 'standard' | 'contrast' | 'shadows' | 'auto' | 'profile' | 'file';
 
 /** The choices in the order the menu draws them. */
-export const BASE_CURVE_KINDS: readonly BaseCurveKind[] = ['auto', 'profile', 'standard', 'contrast', 'shadows', 'linear'];
+export const BASE_CURVE_KINDS: readonly BaseCurveKind[] = ['file', 'auto', 'profile', 'standard', 'contrast', 'shadows', 'linear'];
 
 export interface BaseCurve {
   kind: BaseCurveKind;
@@ -57,10 +64,38 @@ export interface BaseCurve {
   points?: CurvePoint[] | null;
   /** With measured points: the fit's median error, in 8-bit codes of the render. */
   error?: number | null;
+  /**
+   * How the curve is APPLIED. Absent: on LUMINANCE, as one ratio — every base
+   * curve a picture stored before 2026-12-14, and every one chosen in the
+   * menu. `'channels'`: on the brightest and the darkest channel, the middle
+   * one put back between them where it stood — the DNG SDK's own way
+   * (`RGBTone`), which keeps the hue and lets the COLOUR follow the contrast:
+   * a curve that deepens the low mids deepens their colour, and a channel is
+   * never pushed past white by another's luminance (a blue sky stays blue
+   * where the ratio paled it). What a DNG opened on its own intent takes
+   * (`dng-intent.ts`): a `file` curve is always applied so, said or not.
+   */
+  per?: 'channels' | null;
+}
+
+/** Whether `c` is applied per channel, the hue kept (`BaseCurve.per`) — a `file` curve always is. */
+export function perChannels(c: BaseCurve | null | undefined): boolean {
+  return c?.per === 'channels' || c?.kind === 'file';
+}
+
+/**
+ * Whether `c` carries its file's EXPOSURE: a `file` curve once it is read.
+ * The metered gain then stands down (`rawGainOf` answers 1) — the stored
+ * number stays where it is, so leaving for Standard finds it again. Unread,
+ * the curve draws Standard and the gain still applies.
+ */
+export function carriesExposure(c: BaseCurve | null | undefined): boolean {
+  return c?.kind === 'file' && Boolean(c.points);
 }
 
 /** What each choice is called on screen. */
 export const BASE_CURVE_LABELS: Readonly<Record<BaseCurveKind, string>> = Object.freeze({
+  file: 'File',
   auto: 'Auto',
   profile: 'Profile',
   standard: 'Standard',
@@ -71,6 +106,7 @@ export const BASE_CURVE_LABELS: Readonly<Record<BaseCurveKind, string>> = Object
 
 /** What each one IS, in a sentence — the honest part: whose curve it is. */
 export const BASE_CURVE_ADDS: Readonly<Record<BaseCurveKind, string>> = Object.freeze({
+  file: 'what this DNG asks for — its exposure and its tone curve, per channel — as a Mac or Lightroom opens it',
   auto: 'the camera’s own curve, measured on the render this file carries — pixel for pixel, on the same capture',
   profile: 'the tone curve the DNG’s own colour profile carries, read from this file',
   standard: 'our curve: a moderate S, close to a camera’s JPEG',
@@ -153,9 +189,9 @@ function normalisePoints(raw: unknown): CurvePoint[] | null {
   return out;
 }
 
-/** The kinds whose curve is one file's, stored as points: measured (Auto) or read (Profile). */
+/** The kinds whose curve is one file's, stored as points: measured (Auto) or read (Profile, File). */
 function carriesPoints(kind: BaseCurveKind): boolean {
-  return kind === 'auto' || kind === 'profile';
+  return kind === 'auto' || kind === 'profile' || kind === 'file';
 }
 
 /** A stored base curve read back safely, or null. */
@@ -164,16 +200,18 @@ export function normaliseBaseCurve(raw: unknown): BaseCurve | null {
   const src = raw as Record<string, unknown>;
   if (typeof src.kind !== 'string' || !KINDS.has(src.kind)) return null;
   const kind = src.kind as BaseCurveKind;
-  if (!carriesPoints(kind)) return { kind };
+  const per = src.per === 'channels' || kind === 'file' ? ({ per: 'channels' } as const) : {};
+  if (!carriesPoints(kind)) return { kind, ...per };
   const points = normalisePoints(src.points);
-  if (!points) return { kind };
+  if (!points) return { kind, ...per };
   const error = typeof src.error === 'number' && Number.isFinite(src.error) && src.error >= 0 ? src.error : null;
-  return { kind, points, error };
+  return { kind, points, error, ...per };
 }
 
 export function cloneBaseCurve(c: BaseCurve | null | undefined): BaseCurve | null {
   if (!c) return null;
-  return c.points ? { kind: c.kind, points: c.points.map((p) => ({ x: p.x, y: p.y })), error: c.error ?? null } : { kind: c.kind };
+  const per = perChannels(c) ? ({ per: 'channels' } as const) : {};
+  return c.points ? { kind: c.kind, points: c.points.map((p) => ({ x: p.x, y: p.y })), error: c.error ?? null, ...per } : { kind: c.kind, ...per };
 }
 
 /** Two stored curves say the same — absent and `linear` are one thing, a file's points compared by value. */
@@ -181,6 +219,7 @@ export function sameBaseCurve(a: BaseCurve | null | undefined, b: BaseCurve | nu
   const ka = a?.kind ?? 'linear';
   const kb = b?.kind ?? 'linear';
   if (ka !== kb) return false;
+  if (ka !== 'linear' && perChannels(a) !== perChannels(b)) return false;
   if (!carriesPoints(ka)) return true;
   const pa = a?.points ?? null;
   const pb = b?.points ?? null;
@@ -196,7 +235,7 @@ export function sameBaseCurve(a: BaseCurve | null | undefined, b: BaseCurve | nu
  */
 export function portableBaseCurve(c: BaseCurve | null | undefined): BaseCurve | null {
   if (!c) return null;
-  return { kind: c.kind };
+  return perChannels(c) ? { kind: c.kind, per: 'channels' } : { kind: c.kind };
 }
 
 /**
@@ -232,6 +271,11 @@ export function needsMeasuring(c: BaseCurve | null | undefined): boolean {
 /** The profile's curve is still to be read from this picture's file. */
 export function needsProfileCurve(c: BaseCurve | null | undefined): boolean {
   return c?.kind === 'profile' && !c.points;
+}
+
+/** The file's intent is still to be read from this picture's file. */
+export function needsFileCurve(c: BaseCurve | null | undefined): boolean {
+  return c?.kind === 'file' && !c.points;
 }
 
 /**
@@ -273,6 +317,7 @@ export function describeBaseCurve(c: BaseCurve | null | undefined): string {
   if (!c || c.kind === 'linear') return '';
   if (c.kind === 'auto') return c.points ? 'curve Auto · measured' : 'curve Auto · not measured, Standard';
   if (c.kind === 'profile') return c.points ? 'curve Profile' : 'curve Profile · not read, Standard';
+  if (c.kind === 'file') return c.points ? 'curve File · its own exposure' : 'curve File · not read, Standard';
   return `curve ${BASE_CURVE_LABELS[c.kind]}`;
 }
 
@@ -305,14 +350,27 @@ export function profileCurvePoints(toneCurve: readonly (readonly [number, number
     lin.push({ x: clamp01(x), y: clamp01(y) });
   }
   if (lin.length < 2 || lin[0].x !== 0 || lin[lin.length - 1].x !== 1) return null;
-  const f = makeCurve(lin);
+  return linearCurvePoints(makeCurve(lin));
+}
+
+/**
+ * Any monotone curve given in LINEAR light on [0, 1] as the control points a
+ * base curve stores (the encoded domain): read on a fine grid of ENCODED x,
+ * made monotone as the store is, and the fewest points kept that the
+ * shaper's own cubic draws within a tenth of a code. What
+ * `profileCurvePoints` ends with, and what a composed curve (`dng-intent.ts`)
+ * starts from. Null when what comes out is not a curve.
+ */
+export function linearCurvePoints(f: (x: number) => number): CurvePoint[] | null {
   // The target, on a fine grid of encoded x, made monotone as the store is.
   const GRID = 512;
   const grid: CurvePoint[] = [];
   for (let i = 0; i <= GRID; i += 1) {
     const xe = i / GRID;
+    const yl = f(toLinear(xe, 'srgb'));
+    if (!Number.isFinite(yl)) return null;
     // The encode and decode round-trip leaves 1 − 1e-16 at white: snapped to the grid.
-    const ye = Math.round(fromLinear(clamp01(f(toLinear(xe, 'srgb'))), 'srgb') * 1e12) / 1e12;
+    const ye = Math.round(fromLinear(clamp01(yl), 'srgb') * 1e12) / 1e12;
     const prev = grid[grid.length - 1];
     grid.push({ x: xe, y: prev && ye < prev.y ? prev.y : ye });
   }

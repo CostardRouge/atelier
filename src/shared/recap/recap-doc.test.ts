@@ -29,12 +29,15 @@ describe('recap document', () => {
   });
 
   it('keeps a RAW’s material, its render edge and the recap’s choice', () => {
-    const base = withPictures(createRecapDoc('month', 'local', { anchor: '2026-10-14', now: 1000 }), [pic('a.DNG', '2026-10-02', { material: 'sensor', renderEdge: 960 }), pic('b.DNG', '2026-10-03', { material: 'proxy' as never })]);
+    const base = withPictures(createRecapDoc('month', 'local', { anchor: '2026-10-14', now: 1000 }), [pic('a.DNG', '2026-10-02', { material: 'sensor', renderEdge: 960, curve: 'linear' }), pic('b.DNG', '2026-10-03', { material: 'proxy' as never, curve: 'auto' as never })]);
     const back = readRecapDoc(JSON.parse(JSON.stringify({ ...base, raw: 'render' })), 'local')!;
     expect(back.raw).toBe('render');
     expect(back.pictures[0].material).toBe('sensor');
     expect(back.pictures[0].renderEdge).toBe(960);
     expect(back.pictures[1].material).toBeUndefined();
+    // Its sensor's base curve too; one that is not offered here is dropped.
+    expect(back.pictures[0].curve).toBe('linear');
+    expect(back.pictures[1].curve).toBeUndefined();
     expect(readRecapDoc(JSON.parse(JSON.stringify({ ...base, raw: 'x' })), 'local')!.raw).toBeNull();
   });
   it('reads untrusted input without breaking', () => {

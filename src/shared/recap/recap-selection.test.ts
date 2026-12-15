@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { createRecapDoc, readRecapDoc, withPictures, withRecap, type RecapPicture } from './recap-doc';
 import { carouselReport } from './recap-carousel';
-import { carouselCount, countMax, deleteTarget, flowKeys, heldAssets, oneFolder, withHandPicked, replaceCandidates, shownCount, withAdded, withCount, withJoined, withPlaced, withMovedFlow, withRemoved, withReplaced, withRestored, withRuleAgain, withSwappedFlow } from './recap-selection';
+import { carouselCount, countMax, deleteTarget, flowKeys, heldAssets, oneFolder, otherShownPhotos, shownPhotoAround, withDevelopOn, withHandPicked, replaceCandidates, shownCount, withAdded, withCount, withJoined, withPlaced, withFlowOrder, withMovedFlow, withRemoved, withReplaced, withRestored, withRuleAgain, withSwappedFlow } from './recap-selection';
 import { resolveRecap } from './recap-slots';
+import { DEFAULT_DEVELOP } from '../develop/develop';
 
 const pic = (i: number, extra: Partial<RecapPicture> = {}): RecapPicture => ({
   key: `p${i}`,
@@ -100,6 +101,21 @@ describe('removing a picture from a carousel', () => {
     expect(flowKeys(resolveRecap(withMovedFlow(doc, r, k[1], null, 2)))).toEqual([k[0], k[2], k[3], k[4], k[5], k[1]]);
     // Dropped where it already is: nothing changes, nothing freezes.
     expect(withMovedFlow(doc, r, k[1], k[2], 2)).toBe(doc);
+  });
+
+  it('takes a whole new order at once, and only one of the same pictures', () => {
+    const doc = dump(Array.from({ length: 20 }, (_, i) => pic(i)));
+    const r = resolveRecap(doc);
+    const k = flowKeys(r);
+    const turned = [...k].reverse();
+    const out = withFlowOrder(doc, r, turned, 2);
+    expect(flowKeys(resolveRecap(out))).toEqual(turned);
+    expect(out.carousel.chosen).toEqual(turned);
+    // The same order, a picture missing, one twice, a stranger: refused, the document as it was.
+    expect(withFlowOrder(doc, r, k, 2)).toBe(doc);
+    expect(withFlowOrder(doc, r, turned.slice(1), 2)).toBe(doc);
+    expect(withFlowOrder(doc, r, [turned[0], ...turned.slice(0, -1)], 2)).toBe(doc);
+    expect(withFlowOrder(doc, r, ['nope', ...turned.slice(1)], 2)).toBe(doc);
   });
 });
 
@@ -313,5 +329,66 @@ describe('the number follows the pictures chosen', () => {
     expect(withRestored(full, resolveRecap(full), outside, 6)).toBe(full);
     // «Let the rule choose again» starts from his number.
     expect(withRuleAgain(full, 7).count).toBe(countMax(full));
+  });
+});
+
+describe('a develop spread from the sheet', () => {
+  it('reaches the other photographs the recap shows — never a clip, the pool nor the open one', () => {
+    const pics = [...Array.from({ length: 12 }, (_, i) => pic(i)), pic(12, { kind: 'video' })];
+    const doc = withRecap(dump(pics, 5), { carousel: { ...dump(pics, 5).carousel, chosen: ['p0', 'p1', 'p12', 'p2', 'p3'] } });
+    const r = resolveRecap(doc);
+    expect(flowKeys(r)).toEqual(['p0', 'p1', 'p12', 'p2', 'p3']);
+    expect(otherShownPhotos(r, 'p1')).toEqual(['p0', 'p2', 'p3']);
+    expect(otherShownPhotos(r)).toEqual(['p0', 'p1', 'p2', 'p3']);
+  });
+
+  it('names the photographs either side of the open one, in the places’ order, with no wrap', () => {
+    const pics = Array.from({ length: 14 }, (_, i) => pic(i, i === 12 ? { kind: 'video' } : {}));
+    const doc = withRecap(dump(pics, 5), { carousel: { ...dump(pics, 5).carousel, chosen: ['p0', 'p1', 'p12', 'p2', 'p3'] } });
+    const r = resolveRecap(doc);
+    expect(shownPhotoAround(r, 'p0')).toEqual({ index: 0, count: 4, previous: null, next: 'p1' });
+    // The clip between them is stepped over: the sheet pages photographs.
+    expect(shownPhotoAround(r, 'p1')).toEqual({ index: 1, count: 4, previous: 'p0', next: 'p2' });
+    expect(shownPhotoAround(r, 'p3')).toEqual({ index: 3, count: 4, previous: 'p2', next: null });
+    // A clip, and a picture of the pool the recap does not show, stand nowhere.
+    expect(shownPhotoAround(r, 'p12')).toBeNull();
+    expect(shownPhotoAround(r, 'p9')).toBeNull();
+  });
+
+  it('writes each its own copy in one step, blank numbers as «as shot», and leaves the rest of the picture alone', () => {
+    const doc = dump([pic(0, { material: 'sensor' }), pic(1), pic(2, { kind: 'video' }), pic(3)]);
+    const numbers = { ...DEFAULT_DEVELOP, exposure: 0.4, contrast: 12 };
+    const out = withDevelopOn(doc, ['p0', 'p1', 'p2', 'nope'], numbers);
+    const by = new Map(out.pictures.map((p) => [p.key, p]));
+    expect(by.get('p0')?.develop).toEqual(numbers);
+    expect(by.get('p0')?.develop).not.toBe(numbers);
+    expect(by.get('p0')?.develop).not.toBe(by.get('p1')?.develop);
+    expect(by.get('p0')?.material).toBe('sensor');
+    // A clip is drawn ungraded; a picture not named keeps what it had.
+    expect(by.get('p2')?.develop ?? null).toBeNull();
+    expect(by.get('p3')?.develop ?? null).toBeNull();
+    expect(out.updatedAt).toBeGreaterThan(doc.updatedAt);
+    // Back to as shot.
+    expect(withDevelopOn(out, ['p0'], { ...DEFAULT_DEVELOP }).pictures[0].develop).toBeNull();
+    expect(withDevelopOn(out, ['p0'], null).pictures[0].develop).toBeNull();
+    // Nothing named, nothing written: the same document.
+    expect(withDevelopOn(doc, [], numbers)).toBe(doc);
+    expect(withDevelopOn(doc, ['nope'], numbers)).toBe(doc);
+  });
+
+  it('carries a chosen base curve onto the RAWs among them, and leaves each its own when none was chosen', () => {
+    const doc = dump([pic(0, { name: 'a.DNG', curve: 'shadows' }), pic(1, { name: 'b.ARW' }), pic(2, { name: 'c.jpg' }), pic(3, { name: 'd.DNG' })]);
+    const numbers = { ...DEFAULT_DEVELOP, exposure: 0.4 };
+    const carried = new Map(withDevelopOn(doc, ['p0', 'p1', 'p2', 'p3'], numbers, 'linear').pictures.map((p) => [p.key, p]));
+    expect(carried.get('p0')?.curve).toBe('linear');
+    expect(carried.get('p1')?.curve).toBe('linear');
+    expect(carried.get('p2')?.curve).toBeUndefined();
+    expect(carried.get('p3')?.curve).toBe('linear');
+    // Standard is an ARW's opening: stored as nothing there, as a choice on a DNG.
+    const standard = new Map(withDevelopOn(doc, ['p1', 'p3'], numbers, 'standard').pictures.map((p) => [p.key, p]));
+    expect(standard.get('p1')?.curve).toBeUndefined();
+    expect(standard.get('p3')?.curve).toBe('standard');
+    // None chosen at the source: each keeps its own.
+    expect(withDevelopOn(doc, ['p0'], numbers).pictures[0].curve).toBe('shadows');
   });
 });

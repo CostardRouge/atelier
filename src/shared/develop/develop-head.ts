@@ -20,7 +20,9 @@
  * vibrance: the white balance in Kelvin (a 3×3 in linear light), the
  * temperature, tint and exposure (three gains), the tone curve and the luma
  * curve (each a 1D function of luminance, TABULATED — a RAW's base curve
- * rides INSIDE the tone table, so the shader needs nothing of its own for it), levels and the
+ * rides INSIDE the tone table, so the shader needs nothing of its own for it;
+ * one applied PER CHANNEL, `BaseCurve.per`, has a table of its own, read for
+ * the brightest and the darkest channel before the tone table), levels and the
  * per-channel curves (three 1D functions), saturation and vibrance (a few
  * lines). Each is exact per pixel, or a 1D table whose interpolation error is
  * a fraction of a code (`HEAD_TABLE_SIZE`). The TAIL — the colour mixer, black
@@ -125,6 +127,8 @@ export function developHead(d: DevelopSettings | null | undefined): CubeHead | n
   // GPU reads the table at `L / toneTop`.
   const shape = toneShape(d);
   const toneTop = shape?.domain ?? 1;
+  const base = shapers.base;
+  const baseTop = base?.domain ?? 1;
   let channels: Float32Array | null = null;
   if (shapers.channels) {
     channels = new Float32Array(3 * HEAD_TABLE_SIZE);
@@ -142,6 +146,8 @@ export function developHead(d: DevelopSettings | null | undefined): CubeHead | n
     gains: [(1 + t) * exposure, (1 - tint) * exposure, (1 - t) * exposure],
     toneTop,
     tone: shape ? tabulate((x) => decodeTone(toneCurve(x * toneTop, d, shape))) : null,
+    base: base ? tabulate((x) => decodeTone(base.shaper(x * baseTop))) : null,
+    baseTop,
     luma: shapers.luma ? tabulate((L) => toLinear(shapers.luma!(L), 'srgb')) : null,
     channels,
     saturation: d.saturation,

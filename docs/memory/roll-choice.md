@@ -6,6 +6,11 @@ pick offers in `PictureWorkbench.tsx` (`rollOffer`), or anything that decides
 which file a picture opens on WITHOUT the picture having chosen. The
 vocabulary of a capture's files is `renditions.md`.
 
+**2026-12-15 — what a follower of the roll's SENSOR opens on is a second field, `RollDoc.sensorOpens`** (`'file'`:
+a DNG on its file's own intent and top rung; absent: Standard on `gain`, every roll chosen before). Never set
+`opensOn` by a spread any more — go through `withRollChoice`, which marks a sensor chosen now and drops the mark
+when the roll leaves it. The why and the traps are `dng-intent.md`, «The same opening inside the Develop tool».
+
 ## Built 2026-10-02, his pick «C + B»
 
 `RollDoc.opensOn` (`'delivered' | 'sensor'`, absent = each picture where it

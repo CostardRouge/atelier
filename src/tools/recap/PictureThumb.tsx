@@ -3,13 +3,31 @@ import { useObjectUrl } from '../../shared/media/use-object-url';
 import type { RecapPicture } from '../../shared/recap/recap-doc';
 import type { WinnowClient } from '../../shared/sources/winnow/client';
 import { Icons } from '../../shared/ui/icons';
-import { getPrint } from './recap-store';
-import { printKey } from '../../shared/recap/recap-raw';
+import { getPrint, onPrint } from './recap-store';
+import { printCurve, printKey } from '../../shared/recap/recap-raw';
+import { smallKey } from '../../shared/recap/recap-small';
+
+/** The copies of a picture this device may hold, lightest first: its small ones, then its prints (`recap-small.ts`). */
+function keptKeys(pic: RecapPicture): string[] {
+  // Its sensor as drawn with its own base curve, else as its file opens — a tile says WHICH picture, not its tones.
+  const sensors = [...new Set([printKey(pic.key, 'sensor', printCurve(pic)), printKey(pic.key, 'sensor')])];
+  return [smallKey(pic.key), ...sensors.map(smallKey), pic.key, ...sensors];
+}
+
+async function readKept(pic: RecapPicture): Promise<Blob | null> {
+  for (const k of keptKeys(pic)) {
+    const blob = await getPrint(k);
+    if (blob) return blob;
+  }
+  return null;
+}
 
 /**
  * A pool picture as a small square: Winnow's thumbnail, the local file in
- * hand, else the print kept on this device — and its name when none of them
- * can be had (a local file not handed over again).
+ * hand, else the copy kept on this device — its small one first — and its
+ * name when none of them can be had (a local file not handed over again). A
+ * RAW's print is made after its tile is drawn: the tile hears it land
+ * (`onPrint`) and shows it then.
  */
 export default function PictureThumb({
   pic,
@@ -30,14 +48,24 @@ export default function PictureThumb({
   useEffect(() => {
     if (remote || localImage) return;
     let alive = true;
-    // A RAW on its sensor may have only its sensor's print kept (`recap-raw.ts`).
-    void getPrint(pic.key)
-      .then((b) => b ?? getPrint(printKey(pic.key, 'sensor')))
-      .then((b) => alive && setKept(b));
+    let found = false;
+    const read = () =>
+      void readKept(pic).then((b) => {
+        if (!alive || !b) return;
+        found = true;
+        setKept(b);
+      });
+    read();
+    // Nothing kept yet: wait for this picture's print, then stop listening.
+    const own = new Set(keptKeys(pic));
+    const stop = onPrint((key) => {
+      if (!found && own.has(key)) read();
+    });
     return () => {
       alive = false;
+      stop();
     };
-  }, [pic.key, remote, localImage]);
+  }, [pic.key, pic.curve, remote, localImage]);
   const url = useObjectUrl(localImage ?? kept);
   const src = remote ?? url;
   return (

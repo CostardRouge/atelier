@@ -12,11 +12,15 @@ import {
   needsProfileCurve,
   PROFILE_CURVE_POINTS,
   profileCurvePoints,
+  linearCurvePoints,
+  perChannels,
   normaliseBaseCurve,
   openingBaseCurve,
   portableBaseCurve,
   sameBaseCurve,
   type BaseCurve,
+  carriesExposure,
+  needsFileCurve,
 } from './base-curve';
 import {
   DEFAULT_DEVELOP,
@@ -33,7 +37,11 @@ import {
   type DevelopSettings,
 } from './develop';
 import { developHead } from './develop-head';
-import { fromLinear } from '../lut/transfer';
+import { fromLinear, toLinear } from '../lut/transfer';
+import { decodeTone } from './develop';
+
+/** The value a per-channel table ends on: the curve at its domain's top, in light. */
+const developHeadTop = (f: (L: number) => number, top: number) => decodeTone(f(top));
 
 const MEASURED: BaseCurve = {
   kind: 'auto',
@@ -230,6 +238,126 @@ describe('in the develop', () => {
   });
 });
 
+describe('applied PER CHANNEL, the hue kept (BaseCurve.per)', () => {
+  const lum = (p: readonly number[]) => 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2];
+  const per = (kind: BaseCurve['kind']): BaseCurve => ({ kind, per: 'channels' });
+
+  it('is read, cloned, compared and carried; absent means luminance, as every stored picture reads', () => {
+    expect(perChannels(normaliseBaseCurve({ kind: 'standard', per: 'channels' }))).toBe(true);
+    expect(perChannels(normaliseBaseCurve({ kind: 'standard', per: 'junk' }))).toBe(false);
+    expect(perChannels(normaliseBaseCurve({ kind: 'standard' }))).toBe(false);
+    expect(normaliseBaseCurve({ ...MEASURED, per: 'channels' })).toEqual({ ...MEASURED, per: 'channels' });
+    expect(sameBaseCurve(per('standard'), { kind: 'standard' })).toBe(false);
+    expect(sameBaseCurve(per('standard'), per('standard'))).toBe(true);
+    expect(portableBaseCurve({ ...MEASURED, per: 'channels' })).toEqual({ kind: 'auto', per: 'channels' });
+    const d = { ...RAW, baseCurve: { ...MEASURED, per: 'channels' as const } };
+    expect(normaliseDevelop(cloneDevelop(d)).baseCurve).toEqual(d.baseCurve);
+  });
+
+  it('a grey goes where the curve on luminance sends it', () => {
+    for (const v of [0.002, 0.02, 0.09, 0.3, 0.5]) {
+      const a = developLinear([v, v, v], { ...RAW, baseCurve: per('contrast') });
+      const b = developLinear([v, v, v], { ...RAW, baseCurve: { kind: 'contrast' } });
+      expect(a[0]).toBe(a[1]);
+      expect(a[1]).toBe(a[2]);
+      expect(a[0]).toBeCloseTo(b[0], 12);
+    }
+  });
+
+  it('keeps the order of the channels and where the middle one stood between the others', () => {
+    const d = { ...RAW, baseCurve: per('contrast') };
+    for (const p of [[0.1, 0.05, 0.025], [0.02, 0.3, 0.12], [0.4, 0.38, 0.9]] as [number, number, number][]) {
+      const o = developLinear(p, d);
+      const idx = [0, 1, 2].sort((i, j) => p[i] - p[j]);
+      expect(o[idx[0]]).toBeLessThanOrEqual(o[idx[1]]);
+      expect(o[idx[1]]).toBeLessThanOrEqual(o[idx[2]]);
+      const before = (p[idx[1]] - p[idx[0]]) / (p[idx[2]] - p[idx[0]]);
+      const after = (o[idx[1]] - o[idx[0]]) / (o[idx[2]] - o[idx[0]]);
+      expect(after).toBeCloseTo(before, 10);
+    }
+  });
+
+  it('never carries a channel past white that the sensor kept under it — where the ratio does', () => {
+    // A blue sky near the top: its luminance is lifted by a brightening curve, and the ratio takes blue with it.
+    const sky: [number, number, number] = [0.42, 0.62, 0.96];
+    const bright: BaseCurve = { kind: 'profile', points: [{ x: 0, y: 0 }, { x: 0.3, y: 0.5 }, { x: 0.7, y: 0.93 }, { x: 1, y: 1 }] };
+    const flat = { ...RAW, rawGain: 1 };
+    const ratio = developLinear(sky, { ...flat, baseCurve: bright });
+    const kept = developLinear(sky, { ...flat, baseCurve: { ...bright, per: 'channels' } });
+    expect(Math.max(...ratio)).toBeGreaterThan(1);
+    expect(Math.max(...kept)).toBeLessThanOrEqual(1);
+    expect(kept[2]).toBeGreaterThan(kept[1]);
+    expect(kept[1]).toBeGreaterThan(kept[0]);
+  });
+
+  it('lets the colour follow the contrast: denser where the curve steepens', () => {
+    const p: [number, number, number] = [0.03, 0.09, 0.05];
+    const chroma = (o: readonly number[]) => (Math.max(...o) - Math.min(...o)) / lum(o);
+    const steep: BaseCurve = { kind: 'profile', points: [{ x: 0, y: 0 }, { x: 0.2, y: 0.1 }, { x: 0.5, y: 0.6 }, { x: 1, y: 1 }] };
+    const flat = { ...RAW, rawGain: 1 };
+    expect(chroma(developLinear(p, { ...flat, baseCurve: { ...steep, per: 'channels' } }))).toBeGreaterThan(
+      chroma(developLinear(p, { ...flat, baseCurve: steep })) * 1.1,
+    );
+  });
+
+  it('runs BEFORE the sliders, which then act on its luminance; the tone stage holds no curve of its own', () => {
+    const d: DevelopSettings = { ...RAW, rawGain: 4, highlights: -100, baseCurve: per('standard') };
+    const shape = toneShape(d)!;
+    expect(shape.base).toBeNull();
+    expect(shape.top).toBeGreaterThan(1);
+    expect(toneShape({ ...RAW, baseCurve: per('standard') })).toBeNull();
+    let last = -1;
+    for (let i = 0; i <= 400; i += 1) {
+      const v = developLinear([(i / 400) * 4, (i / 400) * 4, (i / 400) * 4], d)[0];
+      expect(v).toBeGreaterThanOrEqual(last - 1e-12);
+      last = v;
+    }
+    expect(last).toBeLessThanOrEqual(1.000001);
+  });
+
+  it('has a head table of its own, spanning what a CHANNEL can reach, and the head’s stage is the develop', () => {
+    const d: DevelopSettings = { ...RAW, rawGain: 2, temperature: 40, baseCurve: per('shadows') };
+    const head = developHead(d)!;
+    expect(head.base).not.toBeNull();
+    // With no slider and no gain past white, the tone table is not even made.
+    expect(developHead({ ...RAW, baseCurve: per('shadows') })!.tone).toBeNull();
+    // Red is lifted by the temperature: the table reaches past the luminance's own top.
+    expect(head.baseTop).toBeGreaterThan(1);
+    const f = makeBaseShaper({ kind: 'shadows' })!;
+    const last = head.base!.length - 1;
+    expect(head.base![last]).toBeCloseTo(developHeadTop(f, head.baseTop), 5);
+    expect(developHead({ ...RAW, baseCurve: { kind: 'shadows' } })!.base).toBeNull();
+    const ref = developStage(d);
+    for (const c of [[0.02, 0.1, 0.3], [0.6, 0.2, 0.9], [0.5, 0.5, 0.5]]) {
+      const a = head.stage(c[0], c[1], c[2]);
+      const b = ref(c[0], c[1], c[2]);
+      for (let k = 0; k < 3; k += 1) expect(a[k]).toBeCloseTo(b[k], 12);
+    }
+  });
+
+  it('is ignored on a render, like every base curve', () => {
+    expect(developHead({ ...DEFAULT_DEVELOP, baseCurve: per('standard') })).toBeNull();
+    expect(developLinear([0.3, 0.2, 0.1], { ...DEFAULT_DEVELOP, baseCurve: per('contrast') })).toEqual([0.3, 0.2, 0.1]);
+  });
+});
+
+describe('a curve given in light, as stored points (linearCurvePoints)', () => {
+  it('stores the identity in three points and a gamma within a tenth of a code', () => {
+    expect(linearCurvePoints((x) => x)).toEqual([{ x: 0, y: 0 }, { x: 0.5, y: 0.5 }, { x: 1, y: 1 }]);
+    const pts = linearCurvePoints((x) => Math.pow(x, 0.7))!;
+    expect(pts.length).toBeLessThanOrEqual(PROFILE_CURVE_POINTS);
+    const f = makeBaseShaper({ kind: 'profile', points: pts })!;
+    for (const xe of [0.05, 0.2, 0.46, 0.8]) {
+      const want = fromLinear(Math.pow(toLinear(xe, 'srgb'), 0.7), 'srgb');
+      expect(Math.abs(f(xe) - want)).toBeLessThan(0.3 / 255);
+    }
+  });
+
+  it('refuses what is not a number', () => {
+    expect(linearCurvePoints(() => Number.NaN)).toBeNull();
+  });
+});
+
 describe('the PROFILE base curve (C7: a DNG profile’s own tone curve)', () => {
   const enc = (v: number) => (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055);
   const dec = (v: number) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
@@ -303,6 +431,31 @@ describe('the PROFILE base curve (C7: a DNG profile’s own tone curve)', () => 
     expect(describeBaseCurve(read)).toBe('curve Profile');
     expect(sameBaseCurve(read, { kind: 'profile', points: points.map((p) => ({ ...p })) })).toBe(true);
     expect(sameBaseCurve(read, { kind: 'profile' })).toBe(false);
+  });
+  it('keeps a file’s own intent as points, always per channel, and says when it stands in for the gain', () => {
+    const points = [
+      { x: 0, y: 0 },
+      { x: 0.5, y: 0.62 },
+      { x: 1, y: 1 },
+    ];
+    const read: BaseCurve = { kind: 'file', points, per: 'channels' };
+    // Per channel whether or not a stranger's file said so.
+    expect(normaliseBaseCurve({ kind: 'file', points })).toEqual({ kind: 'file', points, error: null, per: 'channels' });
+    expect(perChannels({ kind: 'file' })).toBe(true);
+    expect(perChannels({ kind: 'profile' })).toBe(false);
+    // To another picture the choice travels, never this file's curve.
+    expect(portableBaseCurve(read)).toEqual({ kind: 'file', per: 'channels' });
+    expect(landBaseCurve({ kind: 'file' }, read)).toEqual({ kind: 'file', points, error: null, per: 'channels' });
+    expect(needsFileCurve({ kind: 'file' })).toBe(true);
+    expect(needsFileCurve(read)).toBe(false);
+    // The exposure is in the curve only once the curve is read: unread, it draws Standard under the metered gain.
+    expect(carriesExposure(read)).toBe(true);
+    expect(carriesExposure({ kind: 'file' })).toBe(false);
+    expect(carriesExposure({ kind: 'profile', points })).toBe(false);
+    expect(drawnKind({ kind: 'file' })).toBe('standard');
+    expect(describeBaseCurve({ kind: 'file' })).toBe('curve File · not read, Standard');
+    expect(describeBaseCurve(read)).toBe('curve File · its own exposure');
+    expect(openingBaseCurve(read)).toEqual({ kind: 'file', points, error: null, per: 'channels' });
   });
 });
 

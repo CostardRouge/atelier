@@ -11,8 +11,9 @@
  * - `prints` — the picture a slot DRAWS, a JPEG of at most `PRINT_EDGE` on its
  *   long side, keyed by the picture's key and shared by every recap of this
  *   device: a Winnow picture is fetched once, a local one is kept once used
- *   (its file is not held after the visit). Pruned to what the recaps still
- *   name when one is deleted;
+ *   (its file is not held after the visit). Beside each, under `<key>#s`, its
+ *   SMALL copy (`recap-small.ts`), read first at the next visit. Pruned to
+ *   what the recaps still name when one is deleted;
  * - `clips` — the clips a recap PLAYS (a cell's, the looping background):
  *   Winnow's proxy or the local file itself, same key, same pruning;
  * - `sounds` — each recap's sound file, by recap id;
@@ -26,6 +27,7 @@
 import type { SyncRecord } from '../../shared/sources/doc-sync';
 import { styleKey, withStyle } from '../../shared/recap/recap-style';
 import { readRecapDoc, type RecapDoc } from '../../shared/recap/recap-doc';
+import { isStalePrint } from '../../shared/recap/recap-raw';
 
 const DB_NAME = 'atelier-recap';
 const DB_VERSION = 1;
@@ -131,7 +133,8 @@ export async function pruneMedia(): Promise<void> {
   }
   for (const store of [PRINTS, CLIPS]) {
     const keys = ((await read<IDBValidKey[]>(store, (s) => s.getAllKeys())) ?? []) as string[];
-    const gone = keys.filter((k) => typeof k === 'string' && !keep.has(k.replace(/#.*$/, '')));
+    // …and a sensor print of an earlier recipe, which nothing reads any more (`isStalePrint`).
+    const gone = keys.filter((k) => typeof k === 'string' && (!keep.has(k.replace(/#.*$/, '')) || isStalePrint(k)));
     if (gone.length) await write(store, (tx) => gone.forEach((k) => tx.objectStore(store).delete(k)));
   }
   // A post's vignette goes with the last recap that remembers sending it.
@@ -148,8 +151,24 @@ export async function getPrint(key: string): Promise<Blob | null> {
   return v instanceof Blob ? v : null;
 }
 
-export function putPrint(key: string, blob: Blob): Promise<boolean> {
-  return write(PRINTS, (tx) => tx.objectStore(PRINTS).put(blob, key));
+const printWatchers = new Set<(key: string) => void>();
+
+/**
+ * Be told each time a print is kept on this device — what a tile that found
+ * nothing to show waits on (a RAW's print is made seconds after its tile is
+ * drawn). Returns the way to stop.
+ */
+export function onPrint(heard: (key: string) => void): () => void {
+  printWatchers.add(heard);
+  return () => {
+    printWatchers.delete(heard);
+  };
+}
+
+export async function putPrint(key: string, blob: Blob): Promise<boolean> {
+  const ok = await write(PRINTS, (tx) => tx.objectStore(PRINTS).put(blob, key));
+  if (ok) for (const heard of [...printWatchers]) heard(key);
+  return ok;
 }
 
 /** Which of `keys` have a print kept here. */

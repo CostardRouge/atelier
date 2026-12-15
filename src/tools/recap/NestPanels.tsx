@@ -1,4 +1,12 @@
-import { withRecap, type RecapDoc } from '../../shared/recap/recap-doc';
+import { useMemo, useState, type ReactNode } from 'react';
+import { withPicture, withRecap, type RecapDoc, type RecapPicture } from '../../shared/recap/recap-doc';
+import { CLIP_SPEEDS, ON_SCREEN_RANGE, clipPlayOf, describeClipPlay, excerptSpan, storedClipPlay, type ClipPlay, type ClipPlayMode } from '../../shared/recap/recap-clip-play';
+import LoopTrimmer from './LoopTrimmer';
+import { DEFAULT_COLOUR_ORDER, colourOrder, describeColourOrder, labCss, meanGap } from '../../shared/recap/recap-colour-order';
+import { withFlowOrder } from '../../shared/recap/recap-selection';
+import type { ResolvedRecap } from '../../shared/recap/recap-slots';
+import type { Lab } from '../../shared/recap/recap-nest';
+import type { NestFalloff, NestShape } from '../../shared/recap/recap-nest-edge';
 import { DEFAULT_NEST, NEST_RANGES, type NestBorder, type NestDirection, type NestEase, type NestLevels, type NestPlace, type RecapNest } from '../../shared/recap/recap-nest';
 import { InspectorSection, SliderRow, ToggleField } from '../../shared/ui/Inspector';
 import Segmented from '../../shared/ui/Segmented';
@@ -12,6 +20,8 @@ import type { Change } from './RecapPanels';
  */
 
 const legend = 'font-mono text-2xs tracking-[0.14em] uppercase text-muted';
+/** Why the fade's own dials are at rest. */
+const NO_FADE = 'With a fade reach above 0';
 const R = NEST_RANGES;
 
 function useSet(change: Change) {
@@ -28,6 +38,7 @@ export function NestLayoutSection({ doc, change }: { doc: RecapDoc; change: Chan
   const n = doc.nest;
   const set = useSet(change);
   const placed = Object.keys(n.hand).length;
+  const fades = n.fade > 0;
   return (
     <>
       <InspectorSection id="recap-nest-place" title="Placement">
@@ -100,8 +111,37 @@ export function NestLayoutSection({ doc, change }: { doc: RecapDoc; change: Chan
       </InspectorSection>
       <InspectorSection id="recap-nest-edge" title="Edge">
         <div className="flex flex-col gap-1">
-          <SliderRow label="Border" value={n.border} min={R.border[0]} max={R.border[1]} step={1} reset={DEFAULT_NEST.border} format={(v) => (v ? `${v} px` : 'none')} onChange={(border) => set({ border })} />
-          {n.border > 0 && (
+          <span className={legend}>Shape</span>
+          <Segmented<NestShape>
+            size="sm"
+            fill
+            label="The inset’s shape"
+            value={n.shape}
+            onChange={(shape) => set({ shape })}
+            options={[
+              { id: 'rect', label: 'Rectangle' },
+              { id: 'circle', label: 'Circle', title: 'A true circle on the width — it crops the top and the bottom' },
+              { id: 'diamond', label: 'Diamond', title: 'A diamond on the width' },
+            ]}
+          />
+          <SliderRow label="Fade reach" value={n.fade} min={R.fade[0]} max={R.fade[1]} step={1} reset={DEFAULT_NEST.fade} format={(v) => (v ? `${v} %` : 'hard edge')} onChange={(fade) => set({ fade })} />
+          <span className={`${legend} mt-1`}>Falloff</span>
+          <Segmented<NestFalloff>
+            size="sm"
+            fill
+            label="How the fade falls off"
+            value={n.falloff}
+            onChange={(falloff) => set({ falloff })}
+            options={[
+              { id: 'linear', label: 'Linear', disabled: fades ? false : NO_FADE },
+              { id: 'smooth', label: 'Smooth', disabled: fades ? false : NO_FADE },
+              { id: 'steep', label: 'Steep', disabled: fades ? false : NO_FADE },
+            ]}
+          />
+          <SliderRow label="Opacity at the edge" value={n.edgeOpacity} min={R.edgeOpacity[0]} max={R.edgeOpacity[1]} step={1} reset={DEFAULT_NEST.edgeOpacity} format={(v) => `${v} %`} onChange={(edgeOpacity) => set({ edgeOpacity })} disabled={!fades} />
+          {/* A fading edge wears no border and no shadow: said on the rows, which stay where they are. */}
+          <SliderRow label="Border" value={n.border} min={R.border[0]} max={R.border[1]} step={1} reset={DEFAULT_NEST.border} format={(v) => (fades ? 'off while it fades' : v ? `${v} px` : 'none')} onChange={(border) => set({ border })} disabled={fades} />
+          {n.border > 0 && !fades && (
             <Segmented<NestBorder>
               size="sm"
               fill
@@ -115,8 +155,8 @@ export function NestLayoutSection({ doc, change }: { doc: RecapDoc; change: Chan
               ]}
             />
           )}
-          <SliderRow label="Corners" value={n.radius} min={R.radius[0]} max={R.radius[1]} step={1} reset={DEFAULT_NEST.radius} format={(v) => (v ? `${v} %` : 'square')} onChange={(radius) => set({ radius })} />
-          <SliderRow label="Shadow" value={n.shadow} min={R.shadow[0]} max={R.shadow[1]} step={1} reset={DEFAULT_NEST.shadow} format={(v) => (v ? `${v} %` : 'none')} onChange={(shadow) => set({ shadow })} />
+          <SliderRow label="Corners" value={n.radius} min={R.radius[0]} max={R.radius[1]} step={1} reset={DEFAULT_NEST.radius} format={(v) => (v ? `${v} %` : 'square')} onChange={(radius) => set({ radius })} disabled={n.shape !== 'rect'} />
+          <SliderRow label="Shadow" value={n.shadow} min={R.shadow[0]} max={R.shadow[1]} step={1} reset={DEFAULT_NEST.shadow} format={(v) => (fades ? 'off while it fades' : v ? `${v} %` : 'none')} onChange={(shadow) => set({ shadow })} disabled={fades} />
         </div>
       </InspectorSection>
     </>
@@ -170,3 +210,185 @@ export function NestMotionSection({ doc, change }: { doc: RecapDoc; change: Chan
     </>
   );
 }
+
+/** A ribbon of the order's dominant colours: the more continuous, the less the pull-back jumps. */
+function Ribbon({ colours }: { colours: readonly string[] }) {
+  return (
+    <span className="flex h-2.5 w-full overflow-hidden rounded-full" aria-hidden="true">
+      {colours.map((c, i) => (
+        <span key={i} className="flex-1" style={{ background: c }} />
+      ))}
+    </span>
+  );
+}
+
+/**
+ * *Sort by colour* (lab 2, part 3): an ORDER proposed so each picture is close in colour to its neighbour
+ * (`recap-colour-order.ts`) — his order beside the proposal, nothing moved until *Apply*, which is one undo step.
+ * Placement › Colour chooses WHERE a picture lands in its host; this chooses the order they follow each other in.
+ */
+export function NestSortSection({
+  resolved,
+  change,
+  flow,
+  dominant,
+  thumb,
+}: {
+  resolved: ResolvedRecap;
+  change: Change;
+  /** The Nest's pictures in his order. */
+  flow: readonly RecapPicture[];
+  /** A picture's dominant colour as the Nest measures it; null while its picture is not in hand. */
+  dominant: (pic: RecapPicture) => Lab | null;
+  thumb: (pic: RecapPicture) => ReactNode;
+}) {
+  const [strength, setStrength] = useState(DEFAULT_COLOUR_ORDER.strength);
+  const [keepFirst, setKeepFirst] = useState(DEFAULT_COLOUR_ORDER.keepFirst);
+  const [told, setTold] = useState<string | null>(null);
+  const labs = useMemo(() => flow.map(dominant), [flow, dominant]);
+  const missing = labs.filter((l) => l === null).length;
+  const ready = missing === 0 && flow.length >= 3;
+  const known = labs as Lab[];
+  const order = useMemo(() => (ready ? colourOrder(known, { strength, keepFirst }) : flow.map((_, i) => i)), [ready, known, strength, keepFirst, flow]);
+  const own = flow.map((_, i) => i);
+  const moves = order.some((p, i) => p !== i);
+  if (flow.length < 3) return null;
+  const css = labs.map((l) => (l ? labCss(l) : 'var(--color-line)'));
+  return (
+    <InspectorSection id="recap-nest-sort" title="Sort by colour" defaultOpen={false}>
+      <div className="flex flex-col gap-2.5">
+        <div className="flex flex-col gap-1">
+          <span className={`${legend} flex justify-between`}>
+            <span>Your order</span>
+            {ready && <span className="normal-case tracking-normal">mean gap {meanGap(known, own).toFixed(3)}</span>}
+          </span>
+          <Ribbon colours={css} />
+        </div>
+        <div className="flex flex-col gap-1">
+          <span className={`${legend} flex justify-between text-accent-ink`}>
+            <span>Proposed</span>
+            {ready && <span className="normal-case tracking-normal">mean gap {meanGap(known, order).toFixed(3)}</span>}
+          </span>
+          <div className="flex flex-wrap gap-1" aria-label="The proposed order">
+            {order.map((p, i) => (
+              <span key={flow[p].key} className="relative block w-7 aspect-[9/16] overflow-hidden rounded-[3px] bg-frame" title={`${i + 1} — ${flow[p].name}${p !== i ? ` (was ${p + 1})` : ''}`}>
+                {thumb(flow[p])}
+                {p !== i && <span className="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-accent" aria-hidden="true" />}
+              </span>
+            ))}
+          </div>
+          <Ribbon colours={order.map((p) => css[p])} />
+        </div>
+        <SliderRow
+          label="Strength"
+          value={strength}
+          min={0}
+          max={100}
+          step={1}
+          reset={DEFAULT_COLOUR_ORDER.strength}
+          format={(v) => (v === 0 ? 'your order' : v === 100 ? 'colour only' : `${v} %`)}
+          onChange={(v) => {
+            setStrength(v);
+            setTold(null);
+          }}
+        />
+        <ToggleField
+          checked={keepFirst}
+          onChange={(v) => {
+            setKeepFirst(v);
+            setTold(null);
+          }}
+          label="Keep the first picture"
+        >
+          Keep the first picture
+        </ToggleField>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="primary"
+            size="sm"
+            disabled={!ready || !moves}
+            onClick={() => {
+              const keys = order.map((p) => flow[p].key);
+              change((d) => withFlowOrder(d, resolved, keys));
+              setTold('Sorted by colour · one step to undo');
+            }}
+          >
+            Apply
+          </Button>
+          <span className="font-mono text-2xs text-muted" role="status">
+            {told ?? (missing ? `${missing} picture${missing === 1 ? '' : 's'} still on the way` : describeColourOrder(known, order))}
+          </span>
+        </div>
+      </div>
+    </InspectorSection>
+  );
+}
+
+/**
+ * *This clip* (lab 2, part 1): how the clip of the slide in hand spends its time on screen
+ * (`recap-clip-play.ts`). ONE choice of three replaces a play/pause switch, a speed and a length set apart; the
+ * line under it says what the choice comes to. *On screen* is the clip's own passage — the Nest's until touched.
+ */
+export function NestClipSection({ pic, length, base, change }: { pic: RecapPicture; length: number; /** The Nest's own time on screen for a picture: its hold and its move. */ base: number; change: Change }) {
+  const play = clipPlayOf(pic.play);
+  const onScreen = play.onScreen ?? base;
+  const set = (patch: Partial<ClipPlay>) => change((d) => withPicture(d, pic.key, { play: storedClipPlay({ ...play, ...patch }) }));
+  const span = excerptSpan(play, onScreen, length);
+  const known = length > 0;
+  const seconds = (v: number) => `${v.toFixed(1)} s`;
+  return (
+    <InspectorSection id="recap-nest-clip" title="This clip">
+      <div className="flex flex-col gap-1.5">
+        <span className={legend}>Plays</span>
+        <Segmented<ClipPlayMode>
+          size="sm"
+          fill
+          label="What plays while the clip is on screen"
+          value={play.mode}
+          onChange={(mode) => set({ mode })}
+          options={[
+            { id: 'whole', label: 'Whole clip', title: 'The whole clip in its time on screen, faster or slower' },
+            { id: 'excerpt', label: 'Excerpt', title: 'A part of it, at a speed of its own' },
+            { id: 'still', label: 'Still', title: 'Paused on one frame' },
+          ]}
+        />
+        {play.mode === 'excerpt' && (
+          <>
+            <span className={`${legend} mt-1`}>Speed</span>
+            <Segmented<string> size="sm" fill label="The excerpt’s speed" value={String(play.speed)} onChange={(v) => set({ speed: Number(v) })} options={CLIP_SPEEDS.map((v) => ({ id: String(v), label: `${v}×` }))} />
+            {known && (
+              <LoopTrimmer
+                clipKey={pic.key}
+                length={length}
+                bg={{ loopIn: span.from, loopOut: span.to }}
+                noun="plays"
+                onLoop={(loop) => {
+                  // The band's place is where the excerpt starts; its length, the clip's time on screen at this speed.
+                  const out = loop.loopOut ?? length;
+                  const on = Math.min(ON_SCREEN_RANGE[1], Math.max(ON_SCREEN_RANGE[0], (out - loop.loopIn) / play.speed));
+                  set({ start: Math.round(loop.loopIn * 10) / 10, ...(Math.abs(on - onScreen) > 0.05 ? { onScreen: Math.round(on * 10) / 10 } : {}) });
+                }}
+              />
+            )}
+            <SliderRow label="Starts at" value={span.from} min={0} max={Math.max(0, Math.round((length - (span.to - span.from)) * 10) / 10)} step={0.1} reset={0} format={seconds} onChange={(start) => set({ start })} disabled={!known || span.loops} />
+          </>
+        )}
+        {play.mode === 'still' && <SliderRow label="Frame at" value={Math.min(play.frame, Math.max(0, length))} min={0} max={Math.max(0, Math.round(length * 10) / 10)} step={0.1} reset={0} format={seconds} onChange={(frame) => set({ frame })} disabled={!known} />}
+        <p className="m-0 rounded-control bg-accent-wash px-2.5 py-1.5 font-mono text-2xs tabular-nums text-ink" role="status">
+          {describeClipPlay(play, onScreen, length)}
+        </p>
+        <SliderRow
+          label="On screen"
+          value={onScreen}
+          min={ON_SCREEN_RANGE[0]}
+          max={ON_SCREEN_RANGE[1]}
+          step={0.1}
+          reset={base}
+          format={(v) => (play.onScreen === null ? `${v.toFixed(1)} s · the Nest’s` : seconds(v))}
+          onChange={(v) => set({ onScreen: Math.abs(v - base) < 0.05 ? null : v })}
+        />
+      </div>
+    </InspectorSection>
+  );
+}
+

@@ -10,6 +10,7 @@
  */
 
 import type { DevelopBase } from './develop';
+import type { SensorCurve } from './sensor-curve';
 
 export interface SensorStillMark {
   /** The RAW it was read from. */
@@ -20,6 +21,8 @@ export interface SensorStillMark {
   rung: DevelopBase | null;
   /** A develop made in the Develop tool was rendered into it whole. */
   developed: boolean;
+  /** The base curve it was CHOSEN to be drawn with (`sensor-curve.ts`); absent on the one its file opens on. */
+  curve?: SensorCurve | null;
 }
 
 const marks = new WeakMap<File, SensorStillMark>();
@@ -31,4 +34,29 @@ export function markSensorStill(file: File, mark: SensorStillMark): File {
 
 export function sensorStillMark(file: File | null | undefined): SensorStillMark | null {
   return file ? (marks.get(file) ?? null) : null;
+}
+
+/**
+ * A picture's RENDER handed on as a print (Recap keeps a JPEG of at most
+ * 2048 px per picture): Winnow's proxy of it, or the JPEG a camera wrote
+ * inside a RAW. Its name says «.jpg», and the chip read «JPEG · 8-bit» over a
+ * RAW on its proxy (his report, 2026-12-14) — the same rule as above: a
+ * derived file is named for what it was made from.
+ */
+export interface RenderPrintMark {
+  /** The file it was made from, as the host names it: `DJI_0042.DNG`. */
+  of: string;
+  /** `proxy`: a source's own copy; `render`: the JPEG inside a RAW in hand. */
+  via: 'proxy' | 'render';
+}
+
+const prints = new WeakMap<File, RenderPrintMark>();
+
+export function markRenderPrint(file: File, mark: RenderPrintMark): File {
+  prints.set(file, mark);
+  return file;
+}
+
+export function renderPrintMark(file: File | null | undefined): RenderPrintMark | null {
+  return file ? (prints.get(file) ?? null) : null;
 }

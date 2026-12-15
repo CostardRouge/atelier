@@ -337,6 +337,7 @@ export function DevelopPresetList({
   look,
   onApplyLook,
   onApplied,
+  spread,
 }: {
   presets: DevelopPresets;
   draft: DevelopSettings;
@@ -346,6 +347,8 @@ export function DevelopPresetList({
   onNaming?: (naming: boolean) => void;
   /** A preset was applied — the host's cue to close the list. */
   onApplied?: () => void;
+  /** The host's batch verbs: one that says `all` is offered in each preset's menu (`DevelopApplyVerb.all`). */
+  spread?: readonly DevelopApplyVerb[];
   /**
    * The picture's own look, from a host whose pictures OWN one (the Develop
    * tool): offered to a new preset as "with its look". Absent where a look
@@ -386,7 +389,28 @@ export function DevelopPresetList({
     onTold(p.look && !onApplyLook ? `applied ${p.name} — its look stays in Develop` : `applied ${p.name}`);
     onApplied?.();
   };
+  // A preset on EVERYTHING the host's verb reaches: here, and written onto the others now.
+  const everywhere = (p: DevelopPreset): OverflowItem[] =>
+    (spread ?? []).flatMap((verb) =>
+      verb.all && carriesDevelop(p.settings)
+        ? [
+            {
+              id: `all:${verb.id}`,
+              label: verb.all,
+              title: `${p.name} on this picture and ${verb.hint ?? 'the others'} — written onto the others now; Done writes this one`,
+              onSelect: () => {
+                const settings = { ...DEFAULT_DEVELOP, ...p.settings };
+                onApply(settings);
+                verb.run(settings);
+                onTold(`${p.name} · ${verb.all!.toLowerCase()}`);
+                onApplied?.();
+              },
+            },
+          ]
+        : [],
+    );
   const menu = (p: DevelopPreset, at: number): OverflowItem[] => [
+    ...everywhere(p),
     {
       id: 'update',
       label: (

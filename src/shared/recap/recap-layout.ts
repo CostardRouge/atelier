@@ -543,13 +543,14 @@ function inOrder<T extends { key: string }>(items: readonly T[], order: readonly
 export type CarouselSlide = { key: string; kind: 'page'; page: number } | { key: string; kind: 'clip'; slot: string } | { key: 'opener'; kind: 'opener' };
 
 /**
- * The carousel, slide by slide, in the author's order: the opener's still
- * first when it is one (`hasOpenerSlide`, never moved), the pages, then —
- * when `clipSlides` is on — one slide per clip; never past Instagram's
- * twenty. The Reel plays the pages in this same order (`layoutRecap` orders
- * them).
+ * EVERY slide of the recap, in the author's order: the opener's still first
+ * when it is one (`hasOpenerSlide`, never moved), the pages, then — when
+ * `clipSlides` is on — one slide per clip. The Reel plays the pages in this
+ * same order (`layoutRecap` orders them). What the editor's strip shows: a
+ * Nest of sixty pictures or a month of one second a day has more pages than a
+ * carousel carries, and each must be reachable under the stage.
  */
-export function carouselSlides(doc: RecapDoc, resolved: ResolvedRecap, layout: RecapLayout, opener = false): CarouselSlide[] {
+export function recapSlides(doc: RecapDoc, resolved: ResolvedRecap, layout: RecapLayout, opener = false): CarouselSlide[] {
   const pages: CarouselSlide[] = layout.pages.map((p, i) => ({ key: p.key, kind: 'page', page: i }));
   const seen = new Set<string>();
   const clips: CarouselSlide[] = doc.clipSlides
@@ -560,7 +561,16 @@ export function carouselSlides(doc: RecapDoc, resolved: ResolvedRecap, layout: R
       })
     : [];
   const laid = doc.template === 'sheets' ? [...pages, ...clips] : inOrder([...pages, ...clips], doc.carousel.order);
-  return [...(opener ? [{ key: 'opener', kind: 'opener' } as const] : []), ...laid].slice(0, MAX_SLIDES);
+  return [...(opener ? [{ key: 'opener', kind: 'opener' } as const] : []), ...laid];
+}
+
+/**
+ * The CAROUSEL, slide by slide: the recap's slides (`recapSlides`), never
+ * past Instagram's twenty — what a carousel export writes, what a clip's
+ * `▶ n` and a running head count.
+ */
+export function carouselSlides(doc: RecapDoc, resolved: ResolvedRecap, layout: RecapLayout, opener = false): CarouselSlide[] {
+  return recapSlides(doc, resolved, layout, opener).slice(0, MAX_SLIDES);
 }
 
 /**

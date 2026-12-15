@@ -111,3 +111,58 @@ before touching `raw-choice.ts`, `sensor-still.ts`, `use-sensor-file.ts`,
   by its own extension. The Studio's sheet also opened on the STAGE file
   (the DNG's render) while the stage showed the sensor — now the sensor's
   picture. Driven headless in Recap at 1280 and 390.
+- **The material chosen INSIDE the sheet (2026-12-14, his report on a Nest:
+  «dans la modale on ne peut pas changer l'origine du media entre jpg proxy
+  ou raw»).** `DevelopSheetProps.material` (`SheetMaterial`): the fidelity
+  chip becomes `MaterialMenu` with `pill` — the card's own rows on the chip's
+  words, 32 px under a finger. Recap passes it for a RAW; the pick is WRITTEN
+  AT ONCE (`withPicture … material`, one undo step, as the card's — Cancel
+  takes back the numbers only), the sheet's body is not keyed on the file, so
+  the draft stays, and the picture before stays on screen while the other
+  material is read (`developFor` in `RecapEditor.tsx`; «reading the sensor…»
+  on the chip). `printAs` (`recap-media.ts`) says which material a print was
+  REALLY read from — a sensor out of reach hands the render's back, and the
+  sheet's note says so instead of a chip claiming the sensor; concurrent
+  sensor reads of one picture (the stage and the sheet) share one promise, so
+  one download. **The chip's other half**: a host's kept print of a RENDER is
+  marked too (`markRenderPrint`, same file as the sensor's mark) — «proxy ·
+  8-bit» for any Winnow picture, «RAW · camera render» for a local RAW's
+  print — where it read «JPEG · 8-bit» from the print's own name. Trips and
+  the Studio keep their menu beside the door (not asked); they can pass
+  `material` the same way. Driven headless at 1440 and 390 on the synthetic
+  DNG as a local file (sensor ↔ camera render, Escape closes the menu only)
+  and on a Winnow-shaped pool entry for the rows; the sensor of a real Winnow
+  original was not fetched.
+- **The sensor's BASE CURVE chosen outside Develop (2026-12-15, his ask: «on
+  the develop instrument we have … linear, shadows etc, we might need the same
+  for the develop modal»).** `shared/develop/sensor-curve.ts` (pure):
+  `SensorCurve` = `file` (a DNG's intent, `dng-intent.md`) · `standard` ·
+  `contrast` · `shadows` · `linear`; a DNG opens on `file`, another RAW on
+  `standard`, and `file` is offered on a `.dng` only. `sensorStill` takes
+  `curve`: a named one is `openOnSensor` with that `baseCurve` at the METERED
+  gain, on luminance — the very picture the same word draws in the Develop
+  tool, which is what «the same» means; the intent is skipped then. **No
+  Auto**: seven of eight DJI files refuse the measured curve. **Stored only
+  where it differs from the opening** (`storedSensorCurve`), so a picture put
+  back and one never chosen for are one state and one print. Recap:
+  `RecapPicture.curve`, print key `<key>#sensor2:<curve>` (`printKey`'s third
+  argument; `picturePrintKey(pic, doc)` is what the stage, the deck and the
+  tray compare) — each curve's print is KEPT, the prune's `#.*` drops them
+  with the picture. `MaterialMenu.curve` (`MaterialCurve`) draws a second
+  group under the materials (`OverflowItem.caption`, «Base curve»), ticked
+  only on the sensor; a pick writes `curvePatch` = the curve AND
+  `material: 'sensor'` (a pick from the render climbs, as Develop's menu
+  does), at once, one undo step. The same prop reaches the card and the
+  sheet's chip (`SheetMaterial.curve`); the chip says a CHOSEN curve
+  (`SensorStillMark.curve`). `withDevelopOn(…, curve)`: *Apply to N other
+  pictures* carries the open picture's CHOSEN curve onto the other RAWs —
+  `landBaseCurve`'s rule; none chosen leaves each its own. **Measured, said to
+  him**: on FC7303 `0109` the named curves at the metered gain put 10–14 % of
+  the frame at white (the file's own: 0.1 %) — the meter reads DJI's locally
+  tone-mapped render. Named curves over the FILE's exposure instead would be
+  another meaning of the same words than Develop's: not built, his call.
+  Trips and the Studio do not pass `curve` (their menu sits beside the door);
+  `sensorStillFile` takes it the day they store one. Driven at 1440 on a
+  public DJI DNG as a local file (Linear, Lifted shadows, the render, a curve
+  picked from the render, the chip, the keys kept) and the menu at 390; the
+  batch carry by its spec only.

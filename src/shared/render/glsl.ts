@@ -107,7 +107,9 @@ uniform bool u_headLuma;
 uniform bool u_headChannels;
 uniform float u_headSat;
 uniform float u_headVib;
-uniform sampler2D u_headTables; // R32F, tableSize × 5 rows: tone, luma, red, green, blue
+uniform bool u_headBase;      // a RAW's base curve applied per channel (CubeHead.base)
+uniform float u_headBaseTop;  // its table's domain (CubeHead.baseTop)
+uniform sampler2D u_headTables; // R32F, tableSize × 6 rows: tone, luma, red, green, blue, base
 uniform float u_headTableSize;
 `;
 
@@ -141,6 +143,21 @@ vec3 applyHead(vec3 enc) {
   vec3 lin = vec3(_headToLinear(c.r), _headToLinear(c.g), _headToLinear(c.b)) * u_headGain;
   if (u_headHasMatrix) lin = max(u_headMatrix * lin, vec3(0.0));
   lin *= u_headGains;
+  // A base curve applied PER CHANNEL: the brightest and the darkest channel
+  // through its table, the middle one put back between them — the hue kept.
+  if (u_headBase) {
+    float mx = max(lin.r, max(lin.g, lin.b));
+    if (mx > 0.0) {
+      float mn = min(lin.r, min(lin.g, lin.b));
+      float top = _headTable(5, _headEncodeTone(mx) / u_headBaseTop);
+      if (mx > mn) {
+        float bottom = _headTable(5, _headEncodeTone(mn) / u_headBaseTop);
+        lin = vec3(bottom) + (lin - vec3(mn)) * ((top - bottom) / (mx - mn));
+      } else {
+        lin = vec3(top);
+      }
+    }
+  }
   // The tone curve as ONE ratio over luminance, so a grey stays grey — read
   // on the extended domain, where a RAW's headroom is a number the shoulder
   // brings under white.

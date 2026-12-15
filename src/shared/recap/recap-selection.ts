@@ -13,6 +13,9 @@ import { MAX_HIGHLIGHTS, carouselPool, carouselReport, factsOf, rankByRules, typ
 import { looksAlike } from '../sources/winnow/picture-rules';
 import { byTime, resolveRecap, type RecapSlot, type ResolvedRecap } from './recap-slots';
 import type { RecapPage } from './recap-layout';
+import { isBlankDevelop, type DevelopSettings } from '../develop/develop';
+import { storedSensorCurve, type SensorCurve } from '../develop/sensor-curve';
+import { isRawImage } from '../library/assets';
 
 /** The carousel's pictures as the person sees them: its flow places' pictures, by key, in their places' order. */
 export function flowKeys(resolved: ResolvedRecap): string[] {
@@ -92,6 +95,20 @@ export function withMovedFlow(doc: RecapDoc, resolved: ResolvedRecap, key: strin
   const chosen = at < 0 ? [...rest, key] : [...rest.slice(0, at), key, ...rest.slice(at)];
   if (chosen.every((k, i) => k === was[i])) return doc;
   return withRecap(doc, { carousel: { ...doc.carousel, chosen } }, now);
+}
+
+/**
+ * The carousel's pictures put in ANOTHER order, all at once — an order
+ * proposed by colour, applied (`recap-colour-order.ts`). `keys` must be the
+ * same pictures: anything else is refused, the document returned as it was.
+ * The selection freezes, as after any move. One step for the editor's undo.
+ */
+export function withFlowOrder(doc: RecapDoc, resolved: ResolvedRecap, keys: readonly string[], now: number = Date.now()): RecapDoc {
+  const was = doc.carousel.chosen ?? flowKeys(resolved);
+  if (keys.length !== was.length || keys.every((k, i) => k === was[i])) return doc;
+  const had = new Set(was);
+  if (new Set(keys).size !== keys.length || !keys.every((k) => had.has(k))) return doc;
+  return withRecap(doc, { carousel: { ...doc.carousel, chosen: [...keys] } }, now);
 }
 
 /** «Let the rule choose again»: the selection unfrozen, the bench emptied. */
@@ -354,4 +371,70 @@ export function withAdded(doc: RecapDoc, keys: readonly string[], now: number = 
 export function shownCount(doc: RecapDoc, keys: readonly string[]): number {
   const shown = new Set(resolveRecap(doc).slots.flatMap((s) => (s.picture ? [s.picture.key] : [])));
   return new Set(keys.filter((k) => shown.has(k))).size;
+}
+
+// ---- a develop spread from the sheet --------------------------------------------------
+
+/**
+ * The photographs a recap SHOWS other than `except` — what Develop's sheet
+ * spreads its numbers to («Apply to N other pictures», his ask on a Nest,
+ * 2026-12-14): each once, in the places' order. Never a clip (drawn ungraded)
+ * and never the pool: a month's pool is the whole month, and a develop
+ * written on two thousand pictures nobody sees is not what the verb says.
+ */
+export function otherShownPhotos(resolved: ResolvedRecap, except: string | null = null): string[] {
+  const seen = new Set<string>();
+  for (const s of resolved.slots) {
+    const p = s.picture;
+    if (p && p.kind === 'photo' && p.key !== except) seen.add(p.key);
+  }
+  return [...seen];
+}
+
+/** Where a photograph stands among the ones a recap shows, and the two beside it. */
+export interface ShownAround {
+  /** Its rank among the shown photographs, from 0. */
+  index: number;
+  count: number;
+  previous: string | null;
+  next: string | null;
+}
+
+/**
+ * The photographs either side of `key` among the ones the recap SHOWS — what
+ * Develop's sheet pages to (its arrows, ←/→ and a swipe; his ask, 2026-12-14).
+ * `otherShownPhotos`'s list and order: each photograph once, in the places'
+ * order, never a clip nor the pool — so «3 / 16» counts what the batch verb's
+ * «all 16» writes to. No wrap: the first has no previous, as the slide strip
+ * has no slide before its first. Null for a picture the recap does not show.
+ */
+export function shownPhotoAround(resolved: ResolvedRecap, key: string): ShownAround | null {
+  const keys = otherShownPhotos(resolved);
+  const index = keys.indexOf(key);
+  if (index < 0) return null;
+  return { index, count: keys.length, previous: keys[index - 1] ?? null, next: keys[index + 1] ?? null };
+}
+
+/**
+ * `develop` written onto each picture of `keys`, each as its own copy — the
+ * recap's look stays the recap's. Blank numbers store «as shot» (null), as
+ * the sheet's Done does. A picture's material (render · sensor), frame and
+ * place are its own and stay. With `curve` — the base curve the source's
+ * sensor was CHOSEN to be drawn with — the RAWs among them take it too, as a
+ * paste carries a base curve in the Develop tool; without, each keeps its own.
+ * One step for the editor's undo.
+ */
+export function withDevelopOn(doc: RecapDoc, keys: readonly string[], develop: DevelopSettings | null, curve?: SensorCurve | null, now: number = Date.now()): RecapDoc {
+  const on = new Set(keys);
+  if (!on.size) return doc;
+  const blank = !develop || isBlankDevelop(develop);
+  let hit = false;
+  const pictures = doc.pictures.map((p) => {
+    if (!on.has(p.key) || p.kind !== 'photo') return p;
+    hit = true;
+    // A chosen base curve lands with the numbers on a RAW (`sensor-curve.ts`); none chosen leaves each its own.
+    const lands = curve && isRawImage(p.name);
+    return { ...p, develop: blank ? null : { ...develop }, ...(lands ? { curve: storedSensorCurve(curve, p.name) } : {}) };
+  });
+  return hit ? withRecap(doc, { pictures }, now) : doc;
 }

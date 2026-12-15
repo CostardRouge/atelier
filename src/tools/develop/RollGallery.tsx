@@ -30,6 +30,7 @@ import {
   putRoll,
 } from '../../shared/develop/roll-store';
 import { addPictures, createRollDoc, rollProgress, type RollDoc } from '../../shared/develop/roll-types';
+import { withRollChoice } from '../../shared/develop/roll-choice';
 import type { RollSummary } from '../../shared/develop/roll-summary';
 import { cloneRoll } from '../../shared/develop/clone-roll';
 import { rollFileOf } from './RollEditor';
@@ -426,7 +427,7 @@ export default function RollGallery({ openRollId, onOpen }: RollGalleryProps) {
   async function handleCreate(choices: NewRollChoices) {
     setNotice(null);
     setCreating(false);
-    let doc: RollDoc = { ...createRollDoc(choices.name, choices.sourceId), opensOn: choices.opensOn };
+    let doc: RollDoc = withRollChoice(createRollDoc(choices.name, choices.sourceId), choices.opensOn);
     if (choices.withSelected) doc = addPictures(doc, await hashedMediaRefs(selectedPhotos));
     if (await createOn(doc, 'created')) onOpen(doc);
   }

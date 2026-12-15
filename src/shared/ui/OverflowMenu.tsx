@@ -50,6 +50,8 @@ export interface OverflowItem {
   checked?: boolean;
   /** Drawn after a rule: the first item of a second group of the same kind. */
   rule?: boolean;
+  /** The second group's name, said once above its first item — «Base curve» under a file's materials. */
+  caption?: string;
 }
 
 export interface AnchoredMenuProps {
@@ -210,6 +212,11 @@ export function AnchoredMenu({ anchorRect, items, onClose, side = 'below', align
 
   const item = (it: OverflowItem) => [
     it.rule && <span key={`${it.id}:rule`} className="block flex-none h-px bg-line mx-2 my-1.5" />,
+    it.caption && (
+      <span key={`${it.id}:caption`} className="block flex-none px-2.5 pt-1 pb-0.5 font-mono text-3xs tracking-[0.12em] uppercase text-muted">
+        {it.caption}
+      </span>
+    ),
     <button
       key={it.id}
       type="button"

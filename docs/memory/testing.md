@@ -277,3 +277,18 @@ The index outgrew its ~200-line budget, so its long entries were moved here verb
 ## A canvas drawing is checkable in node, through a RECORDING 2D context (2026-11-02)
 
 **Decision** (Storytelling's strategy R5, « reference frames »): `shared/story/recording-context.ts` is a 2D context that writes down each paint — fill, stroke, text, image — with where it lands under the current transform (rounded to `RECORD_GRID` = 2 px), its colour, alpha and face, and `RecordingPath2D` stands in for Node's missing `Path2D`. `tools/storytelling/reference-frames.test.ts` draws every post of the series at fixed moments from a NEUTRAL sample script (no word of his: the repo is public) and snapshots one line a frame — moment, op count, FNV fingerprint, the words painted. **Why not PNGs**: a pixel snapshot depends on the font rasteriser, the GPU and the OS, so it is flaky in CI; a paint list is the same on every machine, and its diff names the post, the moment and the words. **How to apply**: `npm run frames` runs it; a change MEANT to move a frame is accepted with `npm run frames -- -u` and the snapshot reviewed in the diff; the hook's « why now » counts to today, so the test fixes the system time. Measuring text is the nullContext's half-an-em rule — a wrap is checked for stability, not for the real face's widths. **Trap, measured 2026-11-03**: a fingerprint passed on Node 22 and failed in CI's Node 26 — two engines compute a `Math.hypot` or a power a few ulps apart, and the recording wrote full-precision floats (a tile's `hsla(…/0.18228402…)` alpha) and rounded coordinates lying exactly on a grid line both ways. Every number is now snapped to a ten-thousandth before rounding and a colour's numbers to a thousandth. **How to apply**: run `npm run frames` under the `.nvmrc` Node before accepting a snapshot (`npx -y node@26` works in the container).
+
+## Driving the Develop tool with a REAL RAW, and an export without a folder picker (2026-12-15)
+
+**Recipe, headless here**: on `#/develop` click `Expand asset library` FIRST (collapsed by default — without it
+*Add files* does not exist and a `filechooser` wait simply times out), then `Promise.all([waitForEvent('filechooser'),
+click('Add files')])` with a public DJI DNG from the scratchpad; *New roll* → *Fast preview* or *RAW* → *Create roll*
+opens the editor on it. The name above the stage is the button `What this picture is developed from`; its sensor row
+is the radio whose name holds `16-bit linear`; the curves are the group labelled `The sensor’s base curve`. The stage
+is `canvas[aria-label="The picture, corrected"]` — drawn into a 64 × 48 2D canvas it gives a mean luminance to
+compare two openings. **An export needs a directory handle**: `addInitScript` a
+`window.showDirectoryPicker = async () => navigator.storage.getDirectory()` and *Export this picture* writes into the
+origin's private file system, where the page reads the JPEG back (`getFileHandle` → `createImageBitmap`) — what
+proved stage = export for a roll's follower. A sensor decode takes ~10 s under SwiftShader; wait on the result, not
+on a timer.
+

@@ -203,10 +203,11 @@ export function bindHead(
     const tex = keep?.tex ?? gl.createTexture();
     if (!tex) return null;
     const n = head.tableSize;
-    const rows = new Float32Array(n * 5);
+    const rows = new Float32Array(n * 6);
     if (head.tone) rows.set(head.tone, 0);
     if (head.luma) rows.set(head.luma, n);
     if (head.channels) rows.set(head.channels.subarray(0, 3 * n), 2 * n);
+    if (head.base) rows.set(head.base, 5 * n);
     gl.activeTexture(gl.TEXTURE0 + HEAD_UNIT);
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
@@ -215,7 +216,7 @@ export function bindHead(
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, n, 5, 0, gl.RED, gl.FLOAT, rows);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, n, 6, 0, gl.RED, gl.FLOAT, rows);
     keep = { gl, tex, head };
   } else {
     gl.activeTexture(gl.TEXTURE0 + HEAD_UNIT);
@@ -232,6 +233,8 @@ export function bindHead(
   gl.uniform3f(at('u_headGains'), head.gains[0], head.gains[1], head.gains[2]);
   gl.uniform1i(at('u_headTone'), head.tone ? 1 : 0);
   gl.uniform1f(at('u_headToneTop'), head.toneTop);
+  gl.uniform1i(at('u_headBase'), head.base ? 1 : 0);
+  gl.uniform1f(at('u_headBaseTop'), head.baseTop);
   gl.uniform1i(at('u_headLuma'), head.luma ? 1 : 0);
   gl.uniform1i(at('u_headChannels'), head.channels ? 1 : 0);
   gl.uniform1f(at('u_headSat'), head.saturation);

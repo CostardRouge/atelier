@@ -33,11 +33,52 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
   for every template: what it draws from, what it leaves out, what it prefers. Month, Week, On this day and One second
   a day follow it too. A recap you already made keeps its pictures until you press *Use this rule for them too*.
 - Recap: the window that makes a recap says the rule in one line.
+- Recap: Develop's sheet has *Apply to N other pictures* — the correction on screen written onto every other
+  photograph the recap shows — and each preset's ⋯ menu has *Apply to all N pictures*, which puts that preset on all
+  of them at once. One undo takes a batch back.
+- Recap: in Develop's sheet, the chip that says what a RAW is read from is the menu that changes it — its proxy (or
+  camera render) or its sensor — as on the picture's card. The sheet stays open and your sliders stay; while a sensor
+  is read the picture before stays on screen.
+- Recap: Develop's sheet moves to the photograph before or after without closing — two arrows on the picture's
+  edges, ← / →, or a swipe with A/B off — across the photographs the recap shows, counted beside the name («3 / 16»).
+  Moving on keeps what you set on the picture you leave, as Done would; the stage behind follows.
+- Trips, Studio: Develop's sheet, which already moved to the next slide or media by a swipe or ← / →, shows the same
+  two arrows on the picture's edges.
+- Recap: a slide whose picture is still on its way — a RAW being downloaded and read from its sensor can take a
+  while — shows a turning ring on its thumbnail under the stage. In the Pictures tab a RAW you added shows its
+  picture as soon as it is read, where its tile stayed a file name until the recap was reopened.
+- Recap: a RAW on its sensor chooses its **base curve**, as in the Develop tool — *The file's own* (a DNG),
+  *Standard*, *High contrast*, *Lifted shadows* or *Linear* — under the camera render / sensor rows of the picture's
+  menu, on its card and on the chip of Develop's sheet. The chip says a chosen curve, each one's copy is kept, and
+  *Apply to N other pictures* carries it to the other RAWs with the numbers.
+- Recap, Nest: **Sort by colour** (Pictures tab) proposes an order in which each picture is close in colour to its
+  neighbour, so the pull-back jumps less from one picture to the next. Your order and the proposal are shown as two
+  ribbons of colours with their mean gap; *Strength* goes from your order to colour alone, *Keep the first picture*
+  holds the opening, and nothing moves until *Apply* — one step to undo.
+- Recap, Nest: the inset's **edge** (Layout › Edge) — a *Shape* (rectangle, circle, diamond) that settles while the
+  camera pulls back, so a picture seen full frame never has its corners cut, and a fade that starts at the edge:
+  *Fade reach*, *Falloff* (linear, smooth, steep) and *Opacity at the edge*. A fading edge wears no border and no
+  shadow. A Nest made before keeps its hard rectangle.
+- Recap, Nest: a **clip plays** where it showed its poster. Its slide's **This clip** says how it spends its time on
+  screen — *Whole clip* (stretched or squeezed into it, the speed said: «6.0 s in 3.0 s · 2×»), *Excerpt* (a part
+  chosen on its filmstrip, at 0.5×, 1× or 2×, looping when the clip is shorter) or *Still* (paused on one frame) —
+  and **On screen**, its own time, where every picture had the Nest's 1.1 s. It waits on its first frame before its
+  page and stops on its last once nested in the next picture.
 - Winnow picker: *Search further* at the foot of a description's results (« bird ») asks Winnow for the next 200
   closest, as many times as you like, when the first answer is not enough.
 
 ### Changed
 
+- Develop: a DNG newly put on its sensor opens as its file asks — a new **File** among the base curves (the
+  exposure the file states and its tone curve, per channel, in place of the metered exposure) and all the
+  calibration the file carries (gain map, vignette, warp), where it opened on *Auto* at the first rung. It is what a
+  Mac or Lightroom draw from the same file. A roll set to *RAW* from now on opens its DNGs the same way. Pictures
+  already developed and rolls already set to RAW do not change; *File* is one click away in their menu.
+- A DNG read from its sensor opens with the noise reduction and the sharpening its own file asks for — colour noise
+  reduced by the noise the file states (`NoiseProfile`), the demosaiced sensor sharpened — where it opened with
+  none. In Develop it is **Auto detail**, switched on when a DNG is put on its sensor and one click to take off, and
+  that switch now reads the file's own noise instead of its ISO; in Recap, Trips and the Studio the sensor's copy
+  carries it (Recap makes its kept copies again). Pictures already on their sensor in a roll do not change.
 - Recap: the window that makes a recap has two halves — a much bigger preview that plays the whole film and is titled
   with your period, and the settings beside it. The calendar's title is two lists, the month and the year, and your
   choice follows them. It opens on the precision you used last for that template, a Nest on the year.
@@ -50,9 +91,18 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 - Recap: a recap holds 60 pictures at most, and now says so — «Use the first 60 of 100» in the picker, a notice when
   an «Add» did not fit — instead of leaving the rest out silently.
 - Recap: a Nest's motion blur shows while the stage plays, not only in the exported film and when scrubbing.
+- Recap, Trips, Studio: a DNG read from its sensor — a drone's — opens the way its own file asks: the exposure it
+  states, its tone curve (the usual default where it has none) and colour that follows the contrast. That is what a
+  Mac or Lightroom show for the same file, and close to the camera's own picture; it could sit more than a stop too
+  bright or too dark before, with paler skies. Recap makes the copies it kept again.
+- Recap: a recap you come back to shows its pictures sooner. Each one is also kept small on this device: the strip
+  under the stage draws from those, and the stage shows them at once while the full pictures arrive behind.
 
 ### Fixed
 
+- Develop, Recap, Trips, Studio: the vignette correction some DNGs carry as a single radial curve (a Mavic Pro, a
+  Mini 2) is read and applied with the *Gain map* step — their corners, up to 1.7 stops dark, are even again. A Mavic
+  Pro's DNG, which carries nothing else, now offers that step.
 - Recap: a recap of a whole year or longer is titled with it, not with its first month. Past 5,000
   files it reads your picks and stars first, then a sample spread over the period, and says so.
 - Recap: a Wrapped made early in the year no longer stops December from suggesting the year's.
@@ -63,6 +113,12 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 - Recap: *Add* in the Winnow picker (and *Add files*) now always puts the pictures in the recap — a picture from
   another day joins a carousel and stretches its period, a recap without a carousel fills its empty places — and says
   when one found no free place. It could do nothing, above all on a new, empty recap.
+- Recap: Develop's sheet no longer calls a picture from your Winnow «JPEG»: its chip says *proxy*, or *camera
+  render* for a RAW file of yours, and says so when a sensor asked for could not be read.
+- Recap: «N pictures on the way» under the stage no longer stays once every picture has arrived.
+- Recap: the strip of slides under the stage shows every slide and follows the one on screen — it stopped at twenty,
+  so a Nest of more pictures (or a month of one second a day) had slides only the arrows could reach. Slides past the
+  twenty a carousel carries have a fainter number.
 
 ## [1.16.1] - 2026-12-10 — Jet
 

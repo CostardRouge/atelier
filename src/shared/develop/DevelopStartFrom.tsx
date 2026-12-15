@@ -11,7 +11,7 @@ import { useIsCompact } from '../ui/use-layout-mode';
 import DevelopFold from './DevelopFold';
 import { DevelopPresetList, presetInUse } from './DevelopSections';
 import type { DevelopSettings } from './develop';
-import type { DevelopPresets } from './develop-host';
+import type { DevelopApplyVerb, DevelopPresets } from './develop-host';
 
 /** The picture's own look, where the host's pictures OWN one (the Develop tool) — absent, the line is the preset's alone. */
 export interface StartFromLook {
@@ -95,6 +95,7 @@ export default function DevelopStartFrom({
   presetLook,
   onApplyLook,
   look,
+  spread,
 }: {
   presets: DevelopPresets;
   draft: DevelopSettings;
@@ -106,6 +107,8 @@ export default function DevelopStartFrom({
   presetLook?: SavedGrade | null;
   onApplyLook?: (look: SavedGrade) => void;
   look?: StartFromLook;
+  /** The host's batch verbs, offered on each preset's row where they say `all`. */
+  spread?: readonly DevelopApplyVerb[];
 }) {
   const compact = useIsCompact();
   const [listOpen, setListOpen] = useState(false);
@@ -130,6 +133,7 @@ export default function DevelopStartFrom({
       look={presetLook}
       onApplyLook={onApplyLook}
       onApplied={closeList}
+      spread={spread}
     />
   );
   return (

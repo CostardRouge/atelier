@@ -14,6 +14,7 @@ import type { OpenerPlan } from './recap-opener-plan';
 import { beatGrid, onTheBeat } from './recap-beat';
 import { secondPlan } from './recap-second';
 import { nestPlan } from './recap-nest';
+import type { ClipPlay } from './recap-clip-play';
 import { bandSeconds, type BandSpan } from './recap-bands';
 
 /** A window of the film, in seconds. */
@@ -44,6 +45,16 @@ export interface ClipWindow {
   from: number;
   to: number;
   offset?: number;
+  /** The clip's seconds per film second inside the window: 1 when absent, 0 holds `offset`'s frame. */
+  rate?: number;
+  /** The WHOLE clip stretched over the window, whatever their two lengths — `offset` and `rate` are not read. */
+  fit?: boolean;
+  /**
+   * Outside the window the clip holds a frame instead of showing its poster:
+   * the one it starts on before, the one it stopped on after (a Nest's clip
+   * is seen before and after its own page — `recap-clip-play.ts`).
+   */
+  hold?: boolean;
 }
 
 export interface FilmPlan {
@@ -103,7 +114,15 @@ export function cellRanks(cells: readonly CellPart[], order: CellOrder, seed: nu
 }
 
 /** What a cell needs to know about its clip: how long it runs, when it has one. */
-export type ClipLength = (slot: string) => number | null;
+export type ClipLength = ((slot: string) => number | null) & {
+  /**
+   * How the clip in `slot` spends its time (`recap-clip-play.ts`), where the
+   * host knows: its picture's own settings, or null for the opening ones. On
+   * the same closure as the length because both are facts about one slot's
+   * clip, read by the one planner that plays a clip by settings (a Nest's).
+   */
+  play?: (slot: string) => ClipPlay | null;
+};
 /** Whether a slot shows a picture — an empty day takes no turn in the entrance. */
 export type Filled = (slot: string) => boolean;
 
@@ -167,7 +186,7 @@ function planPage(doc: RecapDoc, page: RecapPage, start: number, first: boolean,
 
 /** How a template's pages are timed: one second a day has its own clock (`recap-second.ts`). */
 function pagesPlanner(doc: RecapDoc): (doc: RecapDoc, layout: RecapLayout, clipLength: ClipLength, filled: Filled) => FilmPlan {
-  if (doc.template === 'nest') return (d, l) => nestPlan(d.nest, l);
+  if (doc.template === 'nest') return (d, l, c) => nestPlan(d.nest, l, c);
   return doc.template === 'second' ? (d, l, c) => secondPlan(d, l, c) : planPages;
 }
 
@@ -409,8 +428,34 @@ export function zoomedBox(box: Box, pageW: number, pageH: number, window: { from
  */
 export function clipTime(windows: readonly ClipWindow[] | undefined, length: number, t: number): number | null {
   if (!windows?.length || length <= 0) return null;
-  for (const w of windows) if (t >= w.from && t < w.to) return ((w.offset ?? 0) + t - w.from) % length;
-  return null;
+  for (const w of windows) if (t >= w.from && t < w.to) return ownTime(w, length, t);
+  // A window that holds answers outside itself too: its first frame before, its last after.
+  const h = windows.find((w) => w.hold);
+  if (!h) return null;
+  if (t < h.from) return ownTime(h, length, h.from);
+  // Its end, never wrapped back to the start: a clip stretched to its window stops on its last frame.
+  const span = h.to - h.from;
+  const end = h.fit ? length : (h.offset ?? 0) + span * (h.rate ?? 1);
+  return h.fit || end <= length ? Math.max(0, Math.min(end, length) - LAST_FRAME) : end % length;
+}
+
+/** A frame's worth of seconds: how far before its end a clip's last picture is. */
+const LAST_FRAME = 1 / 30;
+
+function ownTime(w: ClipWindow, length: number, t: number): number {
+  if (w.fit) return Math.min(Math.max(0, length - LAST_FRAME), ((t - w.from) / Math.max(1e-6, w.to - w.from)) * length);
+  return ((w.offset ?? 0) + (t - w.from) * (w.rate ?? 1)) % length;
+}
+
+/**
+ * How fast the clip runs at film time `t` — what a player sets its element
+ * to: 0 where it holds a frame (outside its windows, or a still), else its
+ * seconds per film second.
+ */
+export function clipRate(windows: readonly ClipWindow[] | undefined, length: number, t: number): number {
+  if (!windows?.length || length <= 0) return 0;
+  for (const w of windows) if (t >= w.from && t < w.to) return w.fit ? length / Math.max(1e-6, w.to - w.from) : (w.rate ?? 1);
+  return 0;
 }
 
 /** The looping background's own time at film time `t`. */

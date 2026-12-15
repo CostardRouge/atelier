@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { DngGainMap } from '../exif/dng-opcodes';
-import { gainAt, gainEncoded, gainFieldFrom, isFlatField, maxGain } from './gain-map';
+import { vignetteGain, type DngGainMap, type DngVignette } from '../exif/dng-opcodes';
+import { gainAt, gainEncoded, gainFieldFrom, isFlatField, maxGain, VIGNETTE_FIELD_NODES } from './gain-map';
 
 const W = 8064;
 const H = 4536;
@@ -101,5 +101,41 @@ describe('maxGain and isFlatField', () => {
     const flat = gainFieldFrom([map(new Array(12).fill(1))], W, H)!;
     expect(isFlatField(flat)).toBe(true);
     expect(isFlatField(null)).toBe(true);
+  });
+});
+
+describe('a radial fall-off in the field (FixVignetteRadial)', () => {
+  const vig: DngVignette = { k: [2.2847, -5.3943, 16.1074, -18.2383, 7.4375], centerH: 0.5, centerV: 0.5 };
+
+  it('alone, is a field of its own over the whole image — a file with no grid still has a rung', () => {
+    const f = gainFieldFrom([], 4000, 3000, vig)!;
+    expect(f.cols).toBe(VIGNETTE_FIELD_NODES);
+    expect(f.rows).toBe(49);
+    expect(f.originU).toBe(0);
+    expect(f.originU + (f.cols - 1) * f.stepU).toBeCloseTo(1, 12);
+    expect(maxGain(f)).toBeCloseTo(3.197, 3);
+    expect(gainAt(f, 0.5, 0.5)).toEqual([1, 1, 1]);
+    // Between the nodes it stays the polynomial, within a thousandth of the gain.
+    for (const [u, v] of [[0.013, 0.02], [0.31, 0.77], [0.9, 0.12], [0.97, 0.96]]) {
+      const want = vignetteGain(vig, u, v, 4000, 3000);
+      for (const g of gainAt(f, u, v)) expect(Math.abs(g - want) / want).toBeLessThan(1e-3);
+    }
+  });
+
+  it('with a grid, multiplies its nodes — the colour shading and the fall-off in one field', () => {
+    const tinted = map([1.1, 1, 0.9, 1.1, 1, 0.9, 1.1, 1, 0.9, 1.1, 1, 0.9]);
+    const plain = gainFieldFrom([tinted], W, H)!;
+    const both = gainFieldFrom([tinted], W, H, vig)!;
+    expect(both.cols).toBe(plain.cols);
+    const corner = vignetteGain(vig, 0, 0, W, H);
+    expect(both.gains[0]).toBeCloseTo(plain.gains[0] * corner, 5);
+    expect(both.gains[2]).toBeCloseTo(plain.gains[2] * corner, 5);
+  });
+
+  it('is nothing with no grid and no terms, and an all-zero one changes no node', () => {
+    expect(gainFieldFrom([], W, H)).toBeNull();
+    expect(gainFieldFrom([], W, H, { k: [0, 0, 0, 0, 0], centerH: 0.5, centerV: 0.5 })).toBeNull();
+    const flat = map([1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]);
+    expect(isFlatField(gainFieldFrom([flat], W, H, { k: [0, 0, 0, 0, 0], centerH: 0.5, centerV: 0.5 }))).toBe(true);
   });
 });

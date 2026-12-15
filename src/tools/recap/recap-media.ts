@@ -17,7 +17,7 @@ import { rawSizes } from '../../shared/exif/raw-probe';
 import { sensorStill } from '../../shared/develop/sensor-still';
 import type { RawMaterial } from '../../shared/develop/raw-choice';
 import { heldOriginal, holdOriginal } from '../../shared/sources/original-cache';
-import { printKey } from '../../shared/recap/recap-raw';
+import { pictureCurve, printCurve, printKey } from '../../shared/recap/recap-raw';
 import { readEffectiveExif } from '../../shared/exif/read-exif';
 import { captureDay, captureMinute, captureSecond, dayFromName } from '../../shared/recap/recap-days';
 import { localKey, winnowKey, type RecapPicture } from '../../shared/recap/recap-doc';
@@ -232,6 +232,45 @@ export interface PrintContext {
   signal?: AbortSignal;
 }
 
+/** A print, and the material it was REALLY read from — a sensor asked for may be out of reach. */
+export interface Print {
+  blob: Blob;
+  material: RawMaterial;
+}
+
+/** Sensor prints being made, by picture: the stage and the Develop sheet asking together share one read (one download). */
+const sensorReads = new Map<string, Promise<Blob | null>>();
+
+/** The sensor's print of `pic`: kept, else read from the RAW and kept. Null when the sensor cannot be reached or decoded. */
+async function sensorPrint(pic: RecapPicture, ctx: PrintContext): Promise<Blob | null> {
+  // Its curve is part of what the print IS (`RecapPicture.curve`): one print, and one read in flight, per curve.
+  const key = printKey(pic.key, 'sensor', printCurve(pic));
+  const kept = await getPrint(key);
+  if (kept) return kept;
+  const read = async (): Promise<Blob | null> => {
+    const raw = await sensorFileOf(pic, ctx).catch((err) => {
+      if (ctx.signal?.aborted) throw err;
+      return null;
+    });
+    if (!raw) return null;
+    const still = await sensorStill(raw, { edge: PRINT_EDGE, purpose: 'stage', signal: ctx.signal, quality: 0.88, curve: pictureCurve(pic) }).catch((err) => {
+      if (ctx.signal?.aborted) throw err;
+      return null;
+    });
+    if (!still) return null;
+    await putPrint(key, still.blob);
+    return still.blob;
+  };
+  // A read its caller may abort is that caller's alone.
+  if (ctx.signal) return read();
+  let going = sensorReads.get(key);
+  if (!going) {
+    going = read().finally(() => sensorReads.delete(key));
+    sensorReads.set(key, going);
+  }
+  return going;
+}
+
 /**
  * The print of `pic` read from `material`: kept on this device, else made —
  * from the connected Winnow or the local file in hand — and kept. Null when
@@ -241,27 +280,24 @@ export interface PrintContext {
  * On the SENSOR the RAW itself is read (`sensor-still.ts`): the local file,
  * or the instance's original, fetched once and held for the session. A sensor
  * that cannot be reached or decoded leaves the render's print instead, kept
- * under the render's key only — never a render passed off as the sensor.
+ * under the render's key only — never a render passed off as the sensor:
+ * `printAs` says which of the two came back.
  */
 export async function printOf(pic: RecapPicture, ctx: PrintContext, material: RawMaterial = 'render'): Promise<Blob | null> {
+  return (await printAs(pic, ctx, material))?.blob ?? null;
+}
+
+export async function printAs(pic: RecapPicture, ctx: PrintContext, material: RawMaterial = 'render'): Promise<Print | null> {
   if (material === 'sensor' && pic.kind === 'photo') {
-    const kept = await getPrint(printKey(pic.key, 'sensor'));
-    if (kept) return kept;
-    const raw = await sensorFileOf(pic, ctx).catch((err) => {
-      if (ctx.signal?.aborted) throw err;
-      return null;
-    });
-    if (raw) {
-      const still = await sensorStill(raw, { edge: PRINT_EDGE, purpose: 'stage', signal: ctx.signal, quality: 0.88 }).catch((err) => {
-        if (ctx.signal?.aborted) throw err;
-        return null;
-      });
-      if (still) {
-        await putPrint(printKey(pic.key, 'sensor'), still.blob);
-        return still.blob;
-      }
-    }
+    const blob = await sensorPrint(pic, ctx);
+    if (blob) return { blob, material: 'sensor' };
   }
+  const blob = await renderPrint(pic, ctx);
+  return blob ? { blob, material: 'render' } : null;
+}
+
+/** The render's print: Winnow's proxy (a clip's thumbnail), or the local file through the suite's one door. */
+async function renderPrint(pic: RecapPicture, ctx: PrintContext): Promise<Blob | null> {
   const kept = await getPrint(pic.key);
   if (kept) return kept;
   let blob: Blob | null = null;

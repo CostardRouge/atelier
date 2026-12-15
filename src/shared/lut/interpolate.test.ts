@@ -147,6 +147,8 @@ describe('a cube with a head', () => {
       gains: [1, 1, 1],
       toneTop: 1,
       tone: null,
+      base: null,
+      baseTop: 1,
       luma: null,
       channels: null,
       saturation: 0,

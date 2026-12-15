@@ -37,7 +37,7 @@ import type { SavedLutLayer } from '../lut/use-lut-stack';
 import { MAX_LAYER_INTENSITY } from '../lut/lut-stack';
 import type { OutputTransform } from '../lut/transfer';
 import { DEFAULT_SOURCE_ID } from '../sources/source';
-import { readRollChoice, type RollChoice } from './roll-choice';
+import { readRollChoice, readSensorOpening, type SensorOpening, type RollChoice } from './roll-choice';
 
 /**
  * Bumped with a migration block in `migrateRollDoc`, never without.
@@ -355,6 +355,14 @@ export interface RollDoc {
    * another's. A picture's own choice always wins; a clip never follows.
    */
   opensOn?: RollChoice | null;
+  /**
+   * What a FOLLOWER of the roll's sensor opens on (`roll-choice.ts`,
+   * 2026-12-15): `'file'` — a DNG on what its own file asks for
+   * (`dng-intent.ts`) — written whenever the sensor is CHOSEN for the roll
+   * from that day on. Absent: Standard at the metered gain, as every roll
+   * chosen before, so a roll already kept never moves.
+   */
+  sensorOpens?: SensorOpening | null;
 }
 
 export function newRollId(): string {
@@ -758,6 +766,7 @@ export function readRollDoc(raw: unknown, fallbackSourceId: string = DEFAULT_SOU
     pictures,
     export: readRollExport(raw.export),
     opensOn: readRollChoice(raw.opensOn),
+    ...(readSensorOpening(raw.sensorOpens) ? { sensorOpens: 'file' as const } : {}),
   };
 }
 

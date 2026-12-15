@@ -21,7 +21,8 @@ import { imageTypeLabel } from '../media/image-meta';
 import { mediaOrigin } from '../projects/media-identity';
 import type { RenderPrecision } from '../render/graph';
 import { WORKING_PREVIEW_EDGE, isWorkingPreview } from './working-preview';
-import { sensorStillMark } from './sensor-still-mark';
+import { renderPrintMark, sensorStillMark } from './sensor-still-mark';
+import { SENSOR_CURVE_LABELS } from './sensor-curve';
 
 export interface PictureFidelity {
   /** The chip beside the sheet's title, or null with no picture. */
@@ -155,11 +156,28 @@ function fidelityOf(
   if (sensor) {
     const adds = sensor.rung === 'gainMapWarp' ? ' · gain map + warp' : sensor.rung === 'gainMap' ? ' · gain map' : '';
     const of = `${sensor.sensor.width} × ${sensor.sensor.height}`;
+    // A base curve chosen for it is part of what the picture is: said on the chip, where it is chosen.
+    const curve = sensor.curve ? SENSOR_CURVE_LABELS[sensor.curve].toLowerCase() : null;
     return {
-      chip: `RAW · sensor${adds} · 8-bit${chipPixels(pixels)}`,
+      chip: `RAW · sensor${adds}${curve ? ` · ${curve}` : ''} · 8-bit${chipPixels(pixels)}`,
       note: `the sensor of ${sensor.raw} (${of}), decoded by Develop’s engine${
         sensor.developed ? ' with the develop made on it in Develop,' : ''
-      } and handed to this sheet in 8 bits: highlights above white are gone here — the Develop tool reaches them${sizeClause(pixels)}`,
+      }${curve ? ` on the ${curve} base curve,` : ''} and handed to this sheet in 8 bits: highlights above white are gone here — the Develop tool reaches them${sizeClause(pixels)}`,
+    };
+  }
+  // A host's kept PRINT of a picture's render — Winnow's proxy, or the JPEG inside a RAW — is named
+  // for what it was made from too: «JPEG · 8-bit» over a DNG on its proxy said nothing true.
+  const print = renderPrintMark(file);
+  if (print?.via === 'proxy') {
+    return {
+      chip: `proxy · 8-bit${chipPixels(pixels)}`,
+      note: `an 8-bit proxy of ${print.of}: highlights above white are already gone here${sizeClause(pixels)}`,
+    };
+  }
+  if (print) {
+    return {
+      chip: `${imageTypeLabel(print.of)} · camera render${chipPixels(pixels)}`,
+      note: `the JPEG your camera wrote inside ${print.of}, not the sensor data: 8-bit, so highlights above white are already gone from it${sizeClause(pixels)}`,
     };
   }
   if (isWorkingPreview(file)) {

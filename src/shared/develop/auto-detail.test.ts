@@ -9,6 +9,9 @@ import {
   SHARPEN_BY_MATERIAL,
   autoDetail,
   describeAutoDetail,
+  fileDetailFacts,
+  openingDetail,
+  relativeNoise,
   withAutoDetail,
 } from './auto-detail';
 
@@ -82,5 +85,58 @@ describe('describeAutoDetail', () => {
     expect(describeAutoDetail(autoDetail({ iso: 200, material: 'camera' }), { iso: 200, material: 'camera' })).toBe(
       'ISO 200 · no noise to reduce · sharpen 20',
     );
+  });
+});
+
+describe('the noise a file states', () => {
+  // Two NoiseProfiles read from real DJI files (`docs/dji-dng-rendering.md`): a Mini 2 and a Mavic 3 at their base ISO.
+  const MINI2 = { scale: 0.0001059, offset: 1.631e-6 };
+  const MAVIC3 = { scale: 5.871511005e-5, offset: 1.123131047e-7 };
+
+  it('reads a noise model at mid-grey, as a relative noise', () => {
+    expect(relativeNoise(MINI2)).toBeCloseTo(0.0253, 3);
+    expect(relativeNoise(MAVIC3)).toBeCloseTo(0.0182, 3);
+    expect(relativeNoise(null)).toBeNull();
+    expect(relativeNoise({ scale: 0, offset: 0 })).toBeNull();
+  });
+
+  it('is read instead of the ISO on the sensor: colour by how noisy the capture is, luminance only once it shows', () => {
+    const base = autoDetail({ iso: 100, material: 'sensor', noise: relativeNoise(MINI2) });
+    // A small sensor at its base ISO: Adobe's default colour reduction or a little more, no luminance, the sensor's sharpen.
+    expect(base.colour).toBe(32);
+    expect(base.luminance).toBe(0);
+    expect(base.sharpenMasking).toBe(0);
+    expect(base.sharpen).toBe(SHARPEN_BY_MATERIAL.sensor);
+    expect(autoDetail({ iso: 100, material: 'sensor', noise: relativeNoise(MAVIC3) }).colour).toBe(23);
+    // Four stops more light amplified: sixteen times the shot noise.
+    const high = autoDetail({ iso: 1600, material: 'sensor', noise: relativeNoise({ scale: MINI2.scale * 16, offset: MINI2.offset * 16 }) });
+    expect(high.luminance).toBeGreaterThan(30);
+    expect(high.luminance).toBeLessThan(50);
+    expect(high.sharpenMasking).toBe(high.luminance);
+    expect(high.colour).toBe(COLOUR_CAP);
+    expect(high.clamped).toBe(true);
+    // The model describes the SENSOR: a camera's JPEG of the same capture still goes by its ISO.
+    expect(autoDetail({ iso: 100, material: 'camera', noise: 0.03 })).toEqual(autoDetail({ iso: 100, material: 'camera' }));
+  });
+
+  it('scales the sharpen by the file’s baseline sharpness', () => {
+    expect(autoDetail({ iso: null, material: 'sensor', sharpness: 1 }).sharpen).toBe(SHARPEN_BY_MATERIAL.sensor);
+    expect(autoDetail({ iso: null, material: 'sensor', sharpness: 1.5 }).sharpen).toBe(Math.round(SHARPEN_BY_MATERIAL.sensor * 1.5));
+    expect(autoDetail({ iso: null, material: 'sensor', sharpness: 0 }).sharpen).toBe(SHARPEN_BY_MATERIAL.sensor);
+  });
+
+  it('says it read the file’s noise', () => {
+    const facts = { iso: 100, material: 'sensor' as const, noise: relativeNoise(MINI2) };
+    expect(describeAutoDetail(autoDetail(facts), facts)).toBe('the file’s noise 2.5 % · noise 0 · colour 32 · sharpen 35');
+  });
+
+  it('opens a file that states its needs on Auto detail’s own numbers, and another with nothing', () => {
+    const tags = { noiseProfile: MINI2, baselineSharpness: 1 };
+    expect(openingDetail(tags)).toEqual({ ...DEFAULT_DETAIL, colour: 32, sharpen: SHARPEN_BY_MATERIAL.sensor });
+    expect(openingDetail(tags)).toEqual(withAutoDetail(null, autoDetail({ iso: null, material: 'sensor', ...fileDetailFacts(tags) })));
+    // A baseline sharpness alone (a Mavic Pro states no noise model): the sharpen, no reduction.
+    expect(openingDetail({ baselineSharpness: 1 })).toEqual({ ...DEFAULT_DETAIL, sharpen: SHARPEN_BY_MATERIAL.sensor });
+    expect(openingDetail({})).toBeNull();
+    expect(openingDetail(null)).toBeNull();
   });
 });

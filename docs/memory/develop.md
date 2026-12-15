@@ -1085,6 +1085,27 @@ sheet's arrows did nothing with (a slider or a field keeps them). Rules:
   is hash-guarded, and the hash used to be the LAST media's for one render
   after a switch, which restored nothing — so `activeHash` is now held with
   the file it was read from (`studio.md`).
+- **Recap** walks the photographs the recap SHOWS (`recap.md`, «Develop per
+  picture»).
+- **Two ARROWS page too** (2026-12-14, his «add media navigation arrows»):
+  `DeckArrow`, the lightbox's own round button, on the stage's two edges at
+  mid-height (the corners hold the pills), in a wrapper OUTSIDE the viewport
+  element, which answers the pointer for the wipe, the pan and the swipe.
+  Unlike the lightbox's they show under 820 px, at 44 px under a finger: with
+  A/B on (the default) a drag places the divider and the swipe pages nothing,
+  so on a phone the arrows are the only way across. None at an end, none
+  without a deck. They are the SHEET's, so Trips and the Studio got them with
+  Recap. `SheetDeck.at` (`{ index, count }`, optional — only Recap gives it)
+  writes «3 / 16» AGAINST the name: at the end of the name's room it moved
+  with the row's verbs, which come and go with each decode.
+- **A still stands in for a file on its way**: the sheet tells the viewport
+  `hasFile` when it has the file OR the deck's still, so a host whose file
+  arrives a moment after the page (Recap reads a print from its store) shows
+  the slot's still under the hairline, never the empty frame's words on black.
+- **A host's file state must be named with its picture.** The render right
+  after `onStep` has the NEW key and the OLD file in a `useState`; the body is
+  keyed on the new picture and would decode the old one's bytes. Recap holds
+  `{ key, file }` and reads the file only when the key is the open one's.
 
 Driven headless (`drive-sheet.mjs` and `drive-trips.mjs` in the scratchpad:
 three JPEGs in the Library, a Studio project, and a trip seeded through

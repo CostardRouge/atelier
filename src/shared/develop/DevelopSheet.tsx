@@ -20,6 +20,8 @@ import type { DevelopSettings } from './develop';
 import { developButtonClass, developLegendClass, developPillClass } from './develop-classes';
 import { PRESS_LOOK } from '../ui/press';
 import type { DevelopApplyVerb, DevelopPresets } from './develop-host';
+import MaterialMenu, { type MaterialCurve, type MaterialRow } from './MaterialMenu';
+import type { RawMaterial } from './raw-choice';
 
 /** The slider folds the sheet draws: its colour sliders are in White balance and Presence (lab L2). */
 const LIGHT_AND_TONE = ['light', 'tone'] as const;
@@ -69,19 +71,45 @@ export interface SheetDeckPicture {
 }
 
 /**
- * The host's pictures around the open one, for a SWIPE (`stage-deck.ts`): with
- * A/B off, a drag at the fit reveals the neighbour and a release pages to it,
- * as in the Develop tool and the lightbox. A page WRITES the open picture's
- * numbers first (`onStep` gets them, as Done would) and keeps the sheet open
- * on the next — Cancel then only takes back the picture on screen.
+ * The host's pictures around the open one: the sheet PAGES between them — the
+ * two arrows on the picture's edges, ←/→ at the fit, and a swipe
+ * (`stage-deck.ts`: with A/B off, a drag at the fit reveals the neighbour and
+ * a release pages to it), as in the Develop tool and the lightbox. A page
+ * WRITES the open picture's numbers first (`onStep` gets them, as Done would)
+ * and keeps the sheet open on the next — Cancel then only takes back the
+ * picture on screen.
  */
 export interface SheetDeck {
   /** The picture on screen; the sheet starts afresh — draft, view — when it changes. */
   current: SheetDeckPicture;
   previous: SheetDeckPicture | null;
   next: SheetDeckPicture | null;
+  /** Where the open picture stands among the host's, said beside the name: «3 / 16». */
+  at?: { index: number; count: number } | null;
   /** Write `develop` to the picture on screen, then open the one `dir` away. */
   onStep: (dir: -1 | 1, develop: DevelopSettings | null) => void;
+}
+
+/**
+ * A RAW the HOST can read from its render (or a source's proxy) or from its
+ * sensor (`sensor-outside-develop.md`), offered inside the sheet: the chip
+ * that says what the picture is read from becomes the menu that changes it —
+ * the card's own rows (`MaterialMenu`), so the two cannot disagree. The host
+ * writes the pick at once, as its card does, and hands the sheet the new
+ * `file`; the draft's numbers stay.
+ */
+export interface SheetMaterial {
+  /** The picture's own name, said by the menu: `DJI_0042.DNG`. */
+  name: string;
+  current: RawMaterial;
+  /** `current` is Auto's answer, not a choice. */
+  auto: boolean;
+  rows: readonly MaterialRow[];
+  onPick: (material: RawMaterial) => void;
+  /** The sensor's base curve — the Develop tool's *Base curve*, under the materials (`sensor-curve.ts`). */
+  curve?: MaterialCurve | null;
+  /** The sensor is being read: the picture on screen is still the one before. */
+  busy?: boolean;
 }
 
 export interface DevelopSheetProps {
@@ -127,8 +155,10 @@ export interface DevelopSheetProps {
   presets?: DevelopPresets;
   /** Batch verbs the host offers (`DevelopApplyVerb`). */
   applyTo?: readonly DevelopApplyVerb[];
-  /** The pictures beside this one, for a swipe; null keeps the sheet to one picture. */
+  /** The pictures beside this one, paged to by the arrows, ←/→ and a swipe; null keeps the sheet to one picture. */
   deck?: SheetDeck | null;
+  /** A RAW whose material the host lets the sheet choose (`SheetMaterial`); null or absent, the chip only says. */
+  material?: SheetMaterial | null;
 }
 
 /**
@@ -206,6 +236,7 @@ function DevelopSheetBody({
   presets: hostPresets,
   applyTo,
   deck = null,
+  material = null,
   neighbours,
   still,
   split,
@@ -410,11 +441,36 @@ function DevelopSheetBody({
             The wrapper is `contents` at every other width, so the desktop
             row is the one flex line it always was. */}
         <div className="flex-none flex flex-wrap items-center gap-x-2.5 gap-y-1.5 min-w-0">
-          <h2 className="m-0 font-serif text-lg flex-1 min-w-0 truncate" title={title}>
-            Develop · {title}
-          </h2>
+          <div className="flex-1 min-w-0 flex items-baseline gap-2.5">
+            <h2 className="m-0 font-serif text-lg min-w-0 truncate" title={title}>
+              Develop · {title}
+            </h2>
+            {/* Where this picture stands among the host's — only when there is
+                another to page to. Against the name, not at the end of the
+                room the name is given: the row's verbs come and go with the
+                decode, and a count pushed about by them reads as a change. */}
+            {deck?.at && deck.at.count > 1 && (
+              <span className="flex-none font-mono text-2xs text-faint tabular-nums whitespace-nowrap" aria-label={`Picture ${deck.at.index + 1} of ${deck.at.count}`}>
+                {deck.at.index + 1} / {deck.at.count}
+              </span>
+            )}
+          </div>
           <div className={compact ? 'basis-full order-last flex items-center gap-2.5 min-w-0' : 'contents'}>
-            {chip && <span className={developPillClass}>{chip}</span>}
+            {chip && material ? (
+              <MaterialMenu
+                name={material.name}
+                current={material.current}
+                auto={material.auto}
+                rows={material.rows}
+                onPick={material.onPick}
+                curve={material.curve}
+                busy={material.busy}
+                pill={chip}
+                className="flex-initial"
+              />
+            ) : (
+              chip && <span className={developPillClass}>{chip}</span>
+            )}
             <span className="flex-1" />
             <DevelopClipboardActions draft={draft.draft} asShot={draft.asShot} onReplace={draft.setDraft} echo={scope} />
             {/* The compare as a switch, the Develop tool's `A/B` with the
@@ -481,6 +537,19 @@ function DevelopSheetBody({
 
         <div className="flex-1 min-h-0 flex gap-4 max-[820px]:flex-col max-[820px]:gap-3">
           <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-2 max-[820px]:flex-none">
+            {/* The stage and, OUTSIDE its element, the two arrows that page (his
+                ask, 2026-12-14): the viewport answers the pointer for the wipe,
+                the pan and the swipe, and a button inside it would fight them —
+                the lightbox's rule and its arrows. Shown under a finger too,
+                at 44 px: with A/B on, a drag places the divider and a swipe
+                pages nothing, so the arrows are the phone's only way across. */}
+            <div className="relative flex-1 min-h-0 flex flex-col max-[820px]:flex-none max-[820px]:h-[calc(var(--app-h)*0.38)]">
+            {neighbours?.previous && deckOnStep && (
+              <DeckArrow dir={-1} name={neighbours.previous.name} onStep={() => deckOnStep(-1, draft.result())} />
+            )}
+            {neighbours?.next && deckOnStep && (
+              <DeckArrow dir={1} name={neighbours.next.name} onStep={() => deckOnStep(1, draft.result())} />
+            )}
             <DevelopViewport
               picture={picture}
               parked={<ParkedPill />}
@@ -488,7 +557,10 @@ function DevelopSheetBody({
               deck={deckView}
               still={still}
               scope={scope}
-              hasFile={Boolean(file)}
+              // A picture just paged to may still be on its way to the host (a
+              // print read from its store): its slot's still stands in for
+              // it, never the empty frame's words over a black stage.
+              hasFile={Boolean(file) || Boolean(still)}
               emptyText={emptyText}
               pixelView={pixelView}
               onPick={(linear) => {
@@ -502,9 +574,10 @@ function DevelopSheetBody({
               // On a phone the picture takes a fixed share of the MEASURED app
               // height (`--app-h`, never `vh`: a locked document is where a
               // stale unit can never be corrected — `frontend.md`) and the
-              // column scrolls under it.
-              className="flex-1 max-[820px]:flex-none max-[820px]:h-[calc(var(--app-h)*0.38)]"
+              // column scrolls under it — the share is the wrapper's, above.
+              className="flex-1"
             />
+            </div>
             {/* A clip is judged MOVING: the grade on a still frame is half of
                 it. Viewing only — where it is paused is written nowhere. */}
             {picture.video && <DevelopTransport video={picture.video} className="flex-none" />}
@@ -538,6 +611,7 @@ function DevelopSheetBody({
               onApply={draft.setDraft}
               onTold={tell}
               onNaming={setNaming}
+              spread={applyTo}
             />
             <DevelopWhiteBalance
               value={draft.draft}
@@ -612,5 +686,28 @@ function DevelopSheetBody({
     </div>
     </ParkedProvider>,
     document.body,
+  );
+}
+
+/**
+ * One of the two arrows that page the sheet's deck, on the stage's edge at
+ * mid-height — the one place no corner pill, caption or readout stands. The
+ * lightbox's own arrow (`MediaLightbox.tsx`): the same round ground, the same
+ * strokes, the key said in the tooltip with the picture it opens.
+ */
+function DeckArrow({ dir, name, onStep }: { dir: -1 | 1; name: string; onStep: () => void }) {
+  const label = dir < 0 ? 'Previous picture' : 'Next picture';
+  return (
+    <button
+      type="button"
+      onClick={onStep}
+      aria-label={`${label} — ${name}`}
+      title={`${label} (${dir < 0 ? '←' : '→'}) — ${name}`}
+      className={`absolute ${dir < 0 ? 'left-2' : 'right-2'} top-1/2 -translate-y-1/2 z-10 w-9 h-9 pointer-coarse:w-11 pointer-coarse:h-11 grid place-items-center rounded-full border border-line bg-surface/86 backdrop-blur-[2px] text-ink-soft hover:text-accent hover:border-line-strong cursor-pointer transition-colors`}
+    >
+      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d={dir < 0 ? 'M10 3.5 5.5 8 10 12.5' : 'M6 3.5 10.5 8 6 12.5'} />
+      </svg>
+    </button>
   );
 }

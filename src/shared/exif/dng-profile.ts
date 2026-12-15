@@ -26,6 +26,8 @@ export const PROFILE_TAG = {
   asShotNeutral: 50728,
   asShotWhiteXY: 50729,
   baselineExposure: 50730,
+  baselineNoise: 50731,
+  baselineSharpness: 50732,
   illuminant1: 50778,
   illuminant2: 50779,
   profileCalibrationSignature: 50932,
@@ -42,6 +44,8 @@ export const PROFILE_TAG = {
   lookTableData: 50982,
   hueSatMapEncoding: 51107,
   lookTableEncoding: 51108,
+  /** The capture's noise as a model: variance = scale × signal + offset, per plane or once. */
+  noiseProfile: 51041,
   baselineExposureOffset: 51109,
   defaultBlackRender: 51110,
   /** DNG 1.6: a local tone map (Apple's ProRAW carries one). */
@@ -84,6 +88,16 @@ export interface DngProfile {
   asShotWhiteXY: [number, number] | null;
   baselineExposure: number | null;
   baselineExposureOffset: number | null;
+  /** `BaselineNoise` / `BaselineSharpness`: this body against a reference camera, 1 = the same. Absent on a profile not read from a file. */
+  baselineNoise?: number | null;
+  baselineSharpness?: number | null;
+  /**
+   * `NoiseProfile` as ONE pair, the planes averaged: the variance of the
+   * linear signal x in [0, 1] is `scale × x + offset` — what the capture's
+   * own ISO and sensor left, said by the camera rather than guessed from an
+   * ISO number. Null when the file states none.
+   */
+  noiseProfile?: { scale: number; offset: number } | null;
   /** `ProfileName`, e.g. `Adobe Standard`, or ''. */
   name: string;
   copyright: string;
@@ -215,6 +229,19 @@ export function readDngProfile(view: DataView, map: Map<number, Entry>, little: 
   }
 
   const xy = nums(view, map.get(T.asShotWhiteXY), little);
+  const np = nums(view, map.get(T.noiseProfile), little);
+  let noiseProfile: { scale: number; offset: number } | null = null;
+  if (finite(np) && np.length >= 2 && np.length % 2 === 0) {
+    let scale = 0;
+    let offset = 0;
+    for (let i = 0; i < np.length; i += 2) {
+      scale += np[i];
+      offset += np[i + 1];
+    }
+    const planes = np.length / 2;
+    // A model that says no noise at all, or a negative one, is not a model.
+    if (scale >= 0 && scale / planes < 1 && scale / planes + offset / planes > 0) noiseProfile = { scale: scale / planes, offset: Math.max(0, offset / planes) };
+  }
   return {
     calibrations,
     thirdIlluminant: map.has(T.illuminant3),
@@ -223,6 +250,9 @@ export function readDngProfile(view: DataView, map: Map<number, Entry>, little: 
     asShotWhiteXY: finite(xy) && xy.length === 2 ? [xy[0], xy[1]] : null,
     baselineExposure: num(view, map.get(T.baselineExposure), little) ?? null,
     baselineExposureOffset: num(view, map.get(T.baselineExposureOffset), little) ?? null,
+    baselineNoise: num(view, map.get(T.baselineNoise), little) ?? null,
+    baselineSharpness: num(view, map.get(T.baselineSharpness), little) ?? null,
+    noiseProfile,
     name: text(view, map.get(T.profileName)),
     copyright: text(view, map.get(T.copyright)),
     calibrationSignature: text(view, map.get(T.profileCalibrationSignature)),

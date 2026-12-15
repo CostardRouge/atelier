@@ -64,10 +64,12 @@ import {
   type MonoMix,
 } from './mixer';
 import {
+  carriesExposure,
   cloneBaseCurve,
   describeBaseCurve,
   makeBaseShaper,
   normaliseBaseCurve,
+  perChannels,
   portableBaseCurve,
   sameBaseCurve,
   type BaseCurve,
@@ -296,6 +298,8 @@ export function developBase(d: DevelopSettings | null | undefined): DevelopBase 
 /** The linear gain a RAW develop applies before its sliders; 1 for a render. */
 export function rawGainOf(d: DevelopSettings | null | undefined): number {
   if (!isRawDevelop(d)) return 1;
+  // Under the file's own intent the exposure is IN the curve (`carriesExposure`): the metered gain stands down.
+  if (carriesExposure(d?.baseCurve)) return 1;
   const g = d?.rawGain;
   return typeof g === 'number' && Number.isFinite(g) && g > 0 ? g : 1;
 }
@@ -886,13 +890,28 @@ export interface ToneShape {
    * domain — applied FIRST, before the bands; null for none (Linear, or a
    * render). With one and no slider the shape is still there, so the head
    * tabulates it; its own end above white is a line, so `top` stays 1 and
-   * the headroom passes through as numbers, as with no curve.
+   * the headroom passes through as numbers, as with no curve. Null too for a
+   * curve applied PER CHANNEL (`BaseCurve.per`): that one runs before this
+   * stage, on the channels (`channelBase`), and the bands act on what it
+   * leaves.
    */
   base: ((L: number) => number) | null;
 }
 
-/** Luminance of the displayed white after the white balance and the gains — `developLinear`'s own order on [1, 1, 1]. */
-function whiteLuminance(d: DevelopSettings): number {
+/**
+ * A base curve applied PER CHANNEL, the hue kept (`BaseCurve.per`), resolved:
+ * the curve on the extended encoded domain, and the brightest encoded value a
+ * CHANNEL can reach — its table's domain on the GPU, as `ToneShape.domain` is
+ * the tone table's. Null for a curve on luminance, or none.
+ */
+export interface ChannelBase {
+  shaper: (L: number) => number;
+  /** ≥ 1. */
+  domain: number;
+}
+
+/** The displayed white after the white balance and the gains, per channel — `developLinear`'s own order on [1, 1, 1]. */
+function whiteChannels(d: DevelopSettings): [number, number, number] {
   let w: [number, number, number] = [1, 1, 1];
   const raw = rawMatrixOf(d);
   if (raw) {
@@ -902,25 +921,46 @@ function whiteLuminance(d: DevelopSettings): number {
   const t = (d.temperature / 100) * TEMPERATURE_REACH;
   const tint = (d.tint / 100) * TINT_REACH;
   const gain = d.exposure ? Math.pow(2, d.exposure) : 1;
-  return gain * (LUM_R * w[0] * (1 + t) + LUM_G * w[1] * (1 - tint) + LUM_B * w[2] * (1 - t));
+  return [gain * w[0] * (1 + t), gain * w[1] * (1 - tint), gain * w[2] * (1 - t)];
+}
+
+/** Luminance of that white. */
+function whiteLuminance(d: DevelopSettings): number {
+  const w = whiteChannels(d);
+  return LUM_R * w[0] + LUM_G * w[1] + LUM_B * w[2];
+}
+
+/** The base curve this develop applies per channel, resolved — null when it applies it on luminance, or has none. */
+export function channelBase(d: DevelopSettings): ChannelBase | null {
+  const curve = effectiveBaseCurve(d);
+  if (!perChannels(curve)) return null;
+  const shaper = makeBaseShaper(curve);
+  if (!shaper) return null;
+  const w = whiteChannels(d);
+  return { shaper, domain: Math.max(1, encodeTone(Math.max(w[0], w[1], w[2]) * rawGainOf(d))) };
 }
 
 export function toneShape(d: DevelopSettings): ToneShape | null {
   const yWhite = whiteLuminance(d);
   const sliders = d.highlights || d.shadows || d.whites || d.blacks || d.contrast || d.brightness;
-  const base = makeBaseShaper(effectiveBaseCurve(d));
+  const curve = effectiveBaseCurve(d);
+  const shaper = makeBaseShaper(curve);
+  // A curve applied per channel has already run when this stage reads the luminance (`channelBase`).
+  const base = perChannels(curve) ? null : shaper;
   if (!sliders && !base && yWhite <= 1) return null;
   const lWhite = encodeTone(yWhite);
   // A RAW's sensor keeps `gain` above the displayed white; a render keeps nothing.
   const lTop = encodeTone(yWhite * rawGainOf(d));
   const recovery = Math.min(1, Math.max(0, -d.highlights / 100) + Math.max(0, -d.whites / 100));
   const lRef = lWhite + (lTop - lWhite) * recovery;
-  // The reference white and black go through the base curve first, as every pixel does.
-  const curved = (L: number) => rawTone(base ? base(L) : L, d);
+  // The reference white and black go through the base curve first, as every
+  // pixel does — a grey comes out of either application at the same place.
+  const curved = (L: number) => rawTone(shaper ? shaper(L) : L, d);
   const top = Math.min(1 + ROLLOFF_REACH, Math.max(1, curved(lRef)));
   const bottom = Math.max(-ROLLOFF_REACH, Math.min(0, curved(0)));
   return {
-    domain: Math.max(1, lTop),
+    // What reaches the table: the luminance as the gains left it, or as a per-channel curve did.
+    domain: Math.max(1, lTop, shaper && !base ? shaper(lTop) : 1),
     knee: 1 - Math.min(KNEE_MAX, KNEE_RATE * (top - 1)),
     top,
     bottom,
@@ -1016,14 +1056,17 @@ export interface DevelopShapers {
   luma: ((L: number) => number) | null;
   /** Levels and the rgb / per-channel curves, on encoded channel values. */
   channels: ChannelShaper | null;
+  /** A RAW's base curve applied per channel, the hue kept — before the tone curve; null for none. */
+  base: ChannelBase | null;
 }
 
-const NO_SHAPERS: DevelopShapers = Object.freeze({ tone: null, luma: null, channels: null });
+const NO_SHAPERS: DevelopShapers = Object.freeze({ tone: null, luma: null, channels: null, base: null });
 
 export function makeDevelopShapers(d: DevelopSettings): DevelopShapers {
   const tone = toneShape(d);
-  if (!tone && isDefaultCurves(d.curves) && isDefaultLevels(d.levels)) return NO_SHAPERS;
-  return { tone, luma: makeLumaShaper(d.curves), channels: makeChannelShaper(d.curves, d.levels) };
+  const base = channelBase(d);
+  if (!tone && !base && isDefaultCurves(d.curves) && isDefaultLevels(d.levels)) return NO_SHAPERS;
+  return { tone, luma: makeLumaShaper(d.curves), channels: makeChannelShaper(d.curves, d.levels), base };
 }
 
 /**
@@ -1046,8 +1089,9 @@ function shapeChannel(lin: number, channel: 0 | 1 | 2, shape: ChannelShaper): nu
  * when every field is 0, and a value above white passes through untouched
  * when nothing reaches the luminance.
  *
- * Order: white balance → exposure → the luminance curve as one ratio (a RAW's
- * base curve first, then the bands and the contrast, `toneCurve`) → the
+ * Order: white balance → exposure → a RAW's base curve where it is applied
+ * per channel (`BaseCurve.per`) → the luminance curve as one ratio (a RAW's
+ * base curve first where it is not, then the bands and the contrast, `toneCurve`) → the
  * luma curve, also as a ratio → levels and the per-channel curves → saturation
  * and vibrance around the new luminance → the colour mixer (`mixer.ts`) →
  * colour grading (`grading.ts`).
@@ -1091,6 +1135,30 @@ export function developLinear(
     r *= gain;
     g *= gain;
     b *= gain;
+  }
+
+  // A base curve applied PER CHANNEL (`BaseCurve.per`), the DNG SDK's way: the
+  // brightest and the darkest channel through the curve, the middle one put
+  // back between them where it stood. The hue is kept, a grey stays grey, and
+  // no channel is carried past white by the others' luminance.
+  if (shapers.base) {
+    const max = r > g ? (r > b ? r : b) : g > b ? g : b;
+    if (max > 0) {
+      const min = r < g ? (r < b ? r : b) : g < b ? g : b;
+      const f = shapers.base.shaper;
+      const top = decodeTone(f(encodeTone(max)));
+      if (max > min) {
+        const bottom = decodeTone(f(encodeTone(min)));
+        const k = (top - bottom) / (max - min);
+        r = bottom + (r - min) * k;
+        g = bottom + (g - min) * k;
+        b = bottom + (b - min) * k;
+      } else {
+        r = top;
+        g = top;
+        b = top;
+      }
+    }
   }
 
   const Y = LUM_R * r + LUM_G * g + LUM_B * b;

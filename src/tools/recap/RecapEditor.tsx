@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { navigate } from '../../app/use-hash-route';
 import DevelopSheet from '../../shared/develop/DevelopSheet';
+import type { DevelopApplyVerb } from '../../shared/develop/develop-host';
+import { sameDevelop, type DevelopSettings } from '../../shared/develop/develop';
+import { drawsInImg } from '../../shared/develop/stage-deck';
 import { useLutStack } from '../../shared/lut/use-lut-stack';
 import { gradeKey, type SavedGrade } from '../../shared/lut/saved-grade';
-import { cleanRecapTitle, withCleared, withPick, withPicture, withPictures, withRecap, withRoomFor, withSwap, type RecapDoc, type RecapPicture } from '../../shared/recap/recap-doc';
-import { carouselSlides, clipSlideNumbers, layoutRecap, pageOfSlot, styleRoleOfText, type CarouselSlide } from '../../shared/recap/recap-layout';
+import { MAX_SLIDES, cleanRecapTitle, withCleared, withPick, withPicture, withPictures, withRecap, withRoomFor, withSwap, type RecapDoc, type RecapPicture } from '../../shared/recap/recap-doc';
+import { clipSlideNumbers, layoutRecap, pageOfSlot, recapSlides, styleRoleOfText, type CarouselSlide } from '../../shared/recap/recap-layout';
 import SlideStrip from './SlideStrip';
 import PlacesTray from './PlacesTray';
 import SlideTray from './SlideTray';
@@ -14,8 +17,10 @@ import { tripPlaceFacts } from '../../shared/recap/recap-places';
 import { tripOf } from '../../shared/recap/recap-opener-trip';
 import RuleSection from './RuleSection';
 import { CarouselSection, SheetSection } from './CarouselPanel';
-import { NestMotionSection } from './NestPanels';
-import { filledOf, naturalLength, pageAt, planFilm } from '../../shared/recap/recap-motion';
+import { NestClipSection, NestMotionSection, NestSortSection } from './NestPanels';
+import PictureThumb from './PictureThumb';
+import { nestDominant } from '../../shared/recap/recap-nest-paint';
+import { filledOf, naturalLength, pageAt, planFilm, type ClipLength } from '../../shared/recap/recap-motion';
 import { defileTicks, hasOpenerSlide, openerRest, planOpener } from '../../shared/recap/recap-opener-plan';
 import { inOpener } from '../../shared/recap/recap-opener-paint';
 import { PlayClock } from '../../shared/media/play-clock';
@@ -25,7 +30,7 @@ import { PAINT_FONTS, paintRecap, type Drawable, type PaintSources } from '../..
 import { DEFAULT_FRAME, isDefaultFrame, type Frame } from '../../shared/recap/recap-frame';
 import { backgroundChoices, type ClipChoice } from '../../shared/recap/recap-clips';
 import ClipDrawer from './ClipDrawer';
-import { countMax, deleteTarget, hasCarouselPictures, heldAssets, oneFolder, shownCount, withAdded, withHandPicked, withRemoved, withSwappedFlow } from '../../shared/recap/recap-selection';
+import { countMax, deleteTarget, hasCarouselPictures, heldAssets, oneFolder, otherShownPhotos, shownCount, shownPhotoAround, withAdded, withDevelopOn, withHandPicked, withRemoved, withSwappedFlow } from '../../shared/recap/recap-selection';
 import StyleSection from './StyleSection';
 import { backgroundPicture, resolveRecap, templateDays, type DeviceAliases } from '../../shared/recap/recap-slots';
 import { todayIso } from '../../shared/roadtrip/trip-days';
@@ -44,7 +49,7 @@ import { isHelpKey } from '../../shared/ui/editor-keys';
 import useEditorKeys from '../../shared/ui/use-editor-keys';
 import { useIsCompact } from '../../shared/ui/use-layout-mode';
 import { useSurface } from '../../shared/ui/use-surface';
-import { AboutSection, BackgroundSection, LayoutSection, MotionSection, SlotSection, SourcesSection, type Change } from './RecapPanels';
+import { AboutSection, BackgroundSection, LayoutSection, MotionSection, SlotSection, SourcesSection, materialCurve, materialRows, type Change } from './RecapPanels';
 import { isTripOpener } from '../../shared/recap/recap-opener';
 import { openerTripFrom } from '../../shared/recap/recap-opener-trip';
 import OpenerSection from './OpenerSection';
@@ -53,11 +58,12 @@ import { textStyleOf, type TextRole, type TextStyle } from '../../shared/recap/r
 import { STORY_FONTS, type StoryFontId } from '../../shared/story/fonts';
 import RecapStage, { sameSelection, type Selection } from './RecapStage';
 import { fillFromWinnow } from './recap-fill';
-import { pictureOfFile, pictureOfRow, printOf, sensorFileOf } from './recap-media';
+import { pictureOfFile, pictureOfRow, printAs, sensorFileOf } from './recap-media';
 import { sensorStill } from '../../shared/develop/sensor-still';
-import { pictureMaterial } from '../../shared/recap/recap-raw';
-import { markSensorStill } from '../../shared/develop/sensor-still-mark';
-import { getClip, getValue, putThumb, setValue } from './recap-store';
+import { isRawPicture, materialIsAuto, pictureCurve, pictureMaterial, picturePrintKey, printCurve } from '../../shared/recap/recap-raw';
+import { markRenderPrint, markSensorStill } from '../../shared/develop/sensor-still-mark';
+import { getClip, getPrint, getValue, putThumb, setValue } from './recap-store';
+import { useDeckStills } from './use-deck-stills';
 import { gradedCopy, useRecapPictures } from './use-recap-pictures';
 import { decodePhoto } from '../../shared/media/photo-frame';
 import { useRecapCommands } from './use-recap-commands';
@@ -223,7 +229,8 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
   const opener = useMemo(() => planOpener(view, resolved, aliases, tripOpener.plan), [view, resolved, aliases, tripOpener.plan]);
   const openerSlide = hasOpenerSlide(doc, opener);
   const clipSlides = useMemo(() => clipSlideNumbers(doc, resolved, layout, openerSlide), [doc, resolved, layout, openerSlide]);
-  const slides = useMemo(() => carouselSlides(doc, resolved, layout, openerSlide), [doc, resolved, layout, openerSlide]);
+  // Every slide, for the strip under the stage — a carousel carries the first twenty of them (`carouselSlides`).
+  const slides = useMemo(() => recapSlides(doc, resolved, layout, openerSlide), [doc, resolved, layout, openerSlide]);
 
   const ctx = useMemo(() => ({ client, instance, files }), [client, instance, files]);
   const shownKeys = useMemo(() => {
@@ -250,14 +257,18 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
   const soundRef = useRef(sound);
   soundRef.current = sound;
   const slotKeys = useMemo(() => new Map(resolved.slots.flatMap((s) => (s.picture ? [[s.id, s.picture.key] as [string, string]] : []))), [resolved]);
-  const clipLength = useCallback(
-    (slot: string) => {
-      const pic = resolved.slots.find((s) => s.id === slot)?.picture;
-      if (!pic || pic.kind !== 'video') return null;
-      return clips.lengths.get(pic.key) ?? pic.duration ?? null;
-    },
-    [resolved, clips.lengths],
-  );
+  const clipLength = useMemo<ClipLength>(() => {
+    const picOf = (slot: string) => resolved.slots.find((s) => s.id === slot)?.picture ?? null;
+    return Object.assign(
+      (slot: string) => {
+        const pic = picOf(slot);
+        if (!pic || pic.kind !== 'video') return null;
+        return clips.lengths.get(pic.key) ?? pic.duration ?? null;
+      },
+      // How that clip spends its time, where the template plays it by settings (a Nest: `recap-clip-play.ts`).
+      { play: (slot: string) => picOf(slot)?.play ?? null },
+    );
+  }, [resolved, clips.lengths]);
   const film = useMemo(() => planFilm(view, layout, clipLength, filledOf(resolved), opener), [view, layout, resolved, clipLength, opener]);
   const natural = useMemo(() => naturalLength(doc, layout, clipLength, filledOf(resolved), opener), [doc, layout, resolved, clipLength, opener]);
   // A Défilé's ticks, played live with the stage and mixed into the Reel.
@@ -398,10 +409,28 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
   const framingRef = useRef(framing);
   framingRef.current = framing;
 
+  // *Sort by colour* (Nest lab 2): the Nest's pictures in his order, and each one's dominant colour as the Nest
+  // measures it — on the small copy when the print is not in hand yet, which is the same picture.
+  const nestFlow = useMemo(() => (doc.template === 'nest' ? resolved.slots.flatMap((s) => (s.flow && s.picture ? [s.picture] : [])) : []), [doc.template, resolved]);
+  const nestPage = layout.pages[0];
+  const nestColour = useCallback(
+    (pic: RecapPicture) => {
+      const d = pictures.still(pic.key) ?? pictures.small(pic.key);
+      return d && nestPage ? nestDominant(d, pic.frame, nestPage.width, nestPage.height) : null;
+    },
+    // `version` moves when a picture lands.
+    [pictures.still, pictures.small, pictures.version, nestPage?.width, nestPage?.height],
+  );
   const sources = useMemo<PaintSources>(
     () => ({ still: pictures.still, ...clips.sources }),
     // The stills' identity is the hook's; it repaints through `version`.
     [pictures.still, clips.sources, pictures.version, clips.version],
+  );
+  // The STAGE alone shows a picture's small copy while its print is on its way (`use-recap-pictures.ts`); an export,
+  // the poster, a frame and an agent's read take `sources` — the print or nothing.
+  const stageSources = useMemo<PaintSources>(
+    () => ({ still: pictures.shown, ...clips.sources }),
+    [pictures.shown, clips.sources, pictures.version, clips.version],
   );
 
   // ---- framing: what a frame moves over, and where it is written -----------------------
@@ -779,34 +808,95 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
 
   // ---- develop ------------------------------------------------------------------------
   const developPic = developing ? doc.pictures.find((p) => p.key === developing) : null;
-  const [developFile, setDevelopFile] = useState<File | null>(null);
+  // What the sheet's picture is read from: the picture's own material — its card's menu, and the sheet's chip.
+  const developMaterial = developPic ? pictureMaterial(developPic, doc) : 'render';
+  // On its sensor, the base curve it is drawn with is part of what is read: another curve is another print.
+  const developCurve = developPic && developMaterial === 'sensor' ? pictureCurve(developPic) : null;
+  // The file the sheet works on, named with its picture: the sheet PAGES (its deck, below), and the render right after a
+  // page still holds the picture before — its file must never reach the next one's sheet, not for a frame.
+  const [developRead, setDevelopRead] = useState<{ key: string; file: File } | null>(null);
+  // Another picture starts from nothing (or from its file in hand, at once); another MATERIAL of the same one keeps the
+  // picture on screen while it is read.
+  const developFile =
+    developRead && developRead.key === developing ? developRead.file : ((developing && developMaterial === 'render' ? files.get(developing) : null) ?? null);
+  // A material being read (a sensor: the original fetched, then decoded), and one that could not be.
+  const [developReading, setDevelopReading] = useState(false);
+  const [developShort, setDevelopShort] = useState(false);
   useEffect(() => {
     let alive = true;
-    setDevelopFile(null);
-    if (!developPic) return;
-    // On its sensor a RAW is developed on its sensor's print — the file in hand would give the sheet its embedded render.
-    const material = pictureMaterial(developPic, doc);
-    const local = material === 'render' ? files.get(developPic.key) : undefined;
-    if (local) {
-      setDevelopFile(local);
+    setDevelopShort(false);
+    setDevelopReading(false);
+    if (!developPic) {
+      setDevelopRead(null);
       return;
     }
-    void printOf(developPic, ctx, material).then((b) => {
-      if (!alive || !b) return;
-      const file = new File([b], `${developPic.name.replace(/\.[^.]+$/, '')}.jpg`, { type: 'image/jpeg' });
-      // On its sensor the sheet's chip says so, not «JPEG · 8-bit» (`sensor-still-mark.ts`).
-      if (material === 'sensor' && developPic.width && developPic.height) {
-        markSensorStill(file, { raw: developPic.name, sensor: { width: developPic.width, height: developPic.height }, rung: null, developed: false });
-      }
-      setDevelopFile(file);
-    });
+    const pic = developPic;
+    // On its sensor a RAW is developed on its sensor's print — the file in hand would give the sheet its embedded render.
+    const local = developMaterial === 'render' ? files.get(pic.key) : undefined;
+    if (local) {
+      setDevelopRead({ key: pic.key, file: local });
+      return;
+    }
+    setDevelopReading(true);
+    void printAs(pic, ctx, developMaterial)
+      .catch(() => null)
+      .then((print) => {
+        if (!alive) return;
+        setDevelopReading(false);
+        if (!print) return;
+        const file = new File([print.blob], `${pic.name.replace(/\.[^.]+$/, '')}.jpg`, { type: 'image/jpeg' });
+        // The sheet's chip names what the print was made from, never «JPEG · 8-bit» (`sensor-still-mark.ts`).
+        if (print.material === 'sensor') {
+          if (pic.width && pic.height) markSensorStill(file, { raw: pic.name, sensor: { width: pic.width, height: pic.height }, rung: null, developed: false, curve: printCurve(pic) ?? null });
+        } else if (pic.origin === 'winnow') markRenderPrint(file, { of: pic.name, via: 'proxy' });
+        else if (isRawPicture(pic)) markRenderPrint(file, { of: pic.name, via: 'render' });
+        // A sensor asked for and not reached: the render's print is shown, and the sheet says so.
+        setDevelopShort(print.material !== developMaterial);
+        setDevelopRead({ key: pic.key, file });
+      });
     return () => {
       alive = false;
     };
-  }, [developing]);
+  }, [developing, developMaterial, developCurve]);
   useEffect(() => {
     if (developPic) stack.setDevelop(developPic.develop ?? null);
   }, [developing]);
+
+  // The sheet's batch verb (his ask on a Nest, 2026-12-14): its numbers — or a preset, from the preset's own row —
+  // onto the other photographs the recap SHOWS, each its own copy, now; Done still writes the open one.
+  const developOthers = useMemo(() => (developing ? otherShownPhotos(resolved, developing) : []), [resolved, developing]);
+  const developApplyTo = useMemo<DevelopApplyVerb[]>(() => {
+    const n = developOthers.length;
+    if (!n) return [];
+    return [
+      {
+        id: 'recap',
+        label: `Apply to ${n} other picture${n === 1 ? '' : 's'}`,
+        all: `Apply to all ${n + 1} pictures`,
+        hint: 'the other photographs this recap shows',
+        // The open picture's base curve goes with its numbers where it chose one — as a paste carries it in Develop.
+        run: (settings: DevelopSettings) => change((d) => withDevelopOn(d, developOthers, settings, d.pictures.find((p) => p.key === developing)?.curve)),
+      },
+    ];
+  }, [developOthers, change]);
+
+  // The sheet PAGES among the photographs the recap shows (his ask, 2026-12-14: «aware of the siblings», arrows) — the
+  // batch verb's own list and order, so «3 / 16» counts what «all 16» writes to.
+  const developAround = useMemo(() => (developing ? shownPhotoAround(resolved, developing) : null), [resolved, developing]);
+  // A neighbour's still: its kept print, else its file of this visit when an `<img>` draws it — never a fetch.
+  const deckStill = useDeckStills([developAround?.previous ?? null, developAround ? developing : null, developAround?.next ?? null], async (key) => {
+    const pic = doc.pictures.find((p) => p.key === key);
+    if (!pic) return null;
+    const kept = (pictureMaterial(pic, doc) === 'sensor' ? await getPrint(picturePrintKey(pic, doc)) : null) ?? (await getPrint(key));
+    if (kept) return new File([kept], `${pic.name.replace(/\.[^.]+$/, '')}.jpg`, { type: 'image/jpeg' });
+    const local = files.get(key);
+    return local && drawsInImg(local) ? local : null;
+  });
+
+  const deckPicture = (key: string | null) => {
+    const pic = key ? doc.pictures.find((p) => p.key === key) : null;
+    return pic ? { id: pic.key, name: pic.name, file: deckStill(pic.key) } : null;
+  };
 
   const lookOf = (): SavedGrade | null => {
     const layers = stack.toSaved();
@@ -859,7 +949,7 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
       if (pictureMaterial(pic, doc) === 'sensor') {
         const raw = await sensorFileOf(pic, { ...ctx, signal });
         if (!raw) return null;
-        const still = await sensorStill(raw, { edge: 4096, purpose: 'export', signal });
+        const still = await sensorStill(raw, { edge: 4096, purpose: 'export', signal, curve: pictureCurve(pic) });
         const bmp = await createImageBitmap(still.blob);
         const graded = gradedCopy(stack, pic, bmp);
         if (graded) {
@@ -950,6 +1040,15 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
                 }
               />
             )}
+            {doc.template === 'nest' && (
+              <NestSortSection
+                resolved={resolved}
+                change={change}
+                flow={nestFlow}
+                dominant={nestColour}
+                thumb={(pic) => <PictureThumb pic={pic} client={instance ? client : null} instance={instance} file={files.get(pic.key) ?? null} className="absolute inset-0 w-full h-full" />}
+              />
+            )}
             {/* The slide on the stage: a carousel slide shows ITS pictures; the template's own page, its places, dragged to swap (a dump's and a sheet's ARE the carousel's tray). */}
             {flowPage && shownPage ? (
               <SlideTray
@@ -970,6 +1069,9 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
                 selected={selection?.kind === 'cell' ? selection.id : null}
                 onSelect={(id) => select({ kind: 'cell', id })}
               />
+            )}
+            {doc.template === 'nest' && slot?.picture?.kind === 'video' && (
+              <NestClipSection pic={slot.picture} length={clips.lengths.get(slot.picture.key) ?? slot.picture.duration ?? 0} base={doc.nest.hold + doc.nest.move} change={change} />
             )}
             {slot ? (
               <SlotSection
@@ -1177,7 +1279,7 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
       resolved={resolved}
       layout={layout}
       film={film}
-      sources={sources}
+      sources={stageSources}
       page={Math.min(page, pageCount - 1)}
       clock={clock}
       version={pictures.version + clips.version + (fontsReady ? 1 : 0) + facesLoaded + tripOpener.version}
@@ -1207,10 +1309,11 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
   );
 
   // ---- the strip of slides under the stage (carousel lab, A) ---------------------------
+  // Painted from the SMALL copies: sixty pages 46 px wide have no use for sixty 2048 px prints (`recap-small.ts`).
   const peekSources = useMemo<PaintSources>(
-    () => ({ still: pictures.still, ...clips.peek }),
+    () => ({ still: pictures.small, ...clips.peek }),
     // The stills' identity is the hook's; it repaints through `version`.
-    [pictures.still, clips.peek, pictures.version, clips.version],
+    [pictures.small, clips.peek, pictures.version, clips.version],
   );
   // The strip's current slide is the opener's only while the playhead is in it: read off the clock, re-rendered when it flips.
   const openerNow = useClockSelect(clock, (c) => openerSlide && inOpener(film, c.t));
@@ -1238,7 +1341,9 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
       layout={layout}
       film={film}
       slides={slides}
+      carried={MAX_SLIDES}
       sources={peekSources}
+      pending={pictures.pending}
       aliases={aliases}
       clipSlides={clipSlides}
       version={pictures.version + clips.version + (fontsReady ? 1 : 0) + facesLoaded}
@@ -1360,6 +1465,52 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
           emptyText="The picture is on its way…"
           stack={stack}
           value={developPic.develop ?? null}
+          // A RAW's material, chosen on the chip as on its card: written at once, the sheet's numbers kept.
+          material={
+            isRawPicture(developPic)
+              ? {
+                  name: developPic.name,
+                  current: developMaterial,
+                  auto: materialIsAuto(developPic, doc),
+                  rows: materialRows(developPic),
+                  curve: materialCurve(developPic, change),
+                  busy: developReading && developMaterial === 'sensor',
+                  onPick: (m) => {
+                    const key = developPic.key;
+                    change((d) => withPicture(d, key, { material: m }));
+                  },
+                }
+              : null
+          }
+          note={developShort ? `Its sensor could not be read${developPic.origin === 'winnow' ? ' — the original is out of reach' : ' — its file is not in hand in this visit'}: this is still its ${developPic.origin === 'winnow' ? 'proxy' : 'camera render'}.` : null}
+          applyTo={developApplyTo}
+          deck={
+            developAround
+              ? {
+                  // The still its slot showed first, so a page lands with no seam; the sheet's own file once there is no other.
+                  current: { id: developPic.key, name: developPic.name, file: deckStill(developPic.key) ?? developFile },
+                  previous: deckPicture(developAround.previous),
+                  next: deckPicture(developAround.next),
+                  at: developAround,
+                  // A page writes as Done does — this picture's numbers and the recap's look — and the sheet stays open
+                  // on the one beside; the stage behind follows, so closing leaves its cell selected.
+                  onStep: (dir, develop) => {
+                    const to = dir < 0 ? developAround.previous : developAround.next;
+                    if (!to) return;
+                    const look = lookOf();
+                    const key = developPic.key;
+                    restored.current = gradeKey(look);
+                    // Paging across untouched pictures writes nothing: no undo step per arrow.
+                    if (!sameDevelop(develop, developPic.develop ?? null) || gradeKey(look) !== lookKey) {
+                      change((d) => withRecap(withPicture(d, key, { develop }), { look }));
+                    }
+                    setDeveloping(to);
+                    const cell = resolved.slots.find((s) => s.picture?.key === to);
+                    if (cell) select({ kind: 'cell', id: cell.id });
+                  },
+                }
+              : null
+          }
           footerHint="writes to this picture; the look to the whole recap"
           onDone={(develop) => {
             const look = lookOf();

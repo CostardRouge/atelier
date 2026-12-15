@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRecapDoc, withPictures, withRecap, type RecapPicture } from './recap-doc';
 import { burstsOf, carouselPool, readCarousel } from './recap-carousel';
-import { carouselSlides, clipSlideNumbers, flowLayouts, layoutRecap } from './recap-layout';
+import { carouselSlides, clipSlideNumbers, flowLayouts, layoutRecap, recapSlides } from './recap-layout';
 import { holdingPick, resolveRecap } from './recap-slots';
 import { readPictureRules } from '../sources/winnow/picture-rules';
 
@@ -84,6 +84,22 @@ describe('a carousel’s slides', () => {
     // The clip's slide comes after the pages, and its ▶ says so.
     expect(carouselSlides(doc, r, layout).map((s) => s.key)).toEqual(['first', 'p:0', 'p:1', 'p:2', 'clip:2026-10-21']);
     expect(clipSlideNumbers(doc, r, layout).get('2026-10-21')).toBe(5);
+  });
+
+  it('shows every slide under the stage, and carries a carousel’s twenty', () => {
+    // A Nest chosen by hand: a page per picture, twenty-six of them.
+    let doc = createRecapDoc('nest', 'local', { anchor: '2026-10-01', now: 1 });
+    const pics = Array.from({ length: 26 }, (_, i) => pic(`n${i}`, `2026-10-${String(1 + i).padStart(2, '0')}`));
+    doc = withRecap(withPictures(doc, pics), { range: { from: '2026-10-01', to: '2026-10-31' }, count: 26, carousel: { ...doc.carousel, chosen: pics.map((p) => p.key) } });
+    const r = resolveRecap(doc);
+    const layout = layoutRecap(doc, r);
+    expect(layout.pages).toHaveLength(26);
+    const all = recapSlides(doc, r, layout);
+    expect(all.map((s) => (s.kind === 'page' ? s.page : -1))).toEqual(Array.from({ length: 26 }, (_, i) => i));
+    expect(carouselSlides(doc, r, layout)).toEqual(all.slice(0, 20));
+    // The opener's slide counts among a carousel's twenty, and stays first under the stage.
+    expect(recapSlides(doc, r, layout, true)).toHaveLength(27);
+    expect(carouselSlides(doc, r, layout, true).map((s) => s.key)).toEqual(['opener', ...all.slice(0, 19).map((s) => s.key)]);
   });
 
   it('follows the author’s order, and numbers the running heads in it', () => {

@@ -32,7 +32,16 @@ Today it ships twelve tools, converging into a few editors:
   month as a calendar of its days, the same day a year, a month and a week ago,
   a week, a grid, a single picture, a photo dump over a carousel, or a **Nest**
   — each picture landing inside the next as the camera pulls back (or dives
-  in), on the spot whose colour matches, where you drag it, or by chance. The recap
+  in), on the spot whose colour matches, where you drag it, or by chance, as a
+  rectangle, a circle or a diamond whose edge may fade into the picture around
+  it (the shape settles while the camera pulls back). A clip in a Nest plays:
+  selected, its slide offers **This clip** — *Whole clip* (stretched into its
+  time on screen, the speed said), *Excerpt* (a part dragged on its filmstrip,
+  at 0.5×, 1× or 2×) or *Still* (one frame) — and its own *On screen* time; it
+  waits on its first frame before its page and stops on its last after, silent
+  like every recap clip; *Sort
+  by colour* proposes an order in which each picture is close in colour to its
+  neighbour — yours beside it, a strength, nothing moved until *Apply*. The recap
   fills itself from your Winnow (or your files) — or takes exactly the pictures
   you tick in the Winnow picker, in the order you ticked them (*Use these N*; a
   dump made *Chosen by me* opens on the picker, then on the folder you used) —
@@ -264,6 +273,9 @@ inside a RAW the instance paired with it — the same list as Develop's — and,
 for a photo whose file or original is a camera RAW, its **sensor**: decoded in
 your browser by Develop's engine, with the file's lens shading and warp
 corrected, drawn on the stage and delivered by the export at up to 4096 px. A
+DNG is drawn as its own file asks — the exposure it states, its tone curve (the
+default one where it has none), colour following the contrast — which is what
+a Mac or Lightroom draw from the same file. A
 drone DNG of yours opens on its sensor by itself (its own render is 960 × 540);
 a Winnow picture only when you pick it, since its original is downloaded once
 for the session. Pick one and it is fetched (the chip shows `↓` and the proxy stays
@@ -372,7 +384,8 @@ off (one choice for every Develop screen, remembered by the browser; turned on,
 it opens on the middle). With **A/B** off, the picture at its fitted size
 **swipes** to the project's media before or after it, as in the Develop tool —
 a drag, a flick, a sideways trackpad sweep, or ← / → — and a page **writes**
-this media's numbers first, as Done would; the list's two ends resist. A clip
+this media's numbers first, as Done would; the list's two ends resist. Two
+**arrows** on the picture's edges page too, A/B on or off. A clip
 opens on the frame under the playhead and
 **plays there**: ▶ or Space runs it graded while the sliders move, the bar
 under it scrubs, the histogram and Auto read the frame it stops on, and where
@@ -1952,6 +1965,7 @@ to the slide before or after, as in the Develop tool — a drag, a flick, a
 sideways trackpad sweep, or ← / → — over the piece's slides that hold a
 picture, a collage entered on its first cell; a page **writes** this slide's
 numbers first, as Done would, so Cancel only takes back the slide on screen.
+Two **arrows** on the picture's edges page too, A/B on or off.
 A clip slide **plays** in the sheet — ▶ or Space, a bar to
 scrub — so a correction is judged moving; the piece behind the sheet does not
 play along. The correction bakes into the
@@ -2156,6 +2170,13 @@ the file says — nothing under ISO 800 for luminance, each stop above adding
 more and holding the sharpen off the strong edges — and the sharpening from
 what the picture is developed from: the most on the sensor's own data, less
 on the camera's JPEG, none on a proxy, said; the radius and Detail are yours.
+On the sensor of a DNG that states its own noise (`NoiseProfile`: DJI's do),
+that figure is read in place of the ISO — two cameras at «ISO 100» are not
+one noise — and the file's `BaselineSharpness` scales the sharpening; **a DNG
+newly put on its sensor opens with Auto detail on** (a Mini 2 at its base ISO:
+colour noise 32, sharpen 35, no luminance reduction), as a Mac or Lightroom
+apply noise reduction and sharpening to every RAW. One click on the switch
+takes it off. A picture already on its sensor is left as it is.
 **Auto upright** (the Perspective fold) reads the lines that stand and lie —
 a building's edges, a wall's courses — and where they converge writes the
 Vertical and Horizontal that make them parallel, with the Zoom that hides
@@ -2672,7 +2693,8 @@ sensor*. Each file shows its megapixels, its size, its bits and how far it
 falls short of the capture's biggest picture (`960 × 540 · 8.4× short`).
 Under the sensor, one control picks how much of the camera's own calibration
 to apply (*Gain*, *Gain map*, *+ Warp*, read from the DNG and offered only
-where the file carries it). A file that is not here is fetched from its
+where the file carries it — a grid of gains, a radial vignette correction as a
+Mavic Pro or a Mini 2 writes one, or both). A file that is not here is fetched from its
 instance and held for the session, its weight said before the click (`↓ 72
 MB`); a DNG
 beside a JPEG in a folder is the sensor with no fetch at all. The choice is
@@ -2720,8 +2742,8 @@ The curve is a choice about the numbers, so a preset and a paste carry it,
 but it acts only on a RAW's sensor: on a JPEG or a camera render it would
 apply the camera's curve twice, and waits there unused. A picture stored
 before the curve existed reads as *Linear* and does not change. It is chosen
-in the file's menu, under *The sensor*: **Base curve** — *Auto*,
-*Profile* (only where the file carries one), *Standard*, *Contrast*,
+in the file's menu, under *The sensor*: **Base curve** — *File* (a DNG),
+*Auto*, *Profile* (only where the file carries one), *Standard*, *Contrast*,
 *Shadows*, *Linear* — with the chosen curve said in
 one line under it (*our curve: a moderate S…*); picking one while the
 picture is on a render takes it to its sensor. **Auto** is the camera's own
@@ -2736,7 +2758,17 @@ thumbnail (under 640 px), frames another shape, or does not follow one curve
 *Standard*. **Profile** is the tone curve a DNG's own colour profile carries
 (an Adobe *Camera Matching* profile, an iPhone ProRAW): read from the file,
 kept on the picture like Auto's, and applied the same way, on brightness —
-where Adobe applies it per channel.
+where Adobe applies it per channel. **File** is what a DNG asks for as a
+whole: the exposure its tags state and its tone curve — its profile's, or
+the default one every DNG reader shares — as one curve applied per channel,
+the hue kept, in place of the metered exposure (which is kept, and comes
+back with any other curve). It is what a Mac, Lightroom or darktable open
+the same file on, and it is what **a DNG newly put on its sensor opens on**,
+with all the calibration its file carries (gain map, vignette, warp) rather
+than the first rung — the export always left from the top one. Another RAW
+still opens on Auto. A roll set to *RAW* from now on opens its DNGs the same
+way; a picture already developed, and a roll already set to RAW, stay
+exactly as they were.
 
 **Your own camera profile.** Under *Camera profile*, a RAW on its sensor can
 be developed with a `.dcp` you load from your own install (Adobe's *Adobe
@@ -2747,11 +2779,13 @@ fingerprint of its bytes; the picture stores that fingerprint and the
 profile's name, never the profile, so a roll kept on a Winnow carries none of
 it. Atelier ships no profile and downloads none. Opened on a device that does
 not hold it, the picture keeps the profile's colour matrix and says the rest
-is missing until the same `.dcp` is loaded there. A picture you put on its sensor opens on *Auto*; one the roll's
-*RAW* choice puts there opens on *Standard* (nothing is measured
-for a picture nobody opened), and a picture keeps the curve it already
-carries. A preset or a paste carries *Auto* as a choice, and it is measured
-again on the picture it lands on.
+is missing until the same `.dcp` is loaded there. A picture you put on its sensor opens on *File* when it is a DNG, on *Auto*
+otherwise; one the roll's *RAW* choice puts there opens on *File* too for a DNG
+— on a roll set to RAW since that opening exists — and on *Standard*
+otherwise (nothing is measured for a picture nobody opened), and a picture
+keeps the curve it already carries. A preset or a paste carries *Auto* or
+*File* as a choice, and it is measured or read again on the picture it lands
+on.
 A RAW is always
 shown from the render its camera wrote inside it, never from the browser's own
 decode of the whole file (Safari has one, and on an iPhone it was what closed
@@ -3753,14 +3787,25 @@ the period, says so, and the numbers it writes count what was read;
 from this device — never uploaded. The copy a cell draws (a JPEG of at most
 2048 px) is kept on this device, so a recap reopens and exports without its
 files; the legal notice says so. **Develop** on a picture opens Develop's own
-sheet: its correction is the picture's, the look the whole recap's.
+sheet: its correction is the picture's, the look the whole recap's. *Apply
+to N other pictures*, in the sheet, writes the same correction onto the other
+photographs the recap shows, and a preset's ⋯ offers *Apply to all N
+pictures* — that preset on every one of them in one gesture. The sheet
+**moves on** to the photograph before or after without closing — the two
+arrows on the picture's edges, ← / →, or a swipe with A/B off — across the
+photographs the recap shows, in its places' order and counted beside the name
+(*3 / 16*); moving on writes the picture you leave, as Done would, and the
+stage behind follows.
 
 **A RAW at full quality.** A camera RAW (a DJI `.DNG`, a Sony `.ARW`…) is
 read either from the **camera render** inside it — or, from a Winnow, its
 proxy — or from its **sensor**, decoded in your browser by the same engine
 as Develop, with the file's own lens shading and warp corrected. The
 picture's name in its card is the menu that chooses (*Render · Sensor ▾*);
-after a choice, a line offers the same for every RAW of the recap. By
+after a choice, a line offers the same for every RAW of the recap. Inside
+Develop's sheet the chip beside the name says what the picture is read from
+(*proxy · 8-bit*, *RAW · sensor · 8-bit*) and is the same menu: a choice
+there is written at once, the sheet stays open and your sliders stay. By
 default (*auto*) a RAW file of yours goes to its sensor when its camera
 render is under half its size — a drone DNG, whose render is 960 × 540 of a
 36-megapixel sensor — and stays on its render otherwise (a Sony ARW carries a
@@ -3768,7 +3813,19 @@ full-size one). A RAW on your Winnow stays on its proxy until you choose its
 sensor, since that means downloading the whole original (about 74 MB for a
 drone DNG), once for the session. The sensor's copy is kept like any other,
 decoded once per picture and device; on a phone it is decoded at 2560 px at
-most. An export with *Originals* reads a RAW on its sensor again at the
+most. A DNG's sensor is drawn as its file asks (the exposure it states, its
+tone curve) and with the noise reduction and sharpening its tags ask for,
+so it sits where the camera's own picture does; a copy kept under an earlier
+reading is made again. Under the two rows of that menu —
+on the card and in Develop's sheet alike — a **Base curve** group chooses the
+tone curve the sensor is drawn with, the Develop tool's own choice: *The
+file's own* (a DNG's opening), *Standard* (another RAW's), *High contrast*,
+*Lifted shadows* or *Linear*, each drawn as the same word is in Develop, at
+the gain Develop meters. A curve picked while the picture is on its render
+puts it on its sensor; the sheet's chip says a chosen one (*RAW · sensor ·
+linear · 8-bit*), each curve's copy is kept so going back costs nothing, and
+*Apply to N other pictures* carries a chosen curve to the other RAWs with the
+numbers. An export with *Originals* reads a RAW on its sensor again at the
 density of the page that enlarges it (4096 px at most), and never takes a
 RAW's small camera render in place of the copy already on the stage.
 
@@ -3839,7 +3896,10 @@ what the pill, the runs, `{place}` and the caption's tags say.
 
 **Carousels.** Every recap is a carousel: a strip under the stage shows each
 slide in its order — click one to see it, drag it to move it (the video
-follows), drop a picture from the stage onto it. After its first slide a recap
+follows), drop a picture from the stage onto it. A slide whose picture is
+still on its way (a RAW being fetched and read from its sensor takes a while)
+wears a turning ring; each picture is also kept small on the device, which is
+what the strip draws from and what the stage shows first on a later visit. After its first slide a recap
 holds nothing, its **highlights** (the best of its days the first slide does
 not show, in the photo dump's rhythm — a month's default) or, for a month, a
 slide per **week**. Where your Winnow has **favourites (♥)**, they come first —

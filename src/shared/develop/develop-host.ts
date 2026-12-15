@@ -53,5 +53,13 @@ export interface DevelopApplyVerb {
   label: string;
   /** What the batch will write, told beside the verb. */
   hint?: string;
+  /**
+   * The same batch said with the open picture counted in — "Apply to all 16
+   * pictures". Given, a PRESET's row offers it in its menu: the preset lands
+   * on the open picture's draft and `run` writes it onto the others, one
+   * gesture for «this preset on everything». Left out, presets spread through
+   * the verb alone (apply one, then press it).
+   */
+  all?: string;
   run: (settings: DevelopSettings) => void;
 }

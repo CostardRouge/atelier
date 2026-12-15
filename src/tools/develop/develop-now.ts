@@ -20,8 +20,8 @@
  * for good — the write landed equal to the document, nothing re-seeded, and
  * the stage stayed on the stored base (2026-10-08, his A7C II report).
  */
-import { isRawDevelop, type DevelopSettings } from '../../shared/develop/develop';
-import { openingBaseCurve } from '../../shared/develop/base-curve';
+import { isRawDevelop, type DevelopBase, type DevelopSettings } from '../../shared/develop/develop';
+import { cloneBaseCurve, type BaseCurve } from '../../shared/develop/base-curve';
 import { PROFILE_PENDING, type RawProfile } from '../../shared/raw/dng-color';
 
 /** The material a picture on the roll's sensor takes from the roll. */
@@ -38,6 +38,10 @@ export interface DevelopNowInput {
   followGain: number | null;
   /** The camera profile resolved with it; null before. */
   followProfile: RawProfile | null;
+  /** The curve the roll's followers open on (`followerCurve`): Standard, or a DNG's own intent. Absent: Standard. */
+  followCurve?: BaseCurve | null;
+  /** The rung they open on: the top one their file carries where the roll opens on the file's intent. Absent: the first. */
+  followBase?: DevelopBase | null;
 }
 
 export interface DevelopNow {
@@ -49,16 +53,16 @@ export interface DevelopNow {
   rollBase: RollBase | null;
 }
 
-export function developNowOf({ draft, stored, followsSensor, followGain, followProfile }: DevelopNowInput): DevelopNow {
+export function developNowOf({ draft, stored, followsSensor, followGain, followProfile, followCurve, followBase }: DevelopNowInput): DevelopNow {
   if (isRawDevelop(draft)) return { now: draft, settling: false, rollBase: null };
   const settling = isRawDevelop(stored) && stored != null;
   const rollBase: RollBase | null = followsSensor
     ? {
-        base: 'gain',
+        base: followBase && followBase !== 'proxy' ? followBase : 'gain',
         rawGain: followGain,
         // Resolved by the stage's first decode (C4), held for the visit.
         rawProfile: followProfile ?? PROFILE_PENDING,
-        baseCurve: openingBaseCurve(draft.baseCurve),
+        baseCurve: cloneBaseCurve(draft.baseCurve) ?? cloneBaseCurve(followCurve) ?? { kind: 'standard' },
       }
     : null;
   if (settling && stored) {
