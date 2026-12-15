@@ -97,6 +97,20 @@ export function withMovedFlow(doc: RecapDoc, resolved: ResolvedRecap, key: strin
   return withRecap(doc, { carousel: { ...doc.carousel, chosen } }, now);
 }
 
+/**
+ * The carousel's pictures put in ANOTHER order, all at once — an order
+ * proposed by colour, applied (`recap-colour-order.ts`). `keys` must be the
+ * same pictures: anything else is refused, the document returned as it was.
+ * The selection freezes, as after any move. One step for the editor's undo.
+ */
+export function withFlowOrder(doc: RecapDoc, resolved: ResolvedRecap, keys: readonly string[], now: number = Date.now()): RecapDoc {
+  const was = doc.carousel.chosen ?? flowKeys(resolved);
+  if (keys.length !== was.length || keys.every((k, i) => k === was[i])) return doc;
+  const had = new Set(was);
+  if (new Set(keys).size !== keys.length || !keys.every((k) => had.has(k))) return doc;
+  return withRecap(doc, { carousel: { ...doc.carousel, chosen: [...keys] } }, now);
+}
+
 /** «Let the rule choose again»: the selection unfrozen, the bench emptied. */
 export function withRuleAgain(doc: RecapDoc, now: number = Date.now()): RecapDoc {
   return withRecap(doc, { carousel: { ...doc.carousel, chosen: null, left: [], byHand: false } }, now);

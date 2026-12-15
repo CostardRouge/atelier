@@ -51,6 +51,10 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
   *Standard*, *High contrast*, *Lifted shadows* or *Linear* — under the camera render / sensor rows of the picture's
   menu, on its card and on the chip of Develop's sheet. The chip says a chosen curve, each one's copy is kept, and
   *Apply to N other pictures* carries it to the other RAWs with the numbers.
+- Recap, Nest: **Sort by colour** (Pictures tab) proposes an order in which each picture is close in colour to its
+  neighbour, so the pull-back jumps less from one picture to the next. Your order and the proposal are shown as two
+  ribbons of colours with their mean gap; *Strength* goes from your order to colour alone, *Keep the first picture*
+  holds the opening, and nothing moves until *Apply* — one step to undo.
 - Winnow picker: *Search further* at the foot of a description's results (« bird ») asks Winnow for the next 200
   closest, as many times as you like, when the first answer is not enough.
 

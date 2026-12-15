@@ -35,6 +35,7 @@ import {
   scaleOf,
   spotRules,
   tiltOf,
+  type Lab,
   type NestGrid,
   type NestSpot,
   type NestState,
@@ -117,6 +118,15 @@ function gridOf(d: Drawable, frame: Frame | undefined, W: number, H: number): Ne
   if (!kept) grids.set(d.image as object, (kept = new Map()));
   kept.set(key, grid);
   return grid;
+}
+
+/**
+ * A picture's dominant colour as the Nest measures it — the grid placement
+ * reads, so an order proposed by colour and a placement by colour agree on
+ * what a picture's colour IS. Null when the canvas cannot read it back.
+ */
+export function nestDominant(d: Drawable, frame: Frame | undefined, W: number, H: number): Lab | null {
+  return gridOf(d, frame, W, H)?.dominant ?? null;
 }
 
 const spots = new WeakMap<NestGrid, Map<string, NestSpot>>();

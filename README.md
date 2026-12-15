@@ -32,7 +32,9 @@ Today it ships twelve tools, converging into a few editors:
   month as a calendar of its days, the same day a year, a month and a week ago,
   a week, a grid, a single picture, a photo dump over a carousel, or a **Nest**
   — each picture landing inside the next as the camera pulls back (or dives
-  in), on the spot whose colour matches, where you drag it, or by chance. The recap
+  in), on the spot whose colour matches, where you drag it, or by chance; *Sort
+  by colour* proposes an order in which each picture is close in colour to its
+  neighbour — yours beside it, a strength, nothing moved until *Apply*. The recap
   fills itself from your Winnow (or your files) — or takes exactly the pictures
   you tick in the Winnow picker, in the order you ticked them (*Use these N*; a
   dump made *Chosen by me* opens on the picker, then on the folder you used) —

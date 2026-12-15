@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRecapDoc, readRecapDoc, withPictures, withRecap, type RecapPicture } from './recap-doc';
 import { carouselReport } from './recap-carousel';
-import { carouselCount, countMax, deleteTarget, flowKeys, heldAssets, oneFolder, otherShownPhotos, shownPhotoAround, withDevelopOn, withHandPicked, replaceCandidates, shownCount, withAdded, withCount, withJoined, withPlaced, withMovedFlow, withRemoved, withReplaced, withRestored, withRuleAgain, withSwappedFlow } from './recap-selection';
+import { carouselCount, countMax, deleteTarget, flowKeys, heldAssets, oneFolder, otherShownPhotos, shownPhotoAround, withDevelopOn, withHandPicked, replaceCandidates, shownCount, withAdded, withCount, withJoined, withPlaced, withFlowOrder, withMovedFlow, withRemoved, withReplaced, withRestored, withRuleAgain, withSwappedFlow } from './recap-selection';
 import { resolveRecap } from './recap-slots';
 import { DEFAULT_DEVELOP } from '../develop/develop';
 
@@ -101,6 +101,21 @@ describe('removing a picture from a carousel', () => {
     expect(flowKeys(resolveRecap(withMovedFlow(doc, r, k[1], null, 2)))).toEqual([k[0], k[2], k[3], k[4], k[5], k[1]]);
     // Dropped where it already is: nothing changes, nothing freezes.
     expect(withMovedFlow(doc, r, k[1], k[2], 2)).toBe(doc);
+  });
+
+  it('takes a whole new order at once, and only one of the same pictures', () => {
+    const doc = dump(Array.from({ length: 20 }, (_, i) => pic(i)));
+    const r = resolveRecap(doc);
+    const k = flowKeys(r);
+    const turned = [...k].reverse();
+    const out = withFlowOrder(doc, r, turned, 2);
+    expect(flowKeys(resolveRecap(out))).toEqual(turned);
+    expect(out.carousel.chosen).toEqual(turned);
+    // The same order, a picture missing, one twice, a stranger: refused, the document as it was.
+    expect(withFlowOrder(doc, r, k, 2)).toBe(doc);
+    expect(withFlowOrder(doc, r, turned.slice(1), 2)).toBe(doc);
+    expect(withFlowOrder(doc, r, [turned[0], ...turned.slice(0, -1)], 2)).toBe(doc);
+    expect(withFlowOrder(doc, r, ['nope', ...turned.slice(1)], 2)).toBe(doc);
   });
 });
 

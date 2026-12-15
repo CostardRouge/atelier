@@ -17,7 +17,9 @@ import { tripPlaceFacts } from '../../shared/recap/recap-places';
 import { tripOf } from '../../shared/recap/recap-opener-trip';
 import RuleSection from './RuleSection';
 import { CarouselSection, SheetSection } from './CarouselPanel';
-import { NestMotionSection } from './NestPanels';
+import { NestMotionSection, NestSortSection } from './NestPanels';
+import PictureThumb from './PictureThumb';
+import { nestDominant } from '../../shared/recap/recap-nest-paint';
 import { filledOf, naturalLength, pageAt, planFilm } from '../../shared/recap/recap-motion';
 import { defileTicks, hasOpenerSlide, openerRest, planOpener } from '../../shared/recap/recap-opener-plan';
 import { inOpener } from '../../shared/recap/recap-opener-paint';
@@ -403,6 +405,18 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
   const framingRef = useRef(framing);
   framingRef.current = framing;
 
+  // *Sort by colour* (Nest lab 2): the Nest's pictures in his order, and each one's dominant colour as the Nest
+  // measures it — on the small copy when the print is not in hand yet, which is the same picture.
+  const nestFlow = useMemo(() => (doc.template === 'nest' ? resolved.slots.flatMap((s) => (s.flow && s.picture ? [s.picture] : [])) : []), [doc.template, resolved]);
+  const nestPage = layout.pages[0];
+  const nestColour = useCallback(
+    (pic: RecapPicture) => {
+      const d = pictures.still(pic.key) ?? pictures.small(pic.key);
+      return d && nestPage ? nestDominant(d, pic.frame, nestPage.width, nestPage.height) : null;
+    },
+    // `version` moves when a picture lands.
+    [pictures.still, pictures.small, pictures.version, nestPage?.width, nestPage?.height],
+  );
   const sources = useMemo<PaintSources>(
     () => ({ still: pictures.still, ...clips.sources }),
     // The stills' identity is the hook's; it repaints through `version`.
@@ -1020,6 +1034,15 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
                       }
                     : null
                 }
+              />
+            )}
+            {doc.template === 'nest' && (
+              <NestSortSection
+                resolved={resolved}
+                change={change}
+                flow={nestFlow}
+                dominant={nestColour}
+                thumb={(pic) => <PictureThumb pic={pic} client={instance ? client : null} instance={instance} file={files.get(pic.key) ?? null} className="absolute inset-0 w-full h-full" />}
               />
             )}
             {/* The slide on the stage: a carousel slide shows ITS pictures; the template's own page, its places, dragged to swap (a dump's and a sheet's ARE the carousel's tray). */}

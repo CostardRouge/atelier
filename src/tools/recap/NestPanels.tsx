@@ -1,4 +1,9 @@
-import { withRecap, type RecapDoc } from '../../shared/recap/recap-doc';
+import { useMemo, useState, type ReactNode } from 'react';
+import { withRecap, type RecapDoc, type RecapPicture } from '../../shared/recap/recap-doc';
+import { DEFAULT_COLOUR_ORDER, colourOrder, describeColourOrder, labCss, meanGap } from '../../shared/recap/recap-colour-order';
+import { withFlowOrder } from '../../shared/recap/recap-selection';
+import type { ResolvedRecap } from '../../shared/recap/recap-slots';
+import type { Lab } from '../../shared/recap/recap-nest';
 import { DEFAULT_NEST, NEST_RANGES, type NestBorder, type NestDirection, type NestEase, type NestLevels, type NestPlace, type RecapNest } from '../../shared/recap/recap-nest';
 import { InspectorSection, SliderRow, ToggleField } from '../../shared/ui/Inspector';
 import Segmented from '../../shared/ui/Segmented';
@@ -170,3 +175,117 @@ export function NestMotionSection({ doc, change }: { doc: RecapDoc; change: Chan
     </>
   );
 }
+
+/** A ribbon of the order's dominant colours: the more continuous, the less the pull-back jumps. */
+function Ribbon({ colours }: { colours: readonly string[] }) {
+  return (
+    <span className="flex h-2.5 w-full overflow-hidden rounded-full" aria-hidden="true">
+      {colours.map((c, i) => (
+        <span key={i} className="flex-1" style={{ background: c }} />
+      ))}
+    </span>
+  );
+}
+
+/**
+ * *Sort by colour* (lab 2, part 3): an ORDER proposed so each picture is close in colour to its neighbour
+ * (`recap-colour-order.ts`) — his order beside the proposal, nothing moved until *Apply*, which is one undo step.
+ * Placement › Colour chooses WHERE a picture lands in its host; this chooses the order they follow each other in.
+ */
+export function NestSortSection({
+  resolved,
+  change,
+  flow,
+  dominant,
+  thumb,
+}: {
+  resolved: ResolvedRecap;
+  change: Change;
+  /** The Nest's pictures in his order. */
+  flow: readonly RecapPicture[];
+  /** A picture's dominant colour as the Nest measures it; null while its picture is not in hand. */
+  dominant: (pic: RecapPicture) => Lab | null;
+  thumb: (pic: RecapPicture) => ReactNode;
+}) {
+  const [strength, setStrength] = useState(DEFAULT_COLOUR_ORDER.strength);
+  const [keepFirst, setKeepFirst] = useState(DEFAULT_COLOUR_ORDER.keepFirst);
+  const [told, setTold] = useState<string | null>(null);
+  const labs = useMemo(() => flow.map(dominant), [flow, dominant]);
+  const missing = labs.filter((l) => l === null).length;
+  const ready = missing === 0 && flow.length >= 3;
+  const known = labs as Lab[];
+  const order = useMemo(() => (ready ? colourOrder(known, { strength, keepFirst }) : flow.map((_, i) => i)), [ready, known, strength, keepFirst, flow]);
+  const own = flow.map((_, i) => i);
+  const moves = order.some((p, i) => p !== i);
+  if (flow.length < 3) return null;
+  const css = labs.map((l) => (l ? labCss(l) : 'var(--color-line)'));
+  return (
+    <InspectorSection id="recap-nest-sort" title="Sort by colour" defaultOpen={false}>
+      <div className="flex flex-col gap-2.5">
+        <div className="flex flex-col gap-1">
+          <span className={`${legend} flex justify-between`}>
+            <span>Your order</span>
+            {ready && <span className="normal-case tracking-normal">mean gap {meanGap(known, own).toFixed(3)}</span>}
+          </span>
+          <Ribbon colours={css} />
+        </div>
+        <div className="flex flex-col gap-1">
+          <span className={`${legend} flex justify-between text-accent-ink`}>
+            <span>Proposed</span>
+            {ready && <span className="normal-case tracking-normal">mean gap {meanGap(known, order).toFixed(3)}</span>}
+          </span>
+          <div className="flex flex-wrap gap-1" aria-label="The proposed order">
+            {order.map((p, i) => (
+              <span key={flow[p].key} className="relative block w-7 aspect-[9/16] overflow-hidden rounded-[3px] bg-frame" title={`${i + 1} — ${flow[p].name}${p !== i ? ` (was ${p + 1})` : ''}`}>
+                {thumb(flow[p])}
+                {p !== i && <span className="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-accent" aria-hidden="true" />}
+              </span>
+            ))}
+          </div>
+          <Ribbon colours={order.map((p) => css[p])} />
+        </div>
+        <SliderRow
+          label="Strength"
+          value={strength}
+          min={0}
+          max={100}
+          step={1}
+          reset={DEFAULT_COLOUR_ORDER.strength}
+          format={(v) => (v === 0 ? 'your order' : v === 100 ? 'colour only' : `${v} %`)}
+          onChange={(v) => {
+            setStrength(v);
+            setTold(null);
+          }}
+        />
+        <ToggleField
+          checked={keepFirst}
+          onChange={(v) => {
+            setKeepFirst(v);
+            setTold(null);
+          }}
+          label="Keep the first picture"
+        >
+          Keep the first picture
+        </ToggleField>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="primary"
+            size="sm"
+            disabled={!ready || !moves}
+            onClick={() => {
+              const keys = order.map((p) => flow[p].key);
+              change((d) => withFlowOrder(d, resolved, keys));
+              setTold('Sorted by colour · one step to undo');
+            }}
+          >
+            Apply
+          </Button>
+          <span className="font-mono text-2xs text-muted" role="status">
+            {told ?? (missing ? `${missing} picture${missing === 1 ? '' : 's'} still on the way` : describeColourOrder(known, order))}
+          </span>
+        </div>
+      </div>
+    </InspectorSection>
+  );
+}
+
