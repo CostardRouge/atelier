@@ -47,6 +47,7 @@ export function toRollFile(roll: RollDoc, exportedAt: number = Date.now()): Roll
     pictures: structuredClone(roll.pictures),
     export: structuredClone(roll.export),
     opensOn: roll.opensOn ?? null,
+    ...(roll.sensorOpens ? { sensorOpens: roll.sensorOpens } : {}),
   };
 }
 
@@ -112,6 +113,7 @@ export function parseRollFile(text: string): RollParseResult {
       pictures: read.pictures,
       export: read.export,
       opensOn: read.opensOn ?? null,
+      ...(read.sensorOpens ? { sensorOpens: read.sensorOpens } : {}),
     },
   };
 }
@@ -138,5 +140,6 @@ export function rollDocFromFile(
     pictures: structuredClone(file.pictures).map((p) => ({ ...p, id: makeId() })),
     export: structuredClone(file.export),
     opensOn: file.opensOn ?? null,
+    ...(file.sensorOpens ? { sensorOpens: file.sensorOpens } : {}),
   };
 }

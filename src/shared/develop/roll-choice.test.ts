@@ -3,6 +3,7 @@ import { DEFAULT_DEVELOP } from './develop';
 import { renditionsOf } from '../media/renditions';
 import {
   departsFromRoll,
+  followerCurve,
   followsRoll,
   ontoRollSensor,
   ownChoice,
@@ -10,6 +11,7 @@ import {
   resolveRollChoice,
   roleOfRow,
   rollChoiceFor,
+  withRollChoice,
 } from './roll-choice';
 
 const photo = (over: { rendition?: string | null; develop?: typeof DEFAULT_DEVELOP | null; name?: string } = {}) => ({
@@ -69,6 +71,15 @@ describe('a batch onto a picture on the roll’s sensor', () => {
     // On the opening curve the stage and the export put a roll's sensor on, or the batch's own.
     expect(ontoRollSensor('sensor', photo(), true, brighter)).toEqual({ ...brighter, base: 'gain', rawGain: null, rawProfile: 'pending', baseCurve: { kind: 'standard' } });
     expect(ontoRollSensor('sensor', photo(), true, { ...brighter, baseCurve: { kind: 'linear' } })?.baseCurve).toEqual({ kind: 'linear' });
+  });
+
+  it('writes a DNG on a roll that opens its sensor on the file’s intent with a File curve still to be read', () => {
+    const dng = photo({ name: 'DJI_0042.DNG' });
+    expect(ontoRollSensor('sensor', dng, true, brighter, 'file')?.baseCurve).toEqual({ kind: 'file' });
+    // Another RAW states no intent; a curve the batch chose is the batch's; a roll chosen before stays on Standard.
+    expect(ontoRollSensor('sensor', photo(), true, brighter, 'file')?.baseCurve).toEqual({ kind: 'standard' });
+    expect(ontoRollSensor('sensor', dng, true, { ...brighter, baseCurve: { kind: 'linear' } }, 'file')?.baseCurve).toEqual({ kind: 'linear' });
+    expect(ontoRollSensor('sensor', dng, true, brighter)?.baseCurve).toEqual({ kind: 'standard' });
   });
 
   it('leaves everything else as the batch wrote it', () => {
@@ -164,5 +175,32 @@ describe('resolveRollChoice — the sensor', () => {
   it('says so where there is none', () => {
     const rows = renditionsOf({ open: { name: 'IMG_4021.JPG', here: true } });
     expect(resolveRollChoice(rows, 'sensor')).toEqual({ row: null, reason: 'no RAW in this capture', pending: false });
+  });
+});
+
+describe('the roll’s sensor, chosen', () => {
+  it('marks a roll whose sensor is chosen now, and only then', () => {
+    const roll = { name: 'r', opensOn: null as 'delivered' | 'sensor' | null };
+    expect(withRollChoice(roll, 'sensor')).toEqual({ name: 'r', opensOn: 'sensor', sensorOpens: 'file' });
+    expect(withRollChoice(roll, 'delivered')).toEqual({ name: 'r', opensOn: 'delivered' });
+    // A roll already on its sensor, chosen before the intent existed, is left exactly as it is.
+    const old: { name: string; opensOn: 'sensor' | null; sensorOpens?: 'file' | null } = { name: 'r', opensOn: 'sensor' };
+    expect(withRollChoice(old, 'sensor')).toBe(old);
+    // Leaving the sensor drops the mark; coming back is a new opening.
+    const left = withRollChoice({ ...old, sensorOpens: 'file' as const }, null);
+    expect(left).toEqual({ name: 'r', opensOn: null });
+    expect(withRollChoice(withRollChoice(old, null), 'sensor').sensorOpens).toBe('file');
+  });
+
+  it('opens a follower on its file’s intent only where the roll says so', () => {
+    const intent = { kind: 'file' as const, per: 'channels' as const, points: [{ x: 0, y: 0 }, { x: 0.5, y: 0.6 }, { x: 1, y: 1 }] };
+    expect(followerCurve('file', 'a.DNG', intent)).toEqual({ ...intent, error: null });
+    expect(followerCurve('file', 'a.DNG', intent)).not.toBe(intent);
+    // Its head not read yet: a File curve to be read, which draws Standard meanwhile.
+    expect(followerCurve('file', 'a.DNG', undefined)).toEqual({ kind: 'file' });
+    // A file that states none, another RAW, a roll chosen before: Standard.
+    expect(followerCurve('file', 'a.DNG', null)).toEqual({ kind: 'standard' });
+    expect(followerCurve('file', 'a.ARW', undefined)).toEqual({ kind: 'standard' });
+    expect(followerCurve(null, 'a.DNG', intent)).toEqual({ kind: 'standard' });
   });
 });

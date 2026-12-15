@@ -596,6 +596,15 @@ describe('a RAW base', () => {
     expect(rawGainOf(raw)).toBe(2);
     expect(rawGainOf({ ...DEFAULT_DEVELOP, base: 'gain' })).toBe(1);
     expect(rawGainOf({ ...DEFAULT_DEVELOP, rawGain: 2 })).toBe(1);
+    // Under the file's own intent the exposure is in the curve: the metered gain stands down, and is kept.
+    const points = [
+      { x: 0, y: 0 },
+      { x: 0.5, y: 0.6 },
+      { x: 1, y: 1 },
+    ];
+    expect(rawGainOf({ ...raw, baseCurve: { kind: 'file', points } })).toBe(1);
+    expect(rawGainOf({ ...raw, baseCurve: { kind: 'file' } })).toBe(2);
+    expect(rawGainOf({ ...raw, baseCurve: { kind: 'profile', points } })).toBe(2);
     expect(sameDevelop(raw, { ...raw })).toBe(true);
     expect(sameDevelop(raw, { ...raw, rawGain: 2.5 })).toBe(false);
     expect(sameDevelop(raw, withoutBase(raw))).toBe(false);

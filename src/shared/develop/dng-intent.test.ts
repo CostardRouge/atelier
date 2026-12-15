@@ -84,9 +84,9 @@ describe('dngIntent', () => {
     expect(dngIntent({ baselineExposure: 0.5, toneCurve: OWN, gainTableMap: true })).toBeNull();
   });
 
-  it('is one curve, applied per channel, said as the profile’s', () => {
+  it('is one curve, applied per channel, said as the file’s', () => {
     const intent = dngIntent({ baselineExposure: 0, toneCurve: OWN })!;
-    expect(intent.curve.kind).toBe('profile');
+    expect(intent.curve.kind).toBe('file');
     expect(perChannels(intent.curve)).toBe(true);
     expect(intent.ownCurve).toBe(true);
     expect(intent.exposure).toBe(0);

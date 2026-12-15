@@ -56,6 +56,11 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 
 ### Changed
 
+- Develop: a DNG newly put on its sensor opens as its file asks — a new **File** among the base curves (the
+  exposure the file states and its tone curve, per channel, in place of the metered exposure) and all the
+  calibration the file carries (gain map, vignette, warp), where it opened on *Auto* at the first rung. It is what a
+  Mac or Lightroom draw from the same file. A roll set to *RAW* from now on opens its DNGs the same way. Pictures
+  already developed and rolls already set to RAW do not change; *File* is one click away in their menu.
 - Recap: the window that makes a recap has two halves — a much bigger preview that plays the whole film and is titled
   with your period, and the settings beside it. The calendar's title is two lists, the month and the year, and your
   choice follows them. It opens on the precision you used last for that template, a Nest on the year.

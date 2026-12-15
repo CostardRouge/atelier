@@ -30,7 +30,8 @@
  */
 
 import { isDefaultDevelop, isRawDevelop, type DevelopSettings } from './develop';
-import { openingBaseCurve } from './base-curve';
+import { cloneBaseCurve, openingBaseCurve, type BaseCurve } from './base-curve';
+import { statesIntent } from './sensor-curve';
 import { PROFILE_PENDING } from '../raw/dng-color';
 import { isClipName } from '../library/assets';
 import type { Rendition } from '../media/renditions';
@@ -55,6 +56,42 @@ export const CHOICE_WORDS: Readonly<Record<ChoiceRole, string>> = Object.freeze(
 /** A stored value read back: anything but the two roles is "where it opens". */
 export function readRollChoice(raw: unknown): RollChoice | null {
   return raw === 'delivered' || raw === 'sensor' ? raw : null;
+}
+
+/**
+ * What a follower of the roll's sensor opens on (`RollDoc.sensorOpens`):
+ * `file`, a DNG on what its own file asks for. Absent is Standard at the
+ * metered gain — every roll whose sensor was chosen before 2026-12-15.
+ */
+export type SensorOpening = 'file';
+
+export function readSensorOpening(raw: unknown): SensorOpening | null {
+  return raw === 'file' ? 'file' : null;
+}
+
+/**
+ * `roll` with its choice set. Choosing the SENSOR is a new opening: its
+ * followers open on their file's own intent from here on (`sensorOpens`);
+ * a roll already on its sensor keeps what it had, and one that leaves the
+ * sensor drops the mark with it.
+ */
+export function withRollChoice<R extends { opensOn?: RollChoice | null; sensorOpens?: SensorOpening | null }>(roll: R, choice: RollChoice | null): R {
+  if ((roll.opensOn ?? null) === choice) return roll;
+  const { sensorOpens: _was, ...rest } = roll;
+  void _was;
+  return { ...(rest as R), opensOn: choice, ...(choice === 'sensor' ? { sensorOpens: 'file' as const } : {}) };
+}
+
+/**
+ * The curve a follower of the roll's sensor opens on, where it carries none
+ * of its own: under `file`, the intent read from its file — or a `file`
+ * curve still to be read (`needsFileCurve`) for a DNG whose head is not in
+ * hand yet, which draws Standard meanwhile; Standard otherwise.
+ */
+export function followerCurve(opens: SensorOpening | null | undefined, name: string, intent: BaseCurve | null | undefined): BaseCurve {
+  if (opens !== 'file') return { kind: 'standard' };
+  if (intent) return cloneBaseCurve(intent) as BaseCurve;
+  return intent === undefined && statesIntent(name) ? { kind: 'file' } : { kind: 'standard' };
 }
 
 interface ChoosingPicture {
@@ -123,10 +160,13 @@ export function ontoRollSensor(
   target: ChoosingPicture,
   fromSensor: boolean,
   develop: DevelopSettings | null,
+  opens: SensorOpening | null = null,
 ): DevelopSettings | null {
   if (!develop || !fromSensor || isRawDevelop(develop) || rollChoiceFor(choice, target).choice !== 'sensor') return develop;
-  // The camera profile with the gain, at the next metering (`camera-profiles.md`).
-  return { ...develop, base: 'gain', rawGain: null, rawProfile: PROFILE_PENDING, baseCurve: openingBaseCurve(develop.baseCurve) };
+  // The camera profile with the gain, at the next metering (`camera-profiles.md`); the curve the
+  // roll's followers open on — a DNG's own intent, read at its next decode or by the run (`sensorOpens`).
+  const baseCurve = develop.baseCurve ? openingBaseCurve(develop.baseCurve) : followerCurve(opens, target.ref.name, undefined);
+  return { ...develop, base: 'gain', rawGain: null, rawProfile: PROFILE_PENDING, baseCurve };
 }
 
 export interface RollAnswer {

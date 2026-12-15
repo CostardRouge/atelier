@@ -34,18 +34,21 @@ import {
   signed,
   type DevelopSettings,
 } from '../../shared/develop/develop';
-import { cloneBaseCurve, needsMeasuring, needsProfileCurve } from '../../shared/develop/base-curve';
-import { readHeadProfile, readProfileCurve } from '../../shared/develop/profile-curve';
+import { cloneBaseCurve, needsFileCurve, needsMeasuring, needsProfileCurve, type BaseCurve } from '../../shared/develop/base-curve';
+import { dngIntent } from '../../shared/develop/dng-intent';
+import { statesIntent } from '../../shared/develop/sensor-curve';
+import { readHeadProfile } from '../../shared/develop/profile-curve';
 import { profileCurvePoints } from '../../shared/develop/base-curve';
 import type { CurvePoint } from '../../shared/develop/curves';
 import { measureBaseCurve } from '../../shared/develop/measure-base-curve';
 import type { BaseCurveFit } from '../../shared/develop/base-curve-fit';
 import type { HalfImage } from '../../shared/render/half-image';
-import { CHOICE_WORDS, followsRoll, resolveRollChoice, roleOfRow, rollChoiceFor, type ChoiceRole, type RollChoice } from '../../shared/develop/roll-choice';
+import { CHOICE_WORDS, followerCurve, followsRoll, resolveRollChoice, roleOfRow, rollChoiceFor, type ChoiceRole, type RollChoice, type SensorOpening } from '../../shared/develop/roll-choice';
 import {
   calibrationAt,
   readRawCalibration,
   rungsFor,
+  topRung,
   type RawCalibration,
 } from '../../shared/raw/calibration';
 import { pasteDevelop } from '../../shared/develop/develop-clipboard';
@@ -359,6 +362,7 @@ function PictureWorkbench({
   onAspect,
   onRendition,
   rollChoice = null,
+  rollSensorOpens = null,
   onRollChoice,
   rollPhotos = 0,
   siblings = NO_FILES,
@@ -411,6 +415,8 @@ function PictureWorkbench({
    * its own (`RollDoc.opensOn`, `roll-choice.ts`); null for where it opens.
    */
   rollChoice?: RollChoice | null;
+  /** What a follower of the roll's sensor opens on (`RollDoc.sensorOpens`): a DNG's own intent, or — absent — Standard. */
+  rollSensorOpens?: SensorOpening | null;
   /** Set the roll's choice — from the foot of the name menu, or the line a pick offers. */
   onRollChoice?: (choice: RollChoice | null) => void;
   /** How many photographs the roll holds: a roll of one has no "every other picture". */
@@ -949,9 +955,26 @@ function PictureWorkbench({
   // file before it is written — is drawn on that base, never on the render for
   // one frame; only the ROLL's sensor ever rides a write (`develop-now.ts`).
   const stored = entry.develop;
+  // What the RAW's own file asks for (`dng-intent.ts`), read from its head
+  // further down: `undefined` while unread, null for a file that states none.
+  const [fileIntent, setFileIntent] = useState<BaseCurve | null | undefined>(undefined);
+  const [calibration, setCalibration] = useState<RawCalibration | null>(null);
+  const followName = sensorName ?? entry.ref.name;
+  // On such a roll a follower stands on the top rung its file carries, where its export has always left from.
+  const followBase = rollSensorOpens === 'file' ? topRung(calibration) : null;
   const { now: developNow, settling, rollBase } = useMemo(
-    () => developNowOf({ draft: draft.draft, stored, followsSensor, followGain, followProfile }),
-    [followsSensor, stored, draft.draft, followGain, followProfile],
+    () =>
+      developNowOf({
+        draft: draft.draft,
+        stored,
+        followsSensor,
+        followGain,
+        followProfile,
+        // A roll whose sensor was chosen since the intent exists opens its DNGs on it (`RollDoc.sensorOpens`).
+        followCurve: followerCurve(rollSensorOpens, followName, fileIntent),
+        followBase,
+      }),
+    [followsSensor, stored, draft.draft, followGain, followProfile, rollSensorOpens, followName, fileIntent, followBase],
   );
   // On the roll's sensor and not yet on its own: what a cancel, a failed fetch
   // or the stage's meter answers for the visit rather than for the document.
@@ -1008,10 +1031,10 @@ function PictureWorkbench({
   const decodeProfileKey = decodeProfile ? JSON.stringify(decodeProfile) : '';
   // The stage's last decode of the sensor — what an Auto base curve is measured on.
   const [sensorDecode, setSensorDecode] = useState<{ file: File; half: HalfImage; gain: number } | null>(null);
-  // The calibration the RAW carries, read from a megabyte of its head as soon
-  // as it is in hand — it is what decides whether the two top rungs are
-  // offered at all, and what the passes apply at them.
-  const [calibration, setCalibration] = useState<RawCalibration | null>(null);
+  // The calibration the RAW carries (`calibration`, declared above with the
+  // roll's follower), read from a megabyte of its head as soon as it is in
+  // hand — it is what decides whether the two top rungs are offered at all,
+  // and what the passes apply at them.
   useEffect(() => {
     setCalibration(null);
     const source = rawFile ?? sensorHeld;
@@ -1028,13 +1051,20 @@ function PictureWorkbench({
   // head: what decides whether `Profile` is offered among the base curves.
   // `undefined` while unread, null for a file that carries none.
   const [fileCurve, setFileCurve] = useState<CurvePoint[] | null | undefined>(undefined);
+  // What the file ASKS FOR as a whole (`dng-intent.ts`) — its exposure and
+  // tone curve as one `file` base curve — from the same read: what decides
+  // whether `File` is offered, and what a DNG newly on its sensor opens on.
+  // (`fileIntent`, declared above with the roll's follower, which opens on it too.)
   useEffect(() => {
     setFileCurve(undefined);
+    setFileIntent(undefined);
     const source = rawFile ?? sensorHeld;
     if (!source) return;
     let alive = true;
-    void readProfileCurve(source).then((points) => {
-      if (alive) setFileCurve(points);
+    void readHeadProfile(source).then((head) => {
+      if (!alive) return;
+      setFileCurve(profileCurvePoints(head?.toneCurve));
+      setFileIntent(dngIntent(head)?.curve ?? null);
     });
     return () => {
       alive = false;
@@ -1072,6 +1102,11 @@ function PictureWorkbench({
       ? profileCurvePoints(activeDcp.toneCurve)
       : undefined
     : fileCurve;
+  // The curve a picture newly on its sensor opens on: a DNG's own intent —
+  // pending (`{ kind: 'file' }`) while its head is unread — else Auto.
+  const openingCurve: BaseCurve =
+    cloneBaseCurve(fileIntent) ??
+    (fileIntent === undefined && statesIntent((rawFile ?? sensorHeld)?.name ?? entry.ref.name) ? { kind: 'file' } : { kind: 'auto' });
   const rungs = rungsFor(calibration);
   // A rung the file cannot reach is never left standing: a picture developed
   // on `gainMapWarp` and then opened from a file whose opcodes are gone falls
@@ -1479,6 +1514,24 @@ function PictureWorkbench({
       tell(`No Profile curve: ${chosenDcpName ? `«${chosenDcpName}»` : 'this file’s colour profile'} carries none — Standard instead`);
     }
   }, [profileToRead, profileCurve, chosenDcpName, patchDraft, tell]);
+
+  // A `file` base curve not yet read on this picture — a DNG newly on its
+  // sensor before its head was read, or carried here by a preset or a paste
+  // — takes what THIS file asks for. A file that states no intent (another
+  // RAW, a ProRAW whose intent needs its gain table) goes to Auto, the
+  // opening it would have had, and says so.
+  // Never for a follower of the roll's sensor: its curve is the roll's, read
+  // through `followCurve`, and patching the draft would write the picture.
+  const fileToRead = wantsRaw && !following && fileIntent !== undefined && needsFileCurve(developNow.baseCurve);
+  useEffect(() => {
+    if (!fileToRead) return;
+    if (fileIntent) {
+      patchDraft({ baseCurve: cloneBaseCurve(fileIntent) });
+    } else {
+      patchDraft({ baseCurve: { kind: 'auto' } });
+      tell('No File curve: this file states no rendering of its own — Auto instead');
+    }
+  }, [fileToRead, fileIntent, patchDraft, tell]);
 
   // Choosing the camera profile (C8): resolved here on the decode's own white,
   // exactly as a first decode resolves the file's (`rawProfileFor`), so the
@@ -2967,13 +3020,15 @@ function PictureWorkbench({
             const climbing = baseRung(developNow.base) === 0;
             // Newly on its sensor: the opening curve with it, so a RAW
             // does not read flatter than its camera's JPEG by default.
-            // Auto, measured on the file's render once it is decoded —
-            // Standard where the render cannot be measured.
+            // A DNG opens on what its file asks for (`dng-intent.ts`,
+            // 2026-12-15) — read already, or read by the effect above;
+            // another RAW on Auto, measured on the file's render once it
+            // is decoded — Standard where the render cannot be measured.
             // Newly on its sensor: the camera profile too, resolved on
             // the coming decode with the gain (`camera-profiles.md`).
             patchDraft(
               climbing
-                ? { base: next, rawProfile: PROFILE_PENDING, baseCurve: cloneBaseCurve(draft.draft.baseCurve) ?? { kind: 'auto' } }
+                ? { base: next, rawProfile: PROFILE_PENDING, baseCurve: cloneBaseCurve(draft.draft.baseCurve) ?? openingCurve }
                 : { base: next },
             );
             setOffer('sensor');
@@ -2984,7 +3039,9 @@ function PictureWorkbench({
           status={wantsRaw ? (picture.problem ?? (!picture.source ? 'decoding the sensor’s data…' : null)) : null}
           gain={wantsRaw ? rawGain : null}
           baseCurve={developNow.baseCurve ?? null}
-          offersProfileCurve={Boolean(profileCurve)}
+          // With `File` offered, the file's own Profile curve is half of it: offered only for a LOADED profile's.
+          offersProfileCurve={Boolean(profileCurve) && (!fileIntent || Boolean(chosenDcp))}
+          offersFileCurve={Boolean(fileIntent)}
           onBaseCurve={(next) => patchDraft({ baseCurve: next })}
           calibration={calibration?.summary ?? null}
           roll={

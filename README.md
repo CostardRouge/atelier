@@ -2726,8 +2726,8 @@ The curve is a choice about the numbers, so a preset and a paste carry it,
 but it acts only on a RAW's sensor: on a JPEG or a camera render it would
 apply the camera's curve twice, and waits there unused. A picture stored
 before the curve existed reads as *Linear* and does not change. It is chosen
-in the file's menu, under *The sensor*: **Base curve** — *Auto*,
-*Profile* (only where the file carries one), *Standard*, *Contrast*,
+in the file's menu, under *The sensor*: **Base curve** — *File* (a DNG),
+*Auto*, *Profile* (only where the file carries one), *Standard*, *Contrast*,
 *Shadows*, *Linear* — with the chosen curve said in
 one line under it (*our curve: a moderate S…*); picking one while the
 picture is on a render takes it to its sensor. **Auto** is the camera's own
@@ -2742,7 +2742,17 @@ thumbnail (under 640 px), frames another shape, or does not follow one curve
 *Standard*. **Profile** is the tone curve a DNG's own colour profile carries
 (an Adobe *Camera Matching* profile, an iPhone ProRAW): read from the file,
 kept on the picture like Auto's, and applied the same way, on brightness —
-where Adobe applies it per channel.
+where Adobe applies it per channel. **File** is what a DNG asks for as a
+whole: the exposure its tags state and its tone curve — its profile's, or
+the default one every DNG reader shares — as one curve applied per channel,
+the hue kept, in place of the metered exposure (which is kept, and comes
+back with any other curve). It is what a Mac, Lightroom or darktable open
+the same file on, and it is what **a DNG newly put on its sensor opens on**,
+with all the calibration its file carries (gain map, vignette, warp) rather
+than the first rung — the export always left from the top one. Another RAW
+still opens on Auto. A roll set to *RAW* from now on opens its DNGs the same
+way; a picture already developed, and a roll already set to RAW, stay
+exactly as they were.
 
 **Your own camera profile.** Under *Camera profile*, a RAW on its sensor can
 be developed with a `.dcp` you load from your own install (Adobe's *Adobe
@@ -2753,11 +2763,13 @@ fingerprint of its bytes; the picture stores that fingerprint and the
 profile's name, never the profile, so a roll kept on a Winnow carries none of
 it. Atelier ships no profile and downloads none. Opened on a device that does
 not hold it, the picture keeps the profile's colour matrix and says the rest
-is missing until the same `.dcp` is loaded there. A picture you put on its sensor opens on *Auto*; one the roll's
-*RAW* choice puts there opens on *Standard* (nothing is measured
-for a picture nobody opened), and a picture keeps the curve it already
-carries. A preset or a paste carries *Auto* as a choice, and it is measured
-again on the picture it lands on.
+is missing until the same `.dcp` is loaded there. A picture you put on its sensor opens on *File* when it is a DNG, on *Auto*
+otherwise; one the roll's *RAW* choice puts there opens on *File* too for a DNG
+— on a roll set to RAW since that opening exists — and on *Standard*
+otherwise (nothing is measured for a picture nobody opened), and a picture
+keeps the curve it already carries. A preset or a paste carries *Auto* or
+*File* as a choice, and it is measured or read again on the picture it lands
+on.
 A RAW is always
 shown from the render its camera wrote inside it, never from the browser's own
 decode of the whole file (Safari has one, and on an iPhone it was what closed

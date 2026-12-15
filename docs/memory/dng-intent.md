@@ -33,8 +33,37 @@ changes again, raise the figure — a kept print is a picture, not a cache of by
 **The curve is a choice outside Develop since 2026-12-15** (`sensor-curve.ts`, `SensorStillOptions.curve`): `file`
 is this intent, the four named ones the Develop tool's at the METERED gain — `sensor-outside-develop-build.md`.
 
-**Not done, his call** (brief §6): the Develop TOOL still opens a climbed picture on Auto → Standard at the metered
-gain; no default noise reduction or sharpening; `FixBadPixels*` unread; sRGB only.
+**Not done, his call** (brief §6): `FixBadPixels*` unread; sRGB only (Display P3 is another session's).
+
+## The same opening inside the Develop tool — `File` (2026-12-15, his «go 1»)
+
+**Decision**: the intent is a base curve KIND of its own, `file` (word *File* in the menu), stored as points like
+Auto's and Profile's and always per channel (`perChannels`). **The gain stands down under it, in ONE place**:
+`rawGainOf` answers 1 where `carriesExposure(baseCurve)` (a `file` curve that is READ) — the metered `rawGain` stays
+stored, so *File* ↔ *Standard* is one patch either way, no re-meter, no re-decode, and the pair cannot disagree.
+Unread (`needsFileCurve`: a paste, a preset, a climb before the head was read) it draws Standard under the gain,
+like an unmeasured Auto; the workbench then reads THIS file's intent (`fileToRead`), or goes to Auto and says so
+where the file states none; the export fills it from the RAW, Standard where there is none (it cannot measure).
+`dngIntent` returns that kind, so `sensorStill` and the tool hold one curve. **Why not `rawGain: 1` beside a
+`profile` curve**: leaving for Standard would have needed a re-meter, and a preset would carry a gain of 1.
+**What opens on it — new openings only**: (1) the menu's climb, for a `.dng` (another RAW still opens on Auto);
+(2) a follower of a roll whose SENSOR was chosen from this day on — `RollDoc.sensorOpens: 'file'`, written by
+`withRollChoice` whenever the choice becomes `sensor` (the new-roll window, the menu's foot, the `develop.opensOn`
+command), carried by a `.roll.json`; absent, a follower is on Standard as before: a kept roll never moves.
+`followerCurve` is the one rule the stage (`developNowOf.followCurve`), the export's followed branch and
+`ontoRollSensor` share. **The rung moved with it**: a climb now lands on the TOP rung the file carries (it landed on
+`gain`), and such a roll's follower stands there too (`followBase`). **Why**: measured on FC7303 `0109`, *File* on
+the `gain` rung read 0.389 of mean luminance on the stage against the camera's 0.468 — the uncorrected vignette —
+and 0.500 on the top rung; the export always climbed to the top, so the stage was the one that differed.
+**Traps**: the workbench effect that reads a `file` curve must NOT run for a follower (`!following`) — patching the
+draft writes the picture; the delivery sentence builds its own synthetic follower (`use-roll-export.ts`, `open`) and
+must stand on the same rung or it claims «the file will differ from the stage». With *File* offered, the file's own
+*Profile* curve is hidden (it is half of it) unless a LOADED `.dcp` is chosen or the picture is already on it.
+The decoder is still handed the METERED gain (its 8-bit as-shot bytes, a look table's value axis) where
+`sensorStill` hands 1: differs only for a file that carries a `ProfileLookTable` — none of the eight DJI files.
+Driven at 1440 on that public DNG as a local file: the climb (File ticked, + Warp, «At the exposure its file
+states.»), Standard (0.80) and back, a roll created on RAW (follower unwritten, same picture), its export 4000 × 3000
+at 0.501 against the stage's 0.500. Not driven: a paste or preset carrying *File*, a Winnow roll, a `.dcp` loaded.
 
 ## A base curve applied per channel, the hue kept (`BaseCurve.per`, 2026-12-14)
 

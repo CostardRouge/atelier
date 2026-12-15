@@ -102,4 +102,18 @@ describe('stepping down from the sensor (his A7C II report, 2026-10-08)', () => 
     });
     expect(sameDevelop(ON_SENSOR, written)).toBe(true);
   });
+  it('opens the roll’s follower on the curve the roll hands it, its own where it has one', () => {
+    const intent = { kind: 'file' as const, per: 'channels' as const, points: [{ x: 0, y: 0 }, { x: 0.5, y: 0.6 }, { x: 1, y: 1 }] };
+    const follow = { ...input(DEFAULT_DEVELOP, null, true), followGain: 2, followCurve: intent };
+    expect(developNowOf(follow).now.baseCurve).toEqual({ ...intent, error: null });
+    expect(developNowOf(follow).rollBase?.baseCurve).toEqual({ ...intent, error: null });
+    // No curve handed: Standard, as every roll before.
+    expect(developNowOf(input(DEFAULT_DEVELOP, null, true)).now.baseCurve).toEqual({ kind: 'standard' });
+    // A draft that chose one keeps it.
+    expect(developNowOf({ ...follow, draft: { ...DEFAULT_DEVELOP, baseCurve: { kind: 'linear' } } }).now.baseCurve).toEqual({ kind: 'linear' });
+    // And on the rung it hands: the top one its file carries, else the first.
+    expect(developNowOf({ ...follow, followBase: 'gainMapWarp' }).rollBase?.base).toBe('gainMapWarp');
+    expect(developNowOf(follow).rollBase?.base).toBe('gain');
+    expect(developNowOf({ ...follow, followBase: 'proxy' }).rollBase?.base).toBe('gain');
+  });
 });
