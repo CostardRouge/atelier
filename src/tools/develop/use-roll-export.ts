@@ -83,6 +83,8 @@ import { followerCurve, resolveRollChoice, rollChoiceFor } from '../../shared/de
 import { openOnSensor } from '../../shared/develop/raw-choice';
 import { needsFileCurve, needsProfileCurve } from '../../shared/develop/base-curve';
 import { dngIntent } from '../../shared/develop/dng-intent';
+import { openingDetail } from '../../shared/develop/auto-detail';
+import type { DetailSettings } from '../../shared/render/detail';
 import { profileCurveFor, readHeadProfile } from '../../shared/develop/profile-curve';
 import { captureRenditions, meterRaw } from '../../shared/develop/roll-choice-source';
 import {
@@ -640,6 +642,8 @@ export function useRollExport({
           // On the roll's sensor: metered below like its stage, the camera
           // profile with the gain (`camera-profiles.md`).
           let followed = false;
+          // The detail a follower of the roll's sensor leaves with where it has none of its own (below).
+          let followDetail: DetailSettings | null = null;
           if (handed === 'delivered') {
             say('fetch', 'Reading the capture’s files');
             const answer = resolveRollChoice(await captureRenditions(file, origin, beside, identity?.assetId ?? null), 'delivered');
@@ -701,6 +705,8 @@ export function useRollExport({
                 const intent = dngIntent(await readHeadProfile(rawFile));
                 picture = { ...picture, develop: { ...picture.develop, baseCurve: intent?.curve ?? { kind: 'standard' } } };
               }
+              // And the detail its tags ask for, as its stage shows it (`openingDetail`).
+              if (rawFile && followed && r.sensorOpens === 'file' && !picture.detail) followDetail = openingDetail(await readHeadProfile(rawFile));
               if (rawFile) raw = { file: rawFile, gain: rawGainOf(picture.develop), profile: decodeProfileOf(picture.develop) };
               else failures.push(`${picture.ref.name} is developed on its RAW, which is not reachable here — its render left instead`);
             }
@@ -860,7 +866,7 @@ export function useRollExport({
             // author said so — a body's JPEG is often corrected already.
             lensProfile: profileInEffect(picture.lensProfile, Boolean(raw)),
             layers: picture.layers ?? null,
-            detail: picture.detail ?? null,
+            detail: picture.detail ?? followDetail,
             vignette: picture.vignette ?? null,
             repair: picture.repair ?? null,
             // The picture's own texture, part of its look (roll v5). The

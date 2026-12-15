@@ -65,6 +65,29 @@ Driven at 1440 on that public DNG as a local file: the climb (File ticked, + War
 states.»), Standard (0.80) and back, a roll created on RAW (follower unwritten, same picture), its export 4000 × 3000
 at 0.501 against the stage's 0.500. Not driven: a paste or preset carrying *File*, a Winnow roll, a `.dcp` loaded.
 
+## The detail a DNG opens with — noise and sharpen from its own tags (2026-12-15, his «go 2»)
+
+**Decision**: no second rule — the opening IS Auto detail (`auto-detail.ts`), which on the SENSOR now reads the
+file's own noise before its ISO: `DngProfile.noiseProfile` (tag 51041, the planes averaged; `baselineNoise`,
+`baselineSharpness` read beside it) → `relativeNoise` = σ / signal at 18 % → colour = 25 × n / 0.02 (Adobe's default
+at a small sensor's base ISO, capped 80), luminance from a bilateral range of `LUMINANCE_SIGMAS` × the encoded noise
+(0 until that passes the slider's first step, so base ISO gets none — as Adobe's default), masking = luminance, the
+sharpen 35 × `BaselineSharpness`. **Why the file and not the ISO**: all eight DJI files state a `NoiseProfile` and
+`BaselineNoise` = `BaselineSharpness` = 1; at «ISO 100» a Mini 2 measures 2.5 % and a Mavic 3 1.8 %, where the ISO
+rule gave both nothing. **Where it opens**: (1) `sensorStill` as taken passes `openingDetail(head)` to the render —
+never beside a TAKEN develop, which brings no detail record (none is invented for a picture that had none); Recap's
+print key is `#sensor3` for it; (2) the Develop tool's climb sets a flag and applies the Auto detail VERB once the
+picture is on its sensor and its tags are read, only where the detail is still default — so the switch shows ON and
+one click undoes it; another RAW states nothing and opens with none; (3) a follower of a roll with
+`sensorOpens: 'file'` draws `detailDraft ?? followDetail` (stage, facts corner, the Detail tab's sliders) and its
+export passes the same; **trap**: a follower's first develop write puts it on its OWN sensor, so that write also
+sets the detail draft (`followDetailRef`), or the sharpening it was seen with vanishes with the roll's base. The
+follower's Auto switch reads off while its values are the roll's — known, harmless (a click writes the same record).
+**Measured** on FC7303 `0109` at 4000 px, a 512 px crop: chroma high-frequency energy 2.4 → 1.7, luma 6.25 → 8.55,
+no halo seen. Every constant is a named taste constant; NOT matched against his Mac's own amounts. Driven in the
+pane: the climb (Auto detail lit, Colour 32, Amount 35, «the file's noise 2.5 % · the sensor») and a RAW roll's
+follower unwritten with the same values. Not driven: the follower's first write, a high-ISO file.
+
 ## A base curve applied per channel, the hue kept (`BaseCurve.per`, 2026-12-14)
 
 **Decision**: `per: 'channels'` on a base curve runs it in `developLinear` BEFORE the tone stage, on the brightest

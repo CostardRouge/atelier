@@ -24,7 +24,7 @@ export const SMALL_EDGE = 320;
 
 /**
  * The key a print's small copy is kept under: the print's own key
- * (`printKey`: `<key>`, or `<key>#sensor2`) and `#s`. After a `#` like the
+ * (`printKey`: `<key>`, or `<key>#sensor3`) and `#s`. After a `#` like the
  * sensor's suffix, so whatever prunes the prints by picture (`pruneMedia`
  * drops what follows the first `#`) keeps and drops it with its picture.
  */

@@ -23,6 +23,7 @@ import DevelopGrading from '../../shared/develop/DevelopGrading';
 import DevelopSliders from '../../shared/develop/DevelopSliders';
 import DevelopViewport, { StageFacts } from '../../shared/develop/DevelopViewport';
 import {
+  isRawDevelop,
   DEFAULT_DEVELOP,
   appliedProfile,
   decodeProfileOf,
@@ -218,7 +219,7 @@ import CameraProfilePanel from './CameraProfilePanel';
 import { describePostVignette, samePostVignette, type PostCropVignette } from '../../shared/render/post-vignette';
 import RepairPanel, { DEFAULT_DUST, type DustState, type RepairTool } from './RepairPanel';
 import { describeDetail, isDefaultDetail, sameDetail, type DetailImage, type DetailSettings } from '../../shared/render/detail';
-import { autoDetail, describeAutoDetail, withAutoDetail, type DetailFacts } from '../../shared/develop/auto-detail';
+import { autoDetail, describeAutoDetail, fileDetailFacts, openingDetail, withAutoDetail, type DetailFacts } from '../../shared/develop/auto-detail';
 import { isWorkingPreview } from '../../shared/develop/working-preview';
 import { useValueSwitch } from './use-value-switch';
 import {
@@ -958,6 +959,9 @@ function PictureWorkbench({
   // What the RAW's own file asks for (`dng-intent.ts`), read from its head
   // further down: `undefined` while unread, null for a file that states none.
   const [fileIntent, setFileIntent] = useState<BaseCurve | null | undefined>(undefined);
+  // What its tags say of its noise and sharpness (`auto-detail.ts`), from the same read: `opening` is the
+  // detail a DNG takes when it is put on its sensor — Auto detail's own numbers. `undefined` while unread.
+  const [fileTags, setFileTags] = useState<{ noise: number | null; sharpness: number | null; opening: DetailSettings | null } | undefined>(undefined);
   const [calibration, setCalibration] = useState<RawCalibration | null>(null);
   const followName = sensorName ?? entry.ref.name;
   // On such a roll a follower stands on the top rung its file carries, where its export has always left from.
@@ -981,6 +985,16 @@ function PictureWorkbench({
   const following = rollBase !== null && !settling;
   const followingRef = useRef(following);
   followingRef.current = following;
+  // A follower of a roll that opens on the file's intent also takes the detail its file asks for
+  // (`openingDetail`) — the roll's, never written, until the picture has a record of its own.
+  const followDetail = following && rollSensorOpens === 'file' ? (fileTags?.opening ?? null) : null;
+  const detailNow = detailDraft ?? followDetail;
+  const followDetailRef = useRef(followDetail);
+  followDetailRef.current = followDetail;
+  const detailDraftRef = useRef(detailDraft);
+  detailDraftRef.current = detailDraft;
+  // Set by the menu's climb: the opening detail is applied once the picture is on its sensor and its tags are read.
+  const openingDetailDue = useRef(false);
   const rollBaseRef = useRef(rollBase);
   rollBaseRef.current = rollBase;
   // The cube grades what the picture is developed WITH — the roll's base
@@ -1058,6 +1072,7 @@ function PictureWorkbench({
   useEffect(() => {
     setFileCurve(undefined);
     setFileIntent(undefined);
+    setFileTags(undefined);
     const source = rawFile ?? sensorHeld;
     if (!source) return;
     let alive = true;
@@ -1065,6 +1080,7 @@ function PictureWorkbench({
       if (!alive) return;
       setFileCurve(profileCurvePoints(head?.toneCurve));
       setFileIntent(dngIntent(head)?.curve ?? null);
+      setFileTags({ ...fileDetailFacts(head), opening: openingDetail(head) } as { noise: number | null; sharpness: number | null; opening: DetailSettings | null });
     });
     return () => {
       alive = false;
@@ -1406,7 +1422,7 @@ function PictureWorkbench({
     maskStyle: shownMask === 'fill' ? 'fill' : 'outline',
     flashMask: clip ? null : flashMask,
     raw: wantsRaw && rawFile ? { file: rawFile, gain: rawGain, profile: decodeProfile } : null,
-    detail: clip ? null : detailDraft,
+    detail: clip ? null : detailNow,
     repair: clip ? NO_PATCHES : repairDraft,
     // The dust map, when the scan shows it: drawn through the stage's own
     // crop so a proposed ring lands on the mark it names.
@@ -1673,7 +1689,13 @@ function PictureWorkbench({
     same: sameDevelop,
     // A picture on the roll's sensor writes the base WITH its first numbers:
     // they were set on the sensor's data and mean nothing on the render.
-    onWrite: (value) => callbacks.current.onDevelop(developToWrite(value, rollBaseRef.current), pendingVia.current ?? undefined),
+    onWrite: (value) => {
+      const base = rollBaseRef.current;
+      // The detail the roll opened it with is the roll's until then: written with the base, or the
+      // picture — on its own sensor from this write on — would lose the sharpening it was seen with.
+      if (base && value && !isRawDevelop(value) && !detailDraftRef.current && followDetailRef.current) setDetailDraft(followDetailRef.current);
+      callbacks.current.onDevelop(developToWrite(value, base), pendingVia.current ?? undefined);
+    },
     // The WHOLE record, material included: an undo that takes a picture back
     // off its RAW must put the base back with the numbers.
     onReseed: (value) => replace(value ?? DEFAULT_DEVELOP),
@@ -2486,12 +2508,12 @@ function PictureWorkbench({
     if (!factsOn) return null;
     const lines = developLines(developNow);
     if (drawingCount) lines.push(`${drawingCount} layer${drawingCount === 1 ? '' : 's'}`);
-    if (detailDraft) lines.push(describeDetail(detailDraft));
+    if (detailNow) lines.push(describeDetail(detailNow));
     if (vignetteDraft) lines.push(describePostVignette(vignetteDraft));
     if (repairDraft.length) lines.push(describePatches(repairDraft));
     if (fidelity.note) lines.push(fidelity.note);
     return lines;
-  }, [factsOn, developNow, drawingCount, detailDraft, vignetteDraft, repairDraft, fidelity.note]);
+  }, [factsOn, developNow, drawingCount, detailNow, vignetteDraft, repairDraft, fidelity.note]);
 
   /**
    * What the CAMERA did, drawn above those facts under the same key — the
@@ -2568,8 +2590,10 @@ function PictureWorkbench({
         : shownFile && (isWorkingPreview(shownFile) || mediaOrigin(shownFile)?.fidelity === 'proxy')
           ? 'proxy'
           : 'camera',
+      // On its sensor, what the file says of its own noise is read instead of the ISO.
+      ...(onSensor && fileTags ? { noise: fileTags.noise, sharpness: fileTags.sharpness } : {}),
     }),
-    [shotExif, onSensor, shownFile],
+    [shotExif, onSensor, shownFile, fileTags],
   );
   // The pill lists Detail's switched-off values beside the develop's.
   const parkedDetail = useMemo(() => ({ value: detailDraft, write: setDetailDraft }), [detailDraft]);
@@ -2599,6 +2623,16 @@ function PictureWorkbench({
       },
     };
   }, [detailSwitch, detailFacts, detailDraft]);
+
+  // A DNG newly put on its sensor opens with Auto detail ON (2026-12-15): the noise its own tags
+  // state reduced, the demosaiced sensor sharpened — the switch shows it and one click takes it off.
+  // Another RAW states nothing and opens with none, as before.
+  const applyAutoDetail = autoDetailVerb.apply;
+  useEffect(() => {
+    if (!openingDetailDue.current || !onSensor || fileTags === undefined || following) return;
+    openingDetailDue.current = false;
+    if (fileTags.opening && isDefaultDetail(detailDraft)) applyAutoDetail();
+  }, [onSensor, fileTags, following, detailDraft, applyAutoDetail]);
 
   // --- Auto upright (`auto-keystone.ts`) ----------------------------------------
   // The picture AS SHOT, read whole and once on the click — the source before
@@ -3031,7 +3065,8 @@ function PictureWorkbench({
                 ? { base: next, rawProfile: PROFILE_PENDING, baseCurve: cloneBaseCurve(draft.draft.baseCurve) ?? openingCurve }
                 : { base: next },
             );
-            setOffer('sensor');
+            if (climbing && isDefaultDetail(detailDraft)) openingDetailDue.current = true;
+                        setOffer('sensor');
             if (climbing && !draft.asShot) {
               tell('your numbers now act on the RAW — another starting point');
             }
@@ -3457,7 +3492,7 @@ function PictureWorkbench({
                 value={draft.draft}
                 onChange={draft.set}
                 onSwitch={draft.replace}
-                detail={clip ? undefined : { value: detailDraft, onChange: setDetailDraft }}
+                detail={clip ? undefined : { value: detailNow, onChange: setDetailDraft }}
               />
               <DevelopMixer
                 value={shownOf(draft.draft, 'mixer')}
@@ -3539,7 +3574,7 @@ function PictureWorkbench({
                 onClear={() => setRepairDraft([])}
               />
               <DetailPanel
-                value={detailDraft}
+                value={detailNow}
                 onChange={setDetailDraft}
                 maskView={sharpenMaskView}
                 onMaskView={setSharpenMaskView}

@@ -4,9 +4,9 @@ import { SMALL_EDGE, smallKey, smallSize } from './recap-small';
 describe('a picture’s small copy', () => {
   it('is kept under its print’s key, after a # — pruned and kept with its picture', () => {
     expect(smallKey('winnow:nas:12')).toBe('winnow:nas:12#s');
-    expect(smallKey('winnow:nas:12#sensor2')).toBe('winnow:nas:12#sensor2#s');
+    expect(smallKey('winnow:nas:12#sensor3')).toBe('winnow:nas:12#sensor3#s');
     // What `pruneMedia` reads a picture's key back with.
-    for (const k of [smallKey('p:1'), smallKey('p:1#sensor2')]) expect(k.replace(/#.*$/, '')).toBe('p:1');
+    for (const k of [smallKey('p:1'), smallKey('p:1#sensor3')]) expect(k.replace(/#.*$/, '')).toBe('p:1');
   });
 
   it('holds the print’s shape on its long side, and never grows a small print', () => {

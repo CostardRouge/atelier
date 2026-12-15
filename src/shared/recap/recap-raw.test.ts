@@ -35,12 +35,14 @@ describe('recap RAW material', () => {
   });
   it('keeps the sensor’s print beside the render’s', () => {
     expect(printKey('local:dji', 'render')).toBe('local:dji');
-    expect(printKey('local:dji', 'sensor')).toBe('local:dji#sensor2');
+    expect(printKey('local:dji', 'sensor')).toBe('local:dji#sensor3');
     expect(printKey('local:dji', 'sensor').replace(/#.*$/, '')).toBe('local:dji');
   });
   it('a print kept under an earlier sensor recipe is stale, with its small copy — today’s is not', () => {
     expect(isStalePrint('local:dji#sensor')).toBe(true);
     expect(isStalePrint('local:dji#sensor#s')).toBe(true);
+    expect(isStalePrint('local:dji#sensor2')).toBe(true);
+    expect(isStalePrint('local:dji#sensor2:linear#s')).toBe(true);
     expect(isStalePrint(printKey('local:dji', 'sensor'))).toBe(false);
     expect(isStalePrint(`${printKey('local:dji', 'sensor')}#s`)).toBe(false);
     expect(isStalePrint('local:dji')).toBe(false);
@@ -61,7 +63,7 @@ describe('recap RAW material', () => {
     expect(materialLabel('sensor', 'local')).toBe('Sensor');
   });
   it('keeps a sensor drawn with a chosen base curve as a print of its own, the opening as the print it had', () => {
-    expect(printKey('local:dji', 'sensor', 'linear')).toBe('local:dji#sensor2:linear');
+    expect(printKey('local:dji', 'sensor', 'linear')).toBe('local:dji#sensor3:linear');
     expect(printKey('local:dji', 'sensor', 'linear').replace(/#.*$/, '')).toBe('local:dji');
     expect(printKey('local:dji', 'render', 'linear')).toBe('local:dji');
     const dng = { name: 'DJI_0042.DNG' };
@@ -73,8 +75,8 @@ describe('recap RAW material', () => {
     expect(pictureCurve({ name: 'A7C_1.ARW', curve: 'file' })).toBe('standard');
     expect(printCurve({ name: 'A7C_1.ARW', curve: 'file' })).toBeUndefined();
     // As the document reads it: on its sensor the curve is in the key, on its render nothing is.
-    expect(picturePrintKey({ ...dji, curve: 'linear' }, doc())).toBe('local:dji#sensor2:linear');
-    expect(picturePrintKey(dji, doc())).toBe('local:dji#sensor2');
+    expect(picturePrintKey({ ...dji, curve: 'linear' }, doc())).toBe('local:dji#sensor3:linear');
+    expect(picturePrintKey(dji, doc())).toBe('local:dji#sensor3');
     expect(picturePrintKey({ ...dji, curve: 'linear' }, doc('render'))).toBe('local:dji');
   });
 

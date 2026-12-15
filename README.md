@@ -2161,6 +2161,13 @@ the file says — nothing under ISO 800 for luminance, each stop above adding
 more and holding the sharpen off the strong edges — and the sharpening from
 what the picture is developed from: the most on the sensor's own data, less
 on the camera's JPEG, none on a proxy, said; the radius and Detail are yours.
+On the sensor of a DNG that states its own noise (`NoiseProfile`: DJI's do),
+that figure is read in place of the ISO — two cameras at «ISO 100» are not
+one noise — and the file's `BaselineSharpness` scales the sharpening; **a DNG
+newly put on its sensor opens with Auto detail on** (a Mini 2 at its base ISO:
+colour noise 32, sharpen 35, no luminance reduction), as a Mac or Lightroom
+apply noise reduction and sharpening to every RAW. One click on the switch
+takes it off. A picture already on its sensor is left as it is.
 **Auto upright** (the Perspective fold) reads the lines that stand and lie —
 a building's edges, a wall's courses — and where they converge writes the
 Vertical and Horizontal that make them parallel, with the Zoom that hides
@@ -3798,8 +3805,9 @@ sensor, since that means downloading the whole original (about 74 MB for a
 drone DNG), once for the session. The sensor's copy is kept like any other,
 decoded once per picture and device; on a phone it is decoded at 2560 px at
 most. A DNG's sensor is drawn as its file asks (the exposure it states, its
-tone curve), so it sits where the camera's own picture does; a copy kept
-under the earlier reading is made again. Under the two rows of that menu —
+tone curve) and with the noise reduction and sharpening its tags ask for,
+so it sits where the camera's own picture does; a copy kept under an earlier
+reading is made again. Under the two rows of that menu —
 on the card and in Develop's sheet alike — a **Base curve** group chooses the
 tone curve the sensor is drawn with, the Develop tool's own choice: *The
 file's own* (a DNG's opening), *Standard* (another RAW's), *High contrast*,

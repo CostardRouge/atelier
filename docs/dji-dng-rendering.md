@@ -94,9 +94,9 @@ Two things found on the way, which decided the design:
 1. **BUILT 2026-12-15** (his «go»): the Develop tool opens a DNG newly on its sensor on its intent — *File* in the
    Base curve menu — at the top rung its file carries, and a roll set to RAW from then on does the same; kept
    pictures and rolls do not move (`docs/memory/dng-intent.md`).
-2. **No default noise reduction nor sharpening.** A Mac and Lightroom apply both to every RAW (Adobe: sharpening
-   40 / 1.0 / 25, colour noise 25, scaled by `BaselineNoise` / `BaselineSharpness`); DJI's small sensors show it.
-   The file states `NoiseProfile`, so a default amount could be derived rather than guessed.
+2. **BUILT 2026-12-15** (his «go»): a DNG on its sensor opens with the detail its tags ask for — Auto detail reading
+   `NoiseProfile` and `BaselineSharpness` (`docs/memory/dng-intent.md`). The amounts are derived from the file's
+   noise and Adobe's published defaults, not matched to a Mac's.
 3. **Hot pixels**: `OpcodeList1`'s `FixBadPixelsList` (FC220) and `FixBadPixelsConstant` are not applied; LibRaw
    ignores them.
 4. **The camera's local tone mapping** (FC4382: shadows lifted far beyond the profile's curve) is not in the file's

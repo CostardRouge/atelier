@@ -61,6 +61,11 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
   calibration the file carries (gain map, vignette, warp), where it opened on *Auto* at the first rung. It is what a
   Mac or Lightroom draw from the same file. A roll set to *RAW* from now on opens its DNGs the same way. Pictures
   already developed and rolls already set to RAW do not change; *File* is one click away in their menu.
+- A DNG read from its sensor opens with the noise reduction and the sharpening its own file asks for — colour noise
+  reduced by the noise the file states (`NoiseProfile`), the demosaiced sensor sharpened — where it opened with
+  none. In Develop it is **Auto detail**, switched on when a DNG is put on its sensor and one click to take off, and
+  that switch now reads the file's own noise instead of its ISO; in Recap, Trips and the Studio the sensor's copy
+  carries it (Recap makes its kept copies again). Pictures already on their sensor in a roll do not change.
 - Recap: the window that makes a recap has two halves — a much bigger preview that plays the whole film and is titled
   with your period, and the settings beside it. The calendar's title is two lists, the month and the year, and your
   choice follows them. It opens on the precision you used last for that template, a Nest on the year.
