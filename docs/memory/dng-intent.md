@@ -33,7 +33,13 @@ changes again, raise the figure — a kept print is a picture, not a cache of by
 **The curve is a choice outside Develop since 2026-12-15** (`sensor-curve.ts`, `SensorStillOptions.curve`): `file`
 is this intent, the four named ones the Develop tool's at the METERED gain — `sensor-outside-develop-build.md`.
 
-**Not done, his call** (brief §6): `FixBadPixels*` unread; sRGB only (Display P3 is another session's).
+**Not done**: sRGB only (Display P3 is another session's). **`FixBadPixels*` MEASURED and deliberately NOT applied
+(2026-12-15, his «go 3»)**: only the Mavic Pro of the eight files lists bad pixels (`OpcodeList1`, in the RAW
+SubIFD — `raw-probe.ts` reads list 3 alone, IFD by IFD), and on the full-size decode at ×4 its 2 169 points are no
+further from their surround than random pixels (2.52 against 2.49 codes; none hot in the shadows). **How to apply**:
+do not build an opcode-list-1 repair on a hunch — it would have to follow a point through the decoder's flip, tiles,
+regions and half size (`raw-decoder.ts`) — unless a file of HIS shows dots at 100 %; then measure it the same way
+first (listed points against random ones, ring median, per channel).
 
 ## The same opening inside the Develop tool — `File` (2026-12-15, his «go 1»)
 

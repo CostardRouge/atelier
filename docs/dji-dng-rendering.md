@@ -97,8 +97,13 @@ Two things found on the way, which decided the design:
 2. **BUILT 2026-12-15** (his «go»): a DNG on its sensor opens with the detail its tags ask for — Auto detail reading
    `NoiseProfile` and `BaselineSharpness` (`docs/memory/dng-intent.md`). The amounts are derived from the file's
    noise and Adobe's published defaults, not matched to a Mac's.
-3. **Hot pixels**: `OpcodeList1`'s `FixBadPixelsList` (FC220) and `FixBadPixelsConstant` are not applied; LibRaw
-   ignores them.
+3. **Hot pixels — MEASURED 2026-12-15, nothing to build** (his «go»): of the eight files only the Mavic Pro (FC220)
+   writes an `OpcodeList1` — a `FixBadPixelsList` of 2 169 points, in its raw SubIFD — and those pixels do not
+   stand out in the decode: at ×4 gain on the full 4000 × 3000 frame, the listed points sit 2.52 codes from the
+   median of their ring against 2.49 for as many random pixels, 12 channel samples of 6 471 are more than 20 codes
+   over against 2, and in the dark areas none is twice its surround. The seven newer bodies list none. A repair
+   would cross the decoder's tiles, flips and half sizes for a defect that is not on the picture; it is not built.
+   A DETECTED hot-pixel filter (a long night exposure, which no list covers) is another subject, not asked.
 4. **The camera's local tone mapping** (FC4382: shadows lifted far beyond the profile's curve) is not in the file's
    tags; only a local operator would follow it. Not proposed.
 5. **Display P3 output**: Apple renders RAW to P3; the suite delivers sRGB. A wider subject (the whole render core).
