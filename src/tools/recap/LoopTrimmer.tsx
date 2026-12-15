@@ -60,7 +60,20 @@ function useFilmstrip(clipKey: string | null): string[] {
  * band itself drags whole, left and right, its length kept. The arithmetic is
  * `recap-clips.ts`'s; arrow keys move what has the focus.
  */
-export default function LoopTrimmer({ clipKey, length, bg, onLoop }: { clipKey: string | null; length: number; bg: RecapBackground; onLoop: (loop: Pick<RecapBackground, 'loopIn' | 'loopOut'>) => void }) {
+export default function LoopTrimmer({
+  clipKey,
+  length,
+  bg,
+  onLoop,
+  noun = 'loop',
+}: {
+  clipKey: string | null;
+  length: number;
+  bg: Pick<RecapBackground, 'loopIn' | 'loopOut'>;
+  onLoop: (loop: Pick<RecapBackground, 'loopIn' | 'loopOut'>) => void;
+  /** What the band IS, in the line under it: the background's «loop», a clip's «plays». */
+  noun?: string;
+}) {
   const frames = useFilmstrip(clipKey);
   const track = useRef<HTMLDivElement>(null);
   const L = Math.max(0.3, length);
@@ -126,7 +139,9 @@ export default function LoopTrimmer({ clipKey, length, bg, onLoop }: { clipKey: 
       </div>
       <div className="flex justify-between font-mono text-2xs tabular-nums text-muted">
         <span>{a.toFixed(1)} s</span>
-        <span className="text-ink">loop {(b - a).toFixed(1)} s</span>
+        <span className="text-ink">
+          {noun} {(b - a).toFixed(1)} s
+        </span>
         <span>{bg.loopOut === null ? `its end · ${L.toFixed(1)} s` : `${b.toFixed(1)} s`}</span>
       </div>
     </div>

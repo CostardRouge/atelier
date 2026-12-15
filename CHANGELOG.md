@@ -59,6 +59,11 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
   camera pulls back, so a picture seen full frame never has its corners cut, and a fade that starts at the edge:
   *Fade reach*, *Falloff* (linear, smooth, steep) and *Opacity at the edge*. A fading edge wears no border and no
   shadow. A Nest made before keeps its hard rectangle.
+- Recap, Nest: a **clip plays** where it showed its poster. Its slide's **This clip** says how it spends its time on
+  screen — *Whole clip* (stretched or squeezed into it, the speed said: «6.0 s in 3.0 s · 2×»), *Excerpt* (a part
+  chosen on its filmstrip, at 0.5×, 1× or 2×, looping when the clip is shorter) or *Still* (paused on one frame) —
+  and **On screen**, its own time, where every picture had the Nest's 1.1 s. It waits on its first frame before its
+  page and stops on its last once nested in the next picture.
 - Winnow picker: *Search further* at the foot of a description's results (« bird ») asks Winnow for the next 200
   closest, as many times as you like, when the first answer is not enough.
 

@@ -18,7 +18,8 @@
  * over a small RGBA grid and the placement. The drawing is `recap-nest-paint.ts`.
  */
 
-import type { FilmPlan, PagePlan } from './recap-motion';
+import type { ClipLength, ClipWindow, FilmPlan, PagePlan } from './recap-motion';
+import { clipPlayOf, clipWindow } from './recap-clip-play';
 import type { RecapLayout } from './recap-layout';
 import { NEST_FALLOFFS, NEST_SHAPES, type NestFalloff, type NestShape } from './recap-nest-edge';
 
@@ -293,18 +294,33 @@ export function placeableStep(st: NestState | null, n: number, loop: boolean): n
  * `move` seconds; the move's span is kept as the page's cell span, so a length
  * set by the author, an opener and the beat move it like any other.
  */
-export function nestPlan(nest: Pick<RecapNest, 'hold' | 'move' | 'loop'>, layout: RecapLayout): FilmPlan {
+export function nestPlan(nest: Pick<RecapNest, 'hold' | 'move' | 'loop'>, layout: RecapLayout, clipLength: ClipLength = () => null): FilmPlan {
   const n = layout.pages.length;
   const L = nest.hold + nest.move;
   const moves = nestSteps(n, nest.loop);
+  // Every clip's window, by slot, on EVERY page: a Nest shows a picture before and after its own page (the host
+  // being revealed, the inset left behind), where its clip holds a frame (`recap-clip-play.ts`).
+  const clips = new Map<string, ClipWindow[]>();
+  // What the clips' own times add to the Nest's even pace — nothing, to the bit, when none has one.
+  let extra = 0;
   const pages: PagePlan[] = layout.pages.map((page, i) => {
-    const start = i * L;
+    const start = i * L + extra;
     const moving = i < moves;
+    const id = page.parts.find((p) => p.kind === 'cell')?.id;
+    const len = id ? clipLength(id) : null;
+    const play = id && len !== null && len > 0 ? clipPlayOf(clipLength.play?.(id)) : null;
+    // A clip's own time on screen: its move is the Nest's, its hold what is left of it.
+    const own = play?.onScreen ?? null;
+    const length = own !== null ? Math.max(0.5, own) : moving ? L : Math.max(0.5, nest.hold);
+    const move = !moving ? 0 : own !== null ? Math.min(nest.move, length) : nest.move;
+    const hold = own !== null ? length - move : nest.hold;
     const cells = new Map<string, { at: number; dur: number }>();
-    for (const part of page.parts) if (part.kind === 'cell') cells.set(part.id, moving ? { at: start + nest.hold, dur: nest.move } : { at: start, dur: 0 });
-    const heading = page.parts.some((p) => p.kind === 'text' && p.role === 'heading') ? { at: start, dur: Math.min(0.4, Math.max(0.1, nest.hold)) } : null;
-    const subheading = page.parts.some((p) => p.kind === 'text' && p.role === 'subheading') ? { at: start, dur: Math.min(0.4, Math.max(0.1, nest.hold)) } : null;
-    return { start, length: moving ? L : Math.max(0.5, nest.hold), heading, subheading, cta: null, cells, clips: new Map(), allOn: start };
+    for (const part of page.parts) if (part.kind === 'cell') cells.set(part.id, moving ? { at: start + hold, dur: move } : { at: start, dur: 0 });
+    const heading = page.parts.some((p) => p.kind === 'text' && p.role === 'heading') ? { at: start, dur: Math.min(0.4, Math.max(0.1, hold)) } : null;
+    const subheading = page.parts.some((p) => p.kind === 'text' && p.role === 'subheading') ? { at: start, dur: Math.min(0.4, Math.max(0.1, hold)) } : null;
+    if (id && play && len) clips.set(id, [clipWindow(play, start, start + length, len)]);
+    if (own !== null && moving) extra += length - L;
+    return { start, length, heading, subheading, cta: null, cells, clips, allOn: start };
   });
   const total = pages.length ? pages[pages.length - 1].start + pages[pages.length - 1].length : 0.5;
   return { pages, total: Math.max(0.5, total) };

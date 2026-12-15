@@ -1,5 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { withRecap, type RecapDoc, type RecapPicture } from '../../shared/recap/recap-doc';
+import { withPicture, withRecap, type RecapDoc, type RecapPicture } from '../../shared/recap/recap-doc';
+import { CLIP_SPEEDS, ON_SCREEN_RANGE, clipPlayOf, describeClipPlay, excerptSpan, storedClipPlay, type ClipPlay, type ClipPlayMode } from '../../shared/recap/recap-clip-play';
+import LoopTrimmer from './LoopTrimmer';
 import { DEFAULT_COLOUR_ORDER, colourOrder, describeColourOrder, labCss, meanGap } from '../../shared/recap/recap-colour-order';
 import { withFlowOrder } from '../../shared/recap/recap-selection';
 import type { ResolvedRecap } from '../../shared/recap/recap-slots';
@@ -317,6 +319,74 @@ export function NestSortSection({
             {told ?? (missing ? `${missing} picture${missing === 1 ? '' : 's'} still on the way` : describeColourOrder(known, order))}
           </span>
         </div>
+      </div>
+    </InspectorSection>
+  );
+}
+
+/**
+ * *This clip* (lab 2, part 1): how the clip of the slide in hand spends its time on screen
+ * (`recap-clip-play.ts`). ONE choice of three replaces a play/pause switch, a speed and a length set apart; the
+ * line under it says what the choice comes to. *On screen* is the clip's own passage — the Nest's until touched.
+ */
+export function NestClipSection({ pic, length, base, change }: { pic: RecapPicture; length: number; /** The Nest's own time on screen for a picture: its hold and its move. */ base: number; change: Change }) {
+  const play = clipPlayOf(pic.play);
+  const onScreen = play.onScreen ?? base;
+  const set = (patch: Partial<ClipPlay>) => change((d) => withPicture(d, pic.key, { play: storedClipPlay({ ...play, ...patch }) }));
+  const span = excerptSpan(play, onScreen, length);
+  const known = length > 0;
+  const seconds = (v: number) => `${v.toFixed(1)} s`;
+  return (
+    <InspectorSection id="recap-nest-clip" title="This clip">
+      <div className="flex flex-col gap-1.5">
+        <span className={legend}>Plays</span>
+        <Segmented<ClipPlayMode>
+          size="sm"
+          fill
+          label="What plays while the clip is on screen"
+          value={play.mode}
+          onChange={(mode) => set({ mode })}
+          options={[
+            { id: 'whole', label: 'Whole clip', title: 'The whole clip in its time on screen, faster or slower' },
+            { id: 'excerpt', label: 'Excerpt', title: 'A part of it, at a speed of its own' },
+            { id: 'still', label: 'Still', title: 'Paused on one frame' },
+          ]}
+        />
+        {play.mode === 'excerpt' && (
+          <>
+            <span className={`${legend} mt-1`}>Speed</span>
+            <Segmented<string> size="sm" fill label="The excerpt’s speed" value={String(play.speed)} onChange={(v) => set({ speed: Number(v) })} options={CLIP_SPEEDS.map((v) => ({ id: String(v), label: `${v}×` }))} />
+            {known && (
+              <LoopTrimmer
+                clipKey={pic.key}
+                length={length}
+                bg={{ loopIn: span.from, loopOut: span.to }}
+                noun="plays"
+                onLoop={(loop) => {
+                  // The band's place is where the excerpt starts; its length, the clip's time on screen at this speed.
+                  const out = loop.loopOut ?? length;
+                  const on = Math.min(ON_SCREEN_RANGE[1], Math.max(ON_SCREEN_RANGE[0], (out - loop.loopIn) / play.speed));
+                  set({ start: Math.round(loop.loopIn * 10) / 10, ...(Math.abs(on - onScreen) > 0.05 ? { onScreen: Math.round(on * 10) / 10 } : {}) });
+                }}
+              />
+            )}
+            <SliderRow label="Starts at" value={span.from} min={0} max={Math.max(0, Math.round((length - (span.to - span.from)) * 10) / 10)} step={0.1} reset={0} format={seconds} onChange={(start) => set({ start })} disabled={!known || span.loops} />
+          </>
+        )}
+        {play.mode === 'still' && <SliderRow label="Frame at" value={Math.min(play.frame, Math.max(0, length))} min={0} max={Math.max(0, Math.round(length * 10) / 10)} step={0.1} reset={0} format={seconds} onChange={(frame) => set({ frame })} disabled={!known} />}
+        <p className="m-0 rounded-control bg-accent-wash px-2.5 py-1.5 font-mono text-2xs tabular-nums text-ink" role="status">
+          {describeClipPlay(play, onScreen, length)}
+        </p>
+        <SliderRow
+          label="On screen"
+          value={onScreen}
+          min={ON_SCREEN_RANGE[0]}
+          max={ON_SCREEN_RANGE[1]}
+          step={0.1}
+          reset={base}
+          format={(v) => (play.onScreen === null ? `${v.toFixed(1)} s · the Nest’s` : seconds(v))}
+          onChange={(v) => set({ onScreen: Math.abs(v - base) < 0.05 ? null : v })}
+        />
       </div>
     </InspectorSection>
   );

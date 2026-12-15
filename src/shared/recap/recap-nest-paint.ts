@@ -14,7 +14,7 @@
 import type { Ctx2D, Drawable, PaintSources } from './recap-paint';
 import type { RecapDoc, RecapPicture } from './recap-doc';
 import type { RecapLayout } from './recap-layout';
-import type { FilmPlan } from './recap-motion';
+import { clipTime, type FilmPlan } from './recap-motion';
 import type { ResolvedRecap } from './recap-slots';
 import { framedDraw, type Frame } from './recap-frame';
 import {
@@ -192,6 +192,8 @@ interface Scene {
   Q: RecapPicture[];
   src: PaintSources;
   insets: Map<number, Sim>;
+  /** The clips' frames at this film time, by picture — drawn in place of their poster (`clipFrames`). */
+  frames?: Map<string, Drawable>;
 }
 
 function sceneOf(doc: RecapDoc, layout: RecapLayout, resolved: ResolvedRecap, src: PaintSources, px: number): Scene | null {
@@ -353,7 +355,8 @@ function frameBox(base: Matrix, T: Sim, W: number, H: number, cw: number, ch: nu
 /** Picture `j` of the chain under `T`, clipped to its frame, softened by `blurPx` canvas pixels. */
 function drawPicture(g: Ctx2D, base: Matrix, sc: Scene, j: number, T: Sim, alpha: number, blurPx: number): void {
   const pic = sc.Q[j];
-  const d = sc.src.still(pic.key);
+  // A clip shows the frame its window gives at this moment — playing on its own page, held before and after.
+  const d = sc.frames?.get(pic.key) ?? sc.src.still(pic.key);
   g.save();
   g.globalAlpha = alpha;
   setT(g, base, T);
@@ -512,6 +515,26 @@ function render(g: Ctx2D, base: Matrix, sc: Scene, st: NestState | null): void {
 }
 
 /**
+ * Each clip's frame at film time `t` (`recap-clip-play.ts`): the one its
+ * window gives — every page carries every clip's window, since a Nest shows
+ * a picture before and after its own page. Empty when nothing plays clips.
+ */
+function clipFrames(resolved: ResolvedRecap, film: FilmPlan, src: PaintSources, page: number, t: number): Map<string, Drawable> | undefined {
+  const windows = film.pages[page]?.clips;
+  if (!src.clip || !windows?.size) return undefined;
+  const slots = new Map(resolved.slots.map((s) => [s.id, s]));
+  let out: Map<string, Drawable> | undefined;
+  for (const [id, ws] of windows) {
+    const pic = slots.get(id)?.picture;
+    if (!pic || pic.kind !== 'video') continue;
+    const at = clipTime(ws, pic.duration ?? 0, t);
+    const d = at === null ? null : src.clip(pic.key, at);
+    if (d) (out ??= new Map()).set(pic.key, d);
+  }
+  return out;
+}
+
+/**
  * Paint a Nest at film time `t` on `g`, whose transform maps the 1080-wide
  * page to its pixels. Returns the page the camera is on, for the words.
  */
@@ -522,6 +545,7 @@ export function paintNest(g: Ctx2D, doc: RecapDoc, resolved: ResolvedRecap, layo
   if (!sc) return 0;
   const n = sc.Q.length;
   const page = nestAt(film, layout, t).p;
+  sc.frames = clipFrames(resolved, film, src, page, t);
   const st = stateAt(doc, layout, film, n, t);
   const shut = doc.nest.blur / 100 / 30;
   const before = shut > 0 && st ? stateAt(doc, layout, film, n, t - shut) : null;

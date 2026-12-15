@@ -17,10 +17,10 @@ import { tripPlaceFacts } from '../../shared/recap/recap-places';
 import { tripOf } from '../../shared/recap/recap-opener-trip';
 import RuleSection from './RuleSection';
 import { CarouselSection, SheetSection } from './CarouselPanel';
-import { NestMotionSection, NestSortSection } from './NestPanels';
+import { NestClipSection, NestMotionSection, NestSortSection } from './NestPanels';
 import PictureThumb from './PictureThumb';
 import { nestDominant } from '../../shared/recap/recap-nest-paint';
-import { filledOf, naturalLength, pageAt, planFilm } from '../../shared/recap/recap-motion';
+import { filledOf, naturalLength, pageAt, planFilm, type ClipLength } from '../../shared/recap/recap-motion';
 import { defileTicks, hasOpenerSlide, openerRest, planOpener } from '../../shared/recap/recap-opener-plan';
 import { inOpener } from '../../shared/recap/recap-opener-paint';
 import { PlayClock } from '../../shared/media/play-clock';
@@ -257,14 +257,18 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
   const soundRef = useRef(sound);
   soundRef.current = sound;
   const slotKeys = useMemo(() => new Map(resolved.slots.flatMap((s) => (s.picture ? [[s.id, s.picture.key] as [string, string]] : []))), [resolved]);
-  const clipLength = useCallback(
-    (slot: string) => {
-      const pic = resolved.slots.find((s) => s.id === slot)?.picture;
-      if (!pic || pic.kind !== 'video') return null;
-      return clips.lengths.get(pic.key) ?? pic.duration ?? null;
-    },
-    [resolved, clips.lengths],
-  );
+  const clipLength = useMemo<ClipLength>(() => {
+    const picOf = (slot: string) => resolved.slots.find((s) => s.id === slot)?.picture ?? null;
+    return Object.assign(
+      (slot: string) => {
+        const pic = picOf(slot);
+        if (!pic || pic.kind !== 'video') return null;
+        return clips.lengths.get(pic.key) ?? pic.duration ?? null;
+      },
+      // How that clip spends its time, where the template plays it by settings (a Nest: `recap-clip-play.ts`).
+      { play: (slot: string) => picOf(slot)?.play ?? null },
+    );
+  }, [resolved, clips.lengths]);
   const film = useMemo(() => planFilm(view, layout, clipLength, filledOf(resolved), opener), [view, layout, resolved, clipLength, opener]);
   const natural = useMemo(() => naturalLength(doc, layout, clipLength, filledOf(resolved), opener), [doc, layout, resolved, clipLength, opener]);
   // A Défilé's ticks, played live with the stage and mixed into the Reel.
@@ -1065,6 +1069,9 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
                 selected={selection?.kind === 'cell' ? selection.id : null}
                 onSelect={(id) => select({ kind: 'cell', id })}
               />
+            )}
+            {doc.template === 'nest' && slot?.picture?.kind === 'video' && (
+              <NestClipSection pic={slot.picture} length={clips.lengths.get(slot.picture.key) ?? slot.picture.duration ?? 0} base={doc.nest.hold + doc.nest.move} change={change} />
             )}
             {slot ? (
               <SlotSection

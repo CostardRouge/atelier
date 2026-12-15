@@ -34,7 +34,12 @@ Today it ships twelve tools, converging into a few editors:
   — each picture landing inside the next as the camera pulls back (or dives
   in), on the spot whose colour matches, where you drag it, or by chance, as a
   rectangle, a circle or a diamond whose edge may fade into the picture around
-  it (the shape settles while the camera pulls back); *Sort
+  it (the shape settles while the camera pulls back). A clip in a Nest plays:
+  selected, its slide offers **This clip** — *Whole clip* (stretched into its
+  time on screen, the speed said), *Excerpt* (a part dragged on its filmstrip,
+  at 0.5×, 1× or 2×) or *Still* (one frame) — and its own *On screen* time; it
+  waits on its first frame before its page and stops on its last after, silent
+  like every recap clip; *Sort
   by colour* proposes an order in which each picture is close in colour to its
   neighbour — yours beside it, a strength, nothing moved until *Apply*. The recap
   fills itself from your Winnow (or your files) — or takes exactly the pictures
