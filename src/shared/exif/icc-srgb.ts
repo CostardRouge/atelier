@@ -99,22 +99,39 @@ function sf32(values: readonly number[]): number[] {
   return w.bytes;
 }
 
+/** A display profile's three colorants, each an XYZ adapted to D50. */
+export interface ProfileColorants {
+  r: readonly [number, number, number];
+  g: readonly [number, number, number];
+  b: readonly [number, number, number];
+}
+
 /**
  * The profile. Primaries are sRGB's D65 primaries adapted to D50 by Bradford,
  * as ICC requires of a display profile's colorants; `chad` is that same
  * adaptation, so a reader can undo it.
  */
 export function srgbProfile(): Uint8Array<ArrayBuffer> {
+  return displayProfile('sRGB', { r: [0.4361, 0.2225, 0.0139], g: [0.3851, 0.7169, 0.0971], b: [0.1431, 0.0606, 0.7141] });
+}
+
+/**
+ * A matrix display profile under a D65 white with the sRGB curve: what sRGB
+ * is, and what Display P3 is with other colorants (`icc-p3.ts`). The layout
+ * is the same for both, so the two files differ by their name and nine
+ * numbers.
+ */
+export function displayProfile(name: string, colorants: ProfileColorants): Uint8Array<ArrayBuffer> {
   const curve = srgbCurve();
   const tags: [string, number[]][] = [
-    ['desc', mluc('sRGB')],
+    ['desc', mluc(name)],
     ['cprt', mluc('No copyright, use freely')],
     ['wtpt', xyz(0.9642, 1, 0.8249)],
     // Bradford D65 → D50, the matrix every compact v4 sRGB profile carries.
     ['chad', sf32([1.0479, 0.0229, -0.0502, 0.0296, 0.9904, -0.0171, -0.0092, 0.0151, 0.7519])],
-    ['rXYZ', xyz(0.4361, 0.2225, 0.0139)],
-    ['gXYZ', xyz(0.3851, 0.7169, 0.0971)],
-    ['bXYZ', xyz(0.1431, 0.0606, 0.7141)],
+    ['rXYZ', xyz(colorants.r[0], colorants.r[1], colorants.r[2])],
+    ['gXYZ', xyz(colorants.g[0], colorants.g[1], colorants.g[2])],
+    ['bXYZ', xyz(colorants.b[0], colorants.b[1], colorants.b[2])],
     ['rTRC', curve],
     ['gTRC', curve],
     ['bTRC', curve],

@@ -22,3 +22,14 @@ into a P3 canvas is converted. Tag it (`new ImageData(data, w, h, { colorSpace }
 **Rejected**: extended sRGB through the chain (the lattice is [0, 1]³ and clips it anyway); a P3 buffer under
 unmoved Rec.709 weights (measured: a grey drifts under saturation); every RAW wide on a P3 screen (moves stored
 pictures); wide video (ruled out with HDR, `media-pipeline.md`).
+
+## The arithmetic is ONE module, and the sRGB weights stay literals (2026-12-15)
+
+`shared/colour/gamut.ts` (pure) derives both 3×3 from the primaries, keeps their rows summing to exactly 1 (a grey
+is a grey to the bit), and holds the two luminance vectors: `LUM_SRGB` is the literal `0.2126, 0.7152, 0.0722` the
+develop always used — NOT the primaries' sixth decimal, or the sRGB path would move — and `LUM_P3` is that vector
+carried through P3 → sRGB, so one luminance is read off both spaces by construction. **Trap**: `lut/transfer.ts`'s
+`toLinear` / `fromLinear` CLAMP to [0, 1]; a conversion between gamuts needs the unclamped, sign-mirrored curve
+(`p3CodesToSrgb`, as `glsl.ts`'s `SRGB_TRANSFER`). **The P3 profile** (`exif/icc-p3.ts`) is `icc-srgb.ts`'s builder
+with computed colorants; checked against LittleCMS (Pillow's ImageCms, our P3 profile → our sRGB profile): 0 codes
+from `p3CodesToSrgb` on eight colours. The sRGB profile's bytes are pinned by hash in `icc-p3.test.ts`.
