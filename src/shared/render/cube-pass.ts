@@ -96,6 +96,8 @@ function cubePass(options: CubePassOptions, inherited: Uploaded | null, inherite
     },
     id: 'cube',
     key: `cube:${identityKey(lut)}:${intensity}:${interpolation}`,
+    // The cube says what gamut its codes are in; the graph tags the canvas with it.
+    gamut: lut?.gamut ?? null,
     fragment: FRAGMENT,
     rows: OWN_ROWS,
     setUniforms(gl, program) {

@@ -79,3 +79,27 @@ DEVELOP pushes out (a per-channel curve, a saturation). Do not promise a visible
 **The metered gain is taken on the plane it is decoded into** (`autoBrightGain` reads the brightest CHANNEL): 1.465
 in sRGB against 1.514 in P3 on one file, 0–3 % apart on the four. It is stored once (`rawGain`), so one picture
 keeps one gain across screens; two devices may store slightly different ones for a picture first opened on each.
+
+## A grader has ONE gamut for its life (2026-12-15) — the trap that decided it
+
+**Trap, measured in headless Chromium** (a WebGL2 canvas cleared to green, read through 2D canvases): a WebGL
+canvas keeps the colour space of its FIRST SNAPSHOT (`drawImage`, `createImageBitmap`). After it,
+`drawingBufferColorSpace` still reads back the new value, and the buffer is CONVERTED into the old space at each
+snapshot: an sRGB-then-P3 canvas hands a P3 render clipped to sRGB (`117,251,76` in P3 where `0,255,0` was drawn),
+a P3-then-sRGB one hands an sRGB render rounded through 8-bit P3 (`2,255,0`). A resize, a wait, a second read change
+nothing; only a canvas never snapshotted (drawn, or `readPixels`) follows the switch. **Decision**: the space is the
+GRAPH's, set when its context is made (`createRenderGraph(canvas, gamut)`), and a grader takes it from its FIRST
+cube (`makeGraphGrader` → `GraphGrader.gamut`, `FrameGrader.gamut`). `RenderPass.gamut` (the cube pass says its
+cube's) is only CHECKED against it, in development. **How to apply**: an owner that swaps a look in place asks
+`sameGamut(grader, cube)` before `setLut` and builds another grader when it differs — exactly as for a picture of
+another size; a pool of parked graders keys on it. A first design switched the space per render and passed every
+row but one of its own gate: that row is why this is written down.
+
+**The gate is `scripts/check-gamut.mjs`** (dev server up, `CHROMIUM_PATH=/opt/pw-browsers/chromium`): a synthetic
+wide half-float source through the real graph, read back through 2D canvases of BOTH spaces. Its rows, with what
+they read on 2026-12-15: GPU against the CPU twin in P3 on five develops (worst 1 code); the three P3 primaries kept
+(`255,0,0` …) and, drawn into an sRGB canvas, converted and clipped by the browser (worst 1); the sRGB path's red at
+`234,51,35` in P3, 65 codes from the wide one; ten in-gamut colours through both paths 1 code apart; an 8-bit P3
+bitmap kept on upload by a wide grader and clipped by an sRGB one; the 16-bit read-back in the cube's own codes
+(0.11 code); a look at full strength answering in sRGB, at 40 % letting the wide red through. Run it with
+`check-render.mjs` after touching the graph, the head, the bake or a canvas's colour space; edit nothing meanwhile.

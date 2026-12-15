@@ -33,6 +33,7 @@ import { BAND_PREFERENCE_KEY, bandsWanted, readBandPreference, type BandPreferen
 import { DITHER_LSB, DITHER_PREFERENCE_KEY, ditherFragment, readDitherPreference, wantsDither, type DitherPreference } from './dither';
 import { VERTEX_SRC } from './glsl';
 import { isHalfImage, toHalf, type HalfImage } from './half-image';
+import { canvasColorSpace, type Gamut, type GamutChoice } from '../colour/gamut';
 import { planPasses, planResume, targetsNeeded, type PassSlot } from './pass-plan';
 import { watchContext } from './graph-context';
 
@@ -113,6 +114,15 @@ export interface RenderPass {
    * node's grain): it is drawn every time, and so is everything after it.
    */
   key?: string;
+  /**
+   * The gamut the numbers this pass WRITES are in, when it is not sRGB
+   * (`colour/gamut.ts`): the cube pass says its cube's (`CubeLut.gamut`). It
+   * must be the gamut of the graph that draws it (`createRenderGraph`'s
+   * option) — the graph only CHECKS, in development: a canvas's colour space
+   * cannot follow a pass from one render to the next (`docs/display-p3.md`).
+   * Absent on every pass that does not care.
+   */
+  gamut?: Gamut | null;
 }
 
 /**
@@ -359,6 +369,8 @@ function probeBanding(): boolean {
 export interface RenderGraph {
   /** What the intermediate buffers really are on this machine. */
   readonly precision: RenderPrecision;
+  /** The gamut this graph's canvas is tagged with, for its life; null for sRGB. */
+  readonly gamut: Gamut | null;
   /**
    * The longest edge, in pixels, this GPU can take as a source or draw into —
    * the smaller of its texture, renderbuffer and viewport limits. A picture
@@ -502,11 +514,23 @@ function sourceSize(source: RenderSource): { width: number; height: number } | n
  */
 export function createRenderGraph(
   canvas: HTMLCanvasElement | OffscreenCanvas,
+  /**
+   * The gamut of the numbers this graph draws (`colour/gamut.ts`): `'p3'`
+   * TAGS the canvas Display P3 and uploads an 8-bit source into P3, so
+   * whatever draws the canvas next — a 2D canvas of either space, an encoder
+   * — is handed the right colours. Fixed for the graph's life: measured in
+   * Chromium, a WebGL canvas keeps the colour space of its FIRST snapshot,
+   * and a later `drawingBufferColorSpace` is converted into it (a P3 render
+   * clipped to sRGB, or an sRGB one rounded through P3, two codes off).
+   */
+  gamut: GamutChoice = null,
 ): RenderGraph | null {
-  return buildGraph(canvas, { bandRows: bandRowsFor, probing: false });
+  return buildGraph(canvas, { bandRows: bandRowsFor, probing: false, gamut });
 }
 
 interface GraphOptions {
+  /** The graph's colour space; absent for sRGB. */
+  gamut?: GamutChoice;
   /** The rows of one band for a frame, or null to draw it whole. */
   bandRows: (width: number, height: number) => number | null;
   /** The probe's own graph, which must not ask the probe about itself. */
@@ -530,6 +554,17 @@ function buildGraph(canvas: HTMLCanvasElement | OffscreenCanvas, options: GraphO
     stencil: false,
   }) as WebGL2RenderingContext | null;
   if (!gl) return null;
+  if (options.gamut === 'p3') {
+    // Before anything is drawn or read. Both are WebGL attributes every
+    // current browser has; one without them keeps an untagged canvas, whose
+    // P3 codes are then read as sRGB — a duller picture, said rather than hidden.
+    if ('drawingBufferColorSpace' in gl && 'unpackColorSpace' in gl) {
+      gl.drawingBufferColorSpace = canvasColorSpace('p3');
+      gl.unpackColorSpace = canvasColorSpace('p3');
+    } else {
+      console.warn('[render] this browser cannot tag a WebGL canvas with a colour space; a Display P3 render is drawn as sRGB');
+    }
+  }
 
   // Rendering INTO a half-float buffer is an extension even in WebGL2; reading
   // and filtering one is not. Without it the chain runs at 8 bits and every
@@ -614,6 +649,20 @@ function buildGraph(canvas: HTMLCanvasElement | OffscreenCanvas, options: GraphO
    * uploaded every time, as before.
    */
   let uploaded: ImageBitmap | HalfImage | null = null;
+  /**
+   * The colour space of the drawing buffer and of the unpack — the graph's
+   * for its LIFE, set when the context is made (`GraphOptions.gamut`). A pass
+   * that says another gamut is a host's mistake, said once in development.
+   */
+  const space: Gamut | null = options.gamut === 'p3' ? 'p3' : null;
+  let spaceSaid = false;
+  const checkSpace = (list: readonly RenderPass[]): void => {
+    if (!import.meta.env.DEV || spaceSaid) return;
+    const odd = list.find((pass) => pass.gamut !== undefined && (pass.gamut ?? null) !== space);
+    if (!odd) return;
+    spaceSaid = true;
+    console.error(`[render] pass "${odd.id}" writes ${odd.gamut ?? 'sRGB'} codes on a graph made for ${space ?? 'sRGB'}: build a grader per gamut`);
+  };
   /** Programs whose first draw has been checked for a GL error (dev only). */
   const checked = new Set<string>();
   let lostSaid = false;
@@ -793,6 +842,7 @@ function buildGraph(canvas: HTMLCanvasElement | OffscreenCanvas, options: GraphO
 
   return {
     precision,
+    gamut: space,
     maxSize,
     canvas,
 
@@ -826,6 +876,7 @@ function buildGraph(canvas: HTMLCanvasElement | OffscreenCanvas, options: GraphO
       for (let i = 0; i < needed; i += 1) {
         if (!targetAt(i as 0 | 1, width, height)) return null;
       }
+      checkSpace(list);
       upload(source);
       const bitmapSource = typeof ImageBitmap !== 'undefined' && source instanceof ImageBitmap ? 1 : 0;
       for (let i = 0; i < plan.length; i += 1) {
@@ -910,6 +961,7 @@ function buildGraph(canvas: HTMLCanvasElement | OffscreenCanvas, options: GraphO
       const width = canvas.width;
       const height = canvas.height;
 
+      checkSpace(list);
       // The source, uploaded once for the whole chain — and, for a bitmap,
       // once for its LIFETIME on this graph.
       const { half, bitmapSource } = upload(source);
