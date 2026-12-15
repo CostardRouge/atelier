@@ -7,6 +7,11 @@ current when its brief changes status; add one when a new brief is written.
 Not memory files, but read them before starting new work, or before touching
 anything about media sources or document storage:
 
+- **`docs/display-p3.md`** — Display P3, item 5 of the DJI brief's §6 (2026-12-15, his «go»): the audit of every
+  place that assumes sRGB, the design (a picture's working space, a render's effective space, the develop run in
+  P3 codes, looks wrapped), the plan in nine commits with what verifies each, §6 what is built and measured, §7 his
+  six calls. Supersedes `lightroom-gaps.md` §11. Rules in `display-p3.md` (memory).
+
 - **`docs/dji-dng-rendering.md`** — why a DJI DNG looked better on his Mac (2026-12-14): what a DNG reader is
   supposed to do (the SDK's order, Apple's defaults, with sources), eight public DJI files measured against their
   own camera renders, what was built the same day (the file's intent, a curve per channel, the radial vignette) and
