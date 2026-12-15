@@ -9,6 +9,8 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 
 ## [Unreleased]
 
+## [1.17.0] - 2026-12-15 — Kaolin
+
 ### Added
 
 - Develop: *Deliver Display P3* in the Export tab's new **Colour space** section. A picture developed on its RAW in
