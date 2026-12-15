@@ -39,6 +39,7 @@ function sample(): RollDoc {
       replace: true,
       hdr: true,
       hdrStops: 3,
+      space: 'p3',
       metadata: { ...ALL_META, position: false },
       watermark: { text: '© {creator}', position: 'bottom-left', size: 3, opacity: 0.5, tone: 'dark' },
       timelapse: { ...readTimelapseOptions(undefined), format: '4:5', seconds: 30, beat: 120 },

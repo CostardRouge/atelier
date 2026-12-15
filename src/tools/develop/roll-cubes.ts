@@ -1,3 +1,4 @@
+import type { GamutChoice } from '../../shared/colour/gamut';
 import { isDefaultDevelop, type DevelopSettings } from '../../shared/develop/develop';
 import type { RollGrade } from '../../shared/develop/roll-types';
 import type { CubeLut } from '../../shared/lib/cube-parser';
@@ -8,7 +9,8 @@ import { gradeKey } from '../../shared/lut/saved-grade';
 
 export interface RollCubes {
   /** The cube one picture leaves through: its look over its develop. */
-  cubeFor: (grade: RollGrade | null, develop: DevelopSettings | null) => Promise<CubeLut | null>;
+  /** `gamut` is the render's (`export-space.ts`): absent, the sRGB cube whatever the develop's working gamut says. */
+  cubeFor: (grade: RollGrade | null, develop: DevelopSettings | null, gamut?: GamutChoice) => Promise<CubeLut | null>;
   /**
    * The looks of `grade` this device cannot resolve (`LutLayer.missing`),
    * named with their reason — what the run says about a file that left
@@ -42,12 +44,12 @@ export function rollCubes(interpolation: Interpolation): RollCubes {
     return layers;
   };
   return {
-    cubeFor: async (grade, develop) => {
+    cubeFor: async (grade, develop, gamut = null) => {
       const correction = isDefaultDevelop(develop) ? null : develop;
       if (!grade || grade.layers.length === 0) {
-        return composeLutStack([], grade?.output ?? 'none', interpolation, correction);
+        return composeLutStack([], grade?.output ?? 'none', interpolation, correction, gamut);
       }
-      return composeLutStack(await layersOf(grade), grade.output, interpolation, correction);
+      return composeLutStack(await layersOf(grade), grade.output, interpolation, correction, gamut);
     },
     missingIn: async (grade) => {
       if (!grade || grade.layers.length === 0) return [];

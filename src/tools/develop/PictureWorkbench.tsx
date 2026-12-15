@@ -3641,6 +3641,7 @@ function PictureWorkbench({
               exporting={anyExporting}
               lockedSince={anyProgress?.startedAt ?? null}
               hdrRun={exports.lastRun?.hdr ?? null}
+              spaceRun={exports.lastRun?.space ?? null}
               pictures={deliveryTable}
               openExif={shotExif}
               picture={entry}

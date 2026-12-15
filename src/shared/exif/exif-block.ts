@@ -162,6 +162,8 @@ export interface RetagOptions {
   artist?: string | null;
   copyright?: string | null;
   description?: string | null;
+  /** EXIF `ColorSpace`, written over the capture's where it has the entry; left alone when not given. */
+  colorSpace?: number;
 }
 
 const IMAGE_DESCRIPTION = 0x010e;
@@ -172,6 +174,7 @@ const COPYRIGHT = 0x8298;
 const EXIF_POINTER = 0x8769;
 const PIXEL_WIDTH = 0xa002;
 const PIXEL_HEIGHT = 0xa003;
+const COLOR_SPACE = 0xa001;
 const ASCII = 2;
 
 /** Write `value` over an entry's own inline slot, when its type can hold it. */
@@ -285,14 +288,20 @@ export function retagExifBlock(block: Uint8Array, options: RetagOptions = {}): U
   const orientation = ifd0.get(ORIENTATION);
   if (orientation) overwrite(view, orientation, 1, little);
 
-  if (options.pixelWidth !== undefined && options.pixelHeight !== undefined) {
+  if ((options.pixelWidth !== undefined && options.pixelHeight !== undefined) || options.colorSpace !== undefined) {
     const pointer = num(view, ifd0.get(EXIF_POINTER), little);
     if (pointer !== undefined && pointer + 2 <= out.length) {
       const exifIfd = parseIfd(view, 0, pointer, little);
-      const w = exifIfd.get(PIXEL_WIDTH);
-      const h = exifIfd.get(PIXEL_HEIGHT);
-      if (w) overwrite(view, w, Math.round(options.pixelWidth), little);
-      if (h) overwrite(view, h, Math.round(options.pixelHeight), little);
+      if (options.pixelWidth !== undefined && options.pixelHeight !== undefined) {
+        const w = exifIfd.get(PIXEL_WIDTH);
+        const h = exifIfd.get(PIXEL_HEIGHT);
+        if (w) overwrite(view, w, Math.round(options.pixelWidth), little);
+        if (h) overwrite(view, h, Math.round(options.pixelHeight), little);
+      }
+      if (options.colorSpace !== undefined) {
+        const space = exifIfd.get(COLOR_SPACE);
+        if (space) overwrite(view, space, options.colorSpace, little);
+      }
     }
   }
 

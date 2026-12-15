@@ -14,6 +14,7 @@
  * build wrote is left behind rather than trusted. Pure and DOM-free.
  */
 
+import { readRollSpace, type RollSpace } from './export-space';
 import { readLensProfile, type LensProfileApplied } from '../lens/lens-profile';
 import { DEFAULT_TARGET, readTargets, type ExportTarget } from './export-targets';
 import { DEFAULT_WATERMARK, readWatermark, type Watermark } from './watermark';
@@ -107,6 +108,13 @@ export interface RollExport {
   /** How far above white the map may reach, in stops: the RAW is developed this much darker to find them. */
   hdrStops: number;
   /**
+   * The colour space the run is asked in (`export-space.ts`,
+   * `docs/display-p3.md`): `'p3'` makes a Display P3 file of every picture
+   * developed wide on its RAW, the others leaving sRGB and the run saying how
+   * many of each. Absent reads as sRGB — every roll before it exports as it did.
+   */
+  space: RollSpace;
+  /**
    * Which groups of metadata leave (`exif/meta-groups.ts`, M3): the roll's,
    * because "this set goes online without its position" is said of a
    * delivery. Absent reads as All — the GPS leaves by default, his call.
@@ -130,6 +138,7 @@ export const DEFAULT_ROLL_EXPORT: Readonly<RollExport> = Object.freeze({
   replace: false,
   hdr: false,
   hdrStops: 2,
+  space: 'srgb',
   metadata: ALL_META,
   watermark: DEFAULT_WATERMARK,
   timelapse: DEFAULT_TIMELAPSE,
@@ -473,6 +482,7 @@ export function readRollExport(raw: unknown): RollExport {
     hdrStops: Math.round(
       Math.min(ROLL_EXPORT_LIMITS.hdrStops.max, Math.max(ROLL_EXPORT_LIMITS.hdrStops.min, finite(raw.hdrStops, DEFAULT_ROLL_EXPORT.hdrStops))),
     ),
+    space: readRollSpace(raw.space),
     metadata: readMetaChoice(raw.metadata),
     watermark: readWatermark(raw.watermark),
     timelapse: readTimelapseOptions(raw.timelapse),

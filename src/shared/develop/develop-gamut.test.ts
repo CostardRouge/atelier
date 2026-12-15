@@ -144,7 +144,7 @@ describe('a cube composed for a wide develop', () => {
   };
 
   it('says its gamut, carries the P3 weights in its head, and an sRGB one says nothing', () => {
-    const cube = composeLutStack([], 'none', 'tetrahedral', wide({ exposure: 0.5 }))!;
+    const cube = composeLutStack([], 'none', 'tetrahedral', wide({ exposure: 0.5 }), 'p3')!;
     expect(cube.gamut).toBe('p3');
     expect(cube.head!.lum).toBe(LUM_P3);
     const narrow = composeLutStack([], 'none', 'tetrahedral', raw({ exposure: 0.5 }))!;
@@ -152,9 +152,21 @@ describe('a cube composed for a wide develop', () => {
     expect(narrow.head!.lum).toBe(LUM_SRGB);
   });
 
+  it('is the sRGB cube unless the RENDER asks for the gamut, whatever the stored develop says', () => {
+    // A host that knows nothing of gamuts hands a stored wide develop over: it gets sRGB.
+    const cube = composeLutStack([], 'none', 'tetrahedral', wide({ exposure: 0.5 }))!;
+    expect('gamut' in cube).toBe(false);
+    expect(cube.head!.lum).toBe(LUM_SRGB);
+    const narrow = composeLutStack([], 'none', 'tetrahedral', raw({ exposure: 0.5 }))!;
+    expect(cube.head!.stage(0.7, 0.3, 0.2)).toEqual(narrow.head!.stage(0.7, 0.3, 0.2));
+    // And a render that asks for P3 gets it even of a develop stored without the field.
+    expect(composeLutStack([], 'none', 'tetrahedral', raw({ exposure: 0.5 }), 'p3')!.gamut).toBe('p3');
+    expect(composeLutStack([], 'none', 'tetrahedral', null, 'p3')).toBeNull();
+  });
+
   it('wraps a look so it does to an sRGB colour exactly what it always did', () => {
     const lut = look();
-    const cube = composeLutStack([layer(lut)], 'none', 'tetrahedral', wide())!;
+    const cube = composeLutStack([layer(lut)], 'none', 'tetrahedral', wide(), 'p3')!;
     expect(cube.gamut).toBe('p3');
     expect(cube.size).toBeGreaterThanOrEqual(33);
     let worst = 0;
@@ -170,8 +182,8 @@ describe('a cube composed for a wide develop', () => {
 
   it('answers in sRGB at full strength and lets the wide colour through under it', () => {
     const id = identityCube();
-    const full = composeLutStack([layer(id, 1)], 'none', 'tetrahedral', wide())!;
-    const soft = composeLutStack([layer(id, 0.4)], 'none', 'tetrahedral', wide())!;
+    const full = composeLutStack([layer(id, 1)], 'none', 'tetrahedral', wide(), 'p3')!;
+    const soft = composeLutStack([layer(id, 0.4)], 'none', 'tetrahedral', wide(), 'p3')!;
     // A lattice POINT, so no interpolation is in the reading: P3 red.
     const at = (cube: CubeLut) => sampleWith({ ...cube, head: null }, 1, 0, 0, 'tetrahedral');
     const clipped = p3CodesToSrgb(...at(full));
@@ -187,10 +199,10 @@ describe('a cube composed for a wide develop', () => {
     const lut = look();
     const narrow = composeLutStack([layer(lut)], 'none', 'tetrahedral', raw())!;
     expect(narrow.data).toBe(lut.data);
-    const a = composeLutStack([layer(lut, 0.5)], 'none', 'tetrahedral', wide())!;
+    const a = composeLutStack([layer(lut, 0.5)], 'none', 'tetrahedral', wide(), 'p3')!;
     const b = composeLutStack([layer(lut, 0.5)], 'none', 'tetrahedral', raw())!;
     expect(a.data).not.toBe(b.data);
-    expect(composeLutStack([layer(lut, 0.5)], 'none', 'tetrahedral', wide())!.data).toBe(a.data);
+    expect(composeLutStack([layer(lut, 0.5)], 'none', 'tetrahedral', wide(), 'p3')!.data).toBe(a.data);
   });
 });
 

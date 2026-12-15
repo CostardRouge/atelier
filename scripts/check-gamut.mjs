@@ -45,7 +45,7 @@ const rows = await page.evaluate(async () => {
   const { makeGraphGrader, setDitherForTest } = await at('render/graph-grader.ts');
   const { composeLutStack, identityCube } = await at('lut/lut-stack.ts');
   const { sampleWith } = await at('lut/interpolate.ts');
-  const { DEFAULT_DEVELOP, withGamut } = await at('develop/develop.ts');
+  const { DEFAULT_DEVELOP, gamutOf, withGamut } = await at('develop/develop.ts');
   const { toHalf, fromHalf } = await at('render/half-image.ts');
   const { p3CodesToSrgb, srgbCodesToP3 } = await at('colour/gamut.ts');
 
@@ -101,7 +101,8 @@ const rows = await page.evaluate(async () => {
   const cpu = (cube, patches) => patches.map((p) => sampleWith(cube, p[0], p[1], p[2], 'tetrahedral').map(code));
   const raw = (over = {}) => ({ ...DEFAULT_DEVELOP, base: 'gain', rawGain: 1, ...over });
   const wide = (over = {}) => raw({ gamut: 'p3', ...over });
-  const cubeOf = (develop, layers = []) => composeLutStack(layers, 'none', 'tetrahedral', develop);
+  // The render's gamut is ASKED of the bake (`composeLutStack`'s last argument), never read off the develop.
+  const cubeOf = (develop, layers = []) => composeLutStack(layers, 'none', 'tetrahedral', develop, gamutOf(develop));
 
   // --- 1. The GPU against the CPU twin, in P3 --------------------------------
   const DEVELOPS = {

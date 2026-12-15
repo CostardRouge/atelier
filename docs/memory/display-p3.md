@@ -103,3 +103,17 @@ they read on 2026-12-15: GPU against the CPU twin in P3 on five develops (worst 
 bitmap kept on upload by a wide grader and clipped by an sRGB one; the 16-bit read-back in the cube's own codes
 (0.11 code); a look at full strength answering in sRGB, at 40 % letting the wide red through. Run it with
 `check-render.mjs` after touching the graph, the head, the bake or a canvas's colour space; edit nothing meanwhile.
+
+## The bake is sRGB unless the RENDER names a gamut (2026-12-15)
+
+**Decision**: `composeLutStack(layers, output, interpolation, develop, gamut = null)` takes the develop WITHOUT its
+stored gamut unless its caller passes one — and `LutStack.composeWith(develop, gamut?)`, `rollCubes().cubeFor(grade,
+develop, gamut?)` pass it through. **Why**: a stored develop that says `p3` reaches a dozen hosts that know nothing
+of gamuts (thumbnails, the making-of, the histogram, Trips' and the Studio's carried edit, Recap); each bakes a cube
+and decodes the RAW itself. Had the bake read the develop's own field, every one of them would have drawn a P3 cube
+over an sRGB decode — too vivid, silently — the day a picture was first opened wide. Now a host that does nothing is
+sRGB, and only a host that also decodes, draws and encodes wide asks. **How to apply**: a NEW wide host passes the
+SAME gamut to its bake and to its decode (`cube.gamut` is the one to read back), widens its layers
+(`layersInGamut`), and makes its canvases `display-p3`. `auto-develop.ts`'s clip check runs on sRGB bytes and strips
+the field itself (`withGamut(d, null)`); `layerCube` is the one bake that reads `gamutOf(develop)`, because a
+layer's develop only ever carries a gamut its host gave it.

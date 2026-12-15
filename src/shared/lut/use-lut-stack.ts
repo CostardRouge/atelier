@@ -7,6 +7,7 @@
  * scheduled for absorption and must not grow features.
  */
 
+import type { GamutChoice } from '../colour/gamut';
 import { useCallback, useDeferredValue, useMemo, useRef, useState } from 'react';
 import { DEFAULT_DEVELOP, isDefaultDevelop, type DevelopSettings } from '../develop/develop';
 import type { FilmSettings } from '../film/emulsion';
@@ -89,7 +90,11 @@ export interface LutStack {
    * output or the interpolation change. Null or a default develop answers
    * `composedForDeveloped`, so the common case is a lookup, not a bake.
    */
-  composeWith: (develop: DevelopSettings | null) => CubeLut | null;
+  /**
+   * … `gamut` is the RENDER's (`renderGamut`, `docs/display-p3.md`): absent, the cube is the sRGB one whatever the
+   * develop's own working gamut says; `'p3'` bakes it wide, for a host that draws and decodes in Display P3.
+   */
+  composeWith: (develop: DevelopSettings | null, gamut?: GamutChoice) => CubeLut | null;
   /** True while a built-in is being fetched. */
   busy: boolean;
   error: string | null;
@@ -237,13 +242,13 @@ export function useLutStack(): LutStack {
   // dragging cannot hold a thousand cubes.
   const composeWith = useMemo(() => {
     const cache = new Map<string, CubeLut | null>();
-    return (develop: DevelopSettings | null): CubeLut | null => {
+    return (develop: DevelopSettings | null, gamut: GamutChoice = null): CubeLut | null => {
       if (isDefaultDevelop(develop)) return composedForDeveloped;
-      const key = JSON.stringify(develop);
+      const key = `${gamut === 'p3' ? 'p3|' : ''}${JSON.stringify(develop)}`;
       let cube = cache.get(key);
       if (cube === undefined) {
         if (cache.size >= 32) cache.clear();
-        cube = composeLutStack(bakeLayers, bakeOutput, bakeInterpolation, develop);
+        cube = composeLutStack(bakeLayers, bakeOutput, bakeInterpolation, develop, gamut);
         cache.set(key, cube);
       }
       return cube;

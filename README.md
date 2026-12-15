@@ -2491,11 +2491,27 @@ above white, how far it read back). On an SDR screen both views look the
 same, and the sheet says so rather than pretending; a picture not on its
 sensor shows the base and why.
 
+**Display P3.** Every file leaves in sRGB unless the Export tab's **Colour
+space** section says *Deliver Display P3* — the wider space a Mac, an iPhone
+and an iPad show, with reds, greens and oranges sRGB cannot hold. A P3 file is
+made only of a picture that has those colours to keep: one developed **on its
+RAW**, whose base menu says *Colour space · Display P3* (a RAW newly put on its
+sensor does; a picture developed before the choice existed stays sRGB until
+you switch it, so nothing you stored moves). Such a picture is decoded into
+P3 — the sensor's colours are clipped at P3's edge instead of sRGB's —,
+developed in P3, and written as a JPEG or a 16-bit PNG carrying the Display P3
+profile, which a colour-managed viewer draws right and an sRGB screen still
+shows. Every other picture of the run leaves sRGB, as it is, and the run says
+how many of each (`2 of 5 left in Display P3`). A look is authored for
+Rec.709 and answers in it: at full strength the picture under it is sRGB, at
+40 % it keeps the rest of its wide colour. Not in this pass: an Ultra HDR
+file stays sRGB, and so does every video.
+
 **A 16-bit master.** A target's **Format** is JPEG or **PNG 16-bit**: the
 graded picture read off the render chain's own float buffers — never the
 8-bit canvas — cut in float to the crop the stage shows, bordered, marked
 and written with 16 bits a channel, carrying the same EXIF, XMP packet and
-sRGB profile a JPEG does, as PNG chunks. It is the file to keep or to edit
+colour profile a JPEG does, as PNG chunks. It is the file to keep or to edit
 again: a correction made on it later has sixteen bits of room where a JPEG
 has eight. It takes no quality and no screen sharpening (a master is not
 sharpened for a screen) and no gain map; a blur border is blurred from the
@@ -3010,9 +3026,10 @@ the country, and the run says which pictures got no town. While every group of t
 capture is kept the camera's EXIF block is copied whole; leaving one out
 rebuilds it from the fields Atelier reads, and the panel says the maker notes
 stay behind. The file holds ONE XMP packet — an Ultra HDR export folds these
-into its own — and says its colour space: every export carries a small sRGB
-ICC profile, so a colour-managed reader (Lightroom, a print lab, a wide-gamut
-screen) reads the colours as they were meant instead of guessing.
+into its own — and says its colour space: every export carries a small ICC
+profile — sRGB, or Display P3 for a file delivered wide — so a colour-managed
+reader (Lightroom, a print lab, a wide-gamut screen) reads the colours as they
+were meant instead of guessing.
 
 **Exporting.** The **Export** tab writes JPEGs — this picture, the marked
 ones, or every picture that leaves — into a folder you choose (downloaded one

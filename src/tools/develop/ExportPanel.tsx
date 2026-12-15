@@ -17,6 +17,8 @@ const WATERMARK_POSITION_OPTIONS: readonly { id: WatermarkPosition; label: strin
   { id: 'top-left', label: 'Top left' },
 ];
 import { hdrSupport } from '../../shared/hdr/hdr-display';
+import { describeDisplayGamut, displayShowsP3 } from '../../shared/colour/gamut-display';
+import { describeSpaceRun } from '../../shared/develop/export-space';
 import Button from '../../shared/ui/Button';
 import { Icons } from '../../shared/ui/icons';
 import { formatBytes } from '../../shared/lib/format';
@@ -94,6 +96,7 @@ export default function ExportPanel({
   exporting,
   lockedSince = null,
   hdrRun = null,
+  spaceRun = null,
   pictures = null,
   openExif = null,
   picture = null,
@@ -127,6 +130,8 @@ export default function ExportPanel({
   lockedSince?: number | null;
   /** The last run's HDR outcome — the one part of the run the panel still shows. */
   hdrRun?: RollRun['hdr'];
+  /** The last run's Display P3 outcome (`export-space.ts`), or null when sRGB was asked. */
+  spaceRun?: RollRun['space'];
   /** Which pictures leave, one row each (`DeliveryTable`) — the editor builds it, since it holds the roll. */
   pictures?: ReactNode;
   /** The open picture's effective EXIF — the Metadata section previews against it. */
@@ -387,6 +392,41 @@ export default function ExportPanel({
           choice={settings.metadata}
           onChoice={(metadata) => onSettings({ metadata })}
         />
+
+        <InspectorSection
+          id="develop.space"
+          title="Colour space"
+          info={
+            <>
+              <p>
+                Every file leaves in <strong>sRGB</strong> unless this is on: it is what the web, a print lab and an
+                old screen expect. <strong>Display P3</strong> is the wider space a Mac, an iPhone and an iPad show —
+                deeper reds, greens and oranges than sRGB can hold.
+              </p>
+              <p>
+                A P3 file is made only of a picture that HAS those colours to keep: one{' '}
+                <strong>developed on its RAW</strong> with <em>Colour space · Display P3</em> in its base menu. Every
+                other picture leaves sRGB, as it is, and the run says how many of each. The file carries the Display
+                P3 profile, so a viewer that manages colour draws it right and an sRGB screen still shows it.
+                Ultra HDR files stay sRGB.
+              </p>
+            </>
+          }
+        >
+          <SwitchRow
+            label="Deliver Display P3"
+            name="Display P3"
+            checked={settings.space === 'p3'}
+            onChange={(on) => onSettings({ space: on ? 'p3' : 'srgb' })}
+            hintShown
+            hint={<p>{describeDisplayGamut(displayShowsP3())}</p>}
+          />
+          {spaceRun && !exporting && describeSpaceRun(spaceRun) && (
+            <p className="m-0 font-mono text-2xs text-ink-soft" role="status">
+              {describeSpaceRun(spaceRun)}
+            </p>
+          )}
+        </InspectorSection>
 
         <InspectorSection
           id="develop.hdr"

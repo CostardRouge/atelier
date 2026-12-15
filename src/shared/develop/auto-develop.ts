@@ -34,6 +34,7 @@ import {
   TINT_REACH,
   decodeTone,
   developStage,
+  withGamut,
   encodeTone,
   rawGainOf,
   toneCurve,
@@ -285,7 +286,8 @@ export type AutoPatch = Partial<Pick<DevelopSettings, 'exposure' | 'contrast' | 
 
 /** Which sample pixels a develop leaves burned (a channel at white) and crushed (all at black). */
 function clipFlags(sample: Uint8Array, d: DevelopSettings): { white: Uint8Array; black: Uint8Array } {
-  const stage = developStage(d);
+  // On the sample's own sRGB bytes, whatever gamut the picture works in.
+  const stage = developStage(withGamut(d, null));
   // The stage reads a RAW in its SENSOR's range and applies the measured gain
   // itself; the sample already carries it (`lumThrough`), so it is taken off.
   const gain = rawGainOf(d);

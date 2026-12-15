@@ -101,7 +101,52 @@ Built in this pass: see §6. What is not built is said there, never implied.
 
 ## 6. Built and measured
 
-*(filled by the commits that build it)*
+Commits 2 to 6 are built. Every figure below was read back from a canvas or a file in headless Chromium, or
+computed in node; §8 says what that cannot tell.
+
+**The arithmetic** (`shared/colour/gamut.ts`, `exif/icc-p3.ts`). The P3 profile, through LittleCMS into our sRGB
+profile: 0 codes from our own conversion on eight colours. The sRGB profile's bytes are unchanged (pinned by hash).
+
+**The develop** (`DevelopSettings.gamut`, `composeLutStack`'s `gamut`). In node, each luminance stage — exposure,
+brightness, contrast, the four bands, the luma curve, saturation, the kelvin matrix — gives an in-gamut colour the
+same colour through both paths to 3e-16. The one departure is the widening itself: saturation +30 on a yellow
+clamps blue at black in sRGB and keeps it in P3. A wrapped look against the look itself, on the shipped cubes: a
+33³ conversion 0.9 code at worst at 65³, a 17³ creative look 0.6 at 33³; ~250 ms a bake at 65³, held.
+
+**The decoder** (`RawDecodeOptions.gamut`), on four public DJI DNGs (FC7303 ×2, FC9287, FC4382), real decoder:
+
+| | In-gamut pixels, P3 decode against sRGB decode | Outside sRGB at decode |
+| --- | --- | --- |
+| at 2 MP (the stage) | mean 5e-5 … 1.3e-4 of linear light | 0.00 – 0.27 % of the frame |
+| at full density | mean 5e-5, worst 1e-3 (the 16-bit code's rounding) | under 0.01 % |
+
+**These aerial files hold almost nothing past sRGB before the develop.** What P3 adds on them is what the develop
+pushes out — below.
+
+**The graph** (`scripts/check-gamut.mjs`, a synthetic wide half-float source, read back through 2D canvases of
+both spaces): GPU against the CPU twin in P3 on five develops, worst 1 code; the three P3 primaries kept
+(`255,0,0`, `0,255,0`, `0,0,255` in P3) where the sRGB path gives `234,51,35` for the red, 65 codes away; the wide
+canvas drawn into an sRGB one converted and clipped by the browser, worst 1 code; ten in-gamut colours through both
+paths 1 code apart; an 8-bit P3 bitmap kept on upload; the 16-bit read-back in the cube's own codes (0.11 code); a
+look at full strength back to `234,51,35`, at 40 % `247,20,14`. `check-render.mjs` is green on unchanged figures.
+
+**The export** (Develop, `RollExport.space`), FC7303 `DJI_0765.DNG` through `renderRollPicture` with a vivid
+develop (Standard curve, +0.2 EV, contrast 15, saturation 55, vibrance 20), three targets:
+
+| Target | sRGB, before this work | sRGB, after | Display P3 |
+| --- | --- | --- | --- |
+| JPEG 1600 px, sharpened | sha `d7c2a8a9…` | **the same bytes** | profile «Display P3», EXIF ColorSpace 65535, **11.4 %** of the frame outside sRGB |
+| JPEG 4000 × 2250 | sha `b10c0bd4…` | **the same bytes** | 12.1 % outside sRGB |
+| PNG 16-bit 1000 px | sha `5f1f9278…` | **the same bytes** | `iCCP` Display P3, 13.5 % outside sRGB |
+
+«Outside» is counted on the file decoded back into a P3 canvas, as a viewer would: a channel more than 0.4 % past
+sRGB in linear light (9 – 12 % of the frame is more than 2 % past). The sRGB files read 0.5 – 0.9 % by the same
+count — JPEG's own chroma noise. Mean code of the frame, read in P3: `91.0, 110.5, 105.0` sRGB against
+`91.1, 110.8, 105.5` P3 — the picture is the same picture, its saturated grass and sea are not clipped.
+
+**Found on the way**: a WebGL canvas keeps the colour space of its first snapshot (`display-p3.md`, «A grader has
+ONE gamut for its life») — the first design, which switched the space per render, was caught by its own gate; and
+`new ImageData(bytes, w, undefined, settings)` throws, found by the export above, not by a spec.
 
 ## 7. His calls — each built on the recommendation, each reversible
 

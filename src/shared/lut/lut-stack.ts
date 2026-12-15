@@ -32,8 +32,8 @@
  */
 
 import type { CubeLut } from '../lib/cube-parser';
-import { developStage, gamutOf, type DevelopSettings } from '../develop/develop';
-import { p3CodesToSrgb, srgbCodesToP3, type Gamut } from '../colour/gamut';
+import { developStage, withGamut, type DevelopSettings } from '../develop/develop';
+import { p3CodesToSrgb, srgbCodesToP3, type Gamut, type GamutChoice } from '../colour/gamut';
 import { developHead, developTail, isDefaultTail } from '../develop/develop-head';
 import { sampleTrilinear, sampleWith, type Interpolation } from './interpolate';
 import { makeTransfer, transformLabel, type OutputTransform } from './transfer';
@@ -161,8 +161,14 @@ function heldLattice(active: readonly LutLayer[], output: OutputTransform, inter
  * output transform. A correction belongs before a look, a delivery curve
  * after it.
  *
- * **A develop in a wide gamut** (`gamutOf(develop)`, `docs/display-p3.md`)
- * makes a cube whose codes are Display P3, in and out, and says so
+ * **`gamut` is the RENDER's** (`docs/display-p3.md`), and it is asked, never
+ * read off the develop: a stored develop may say its picture works in
+ * Display P3, and a host that knows nothing of gamuts — a thumbnail, a
+ * making-of, a stage on an sRGB screen — must still get the sRGB cube it
+ * always got. So the develop is taken WITHOUT its gamut unless the caller
+ * names one (`renderGamut` decides it), and only then is the cube wide.
+ *
+ * A wide cube's codes are Display P3, in and out, and it says so
  * (`CubeLut.gamut`): the head and the tail run on the picture's own
  * primaries, and each LOOK — authored for Rec.709, like every `.cube` — is
  * wrapped P3 → sRGB, clipped → the look → P3. A look therefore does to every
@@ -174,8 +180,11 @@ export function composeLutStack(
   layers: readonly LutLayer[],
   output: OutputTransform = 'none',
   interpolation: Interpolation = 'trilinear',
-  develop: DevelopSettings | null = null,
+  stored: DevelopSettings | null = null,
+  gamut: GamutChoice = null,
 ): CubeLut | null {
+  // The develop as THIS render reads it: in the gamut asked, or sRGB.
+  const develop = withGamut(stored, stored ? gamut : null);
   const active = activeLayers(layers);
   const transform = output !== 'none';
   // The develop in two parts (`develop-head.ts`): the HEAD — white balance,
@@ -186,8 +195,8 @@ export function composeLutStack(
   // shadows when it did.
   const head = developHead(develop);
   const tail = develop && !isDefaultTail(develop) ? developTail(develop) : null;
-  const gamut = gamutOf(develop);
-  const wide = gamut ? ({ gamut } as const) : {};
+  const wide = gamut === 'p3' && develop ? ({ gamut: 'p3' } as const) : {};
+  const inP3 = 'gamut' in wide;
   // Resolved once: inside the lattice walk each runs 3× (or 1×) per point.
   const transfer = makeTransfer(output);
   const correct = tail ? developStage(tail) : null;
@@ -195,7 +204,7 @@ export function composeLutStack(
   if (active.length === 0 && !transform && !developed) return null;
   // One look at full strength with nothing to bake into it keeps its OWN
   // lattice — exact, no resample — and a head rides on it as it is.
-  if (!gamut && !transform && !correct && active.length === 1 && active[0].intensity === 1) {
+  if (!inP3 && !transform && !correct && active.length === 1 && active[0].intensity === 1) {
     return head ? { ...active[0].lut, head } : active[0].lut;
   }
   // A head alone: nothing a lattice needs to hold.
@@ -218,12 +227,12 @@ export function composeLutStack(
   // look itself: a 33³ conversion 2.7 codes at worst on its own size, 0.9 at
   // 65³ (mean 0.04); a 17³ creative look 0.6 at 33³. ~250 ms a bake at 65³,
   // held like any lattice with no tail.
-  const floor = gamut && active.length ? Math.max(2 * largest - 1, TRANSFORM_MIN_SIZE) : TRANSFORM_MIN_SIZE;
-  const size = Math.min(MAX_COMPOSED_SIZE, transform || correct || (gamut && active.length) ? Math.max(largest, floor) : largest);
+  const floor = inP3 && active.length ? Math.max(2 * largest - 1, TRANSFORM_MIN_SIZE) : TRANSFORM_MIN_SIZE;
+  const size = Math.min(MAX_COMPOSED_SIZE, transform || correct || (inP3 && active.length) ? Math.max(largest, floor) : largest);
   const names = active.map((l) => l.name);
   if (developed) names.unshift('Develop');
   if (transform) names.push(transformLabel(output));
-  const held = correct ? null : heldLattice(active, output, interpolation, gamut);
+  const held = correct ? null : heldLattice(active, output, interpolation, inP3 ? 'p3' : null);
   if (held && held.size === size) {
     return { size, data: held.data, title: names.join(' → '), domainMin: [0, 0, 0], domainMax: [1, 1, 1], head, ...wide };
   }
@@ -245,7 +254,7 @@ export function composeLutStack(
           let lr: number;
           let lg: number;
           let lb: number;
-          if (gamut) {
+          if (inP3) {
             // The look sees the colour's sRGB codes (the sampler clips them to
             // its domain) and its answer comes back to the picture's gamut.
             const s = p3CodesToSrgb(r, g, b);
@@ -281,7 +290,7 @@ export function composeLutStack(
   }
 
   if (!correct) {
-    baked.unshift({ layers: active.map((l) => [l.lut, l.intensity]), output, interpolation, gamut, size, data });
+    baked.unshift({ layers: active.map((l) => [l.lut, l.intensity]), output, interpolation, gamut: inP3 ? 'p3' : null, size, data });
     if (baked.length > BAKED_KEPT) baked.pop();
   }
 
