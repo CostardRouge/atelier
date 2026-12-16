@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_DEVELOP, type DevelopSettings } from './develop';
-import { describeSpaceRun, exportGamut, readRollSpace } from './export-space';
+import { describeSpaceRun, exportGamut, readRollSpace, stillWorkingGamut } from './export-space';
 
 const wide: DevelopSettings = { ...DEFAULT_DEVELOP, base: 'gain', rawGain: 1, gamut: 'p3' };
 const narrow: DevelopSettings = { ...DEFAULT_DEVELOP, base: 'gain', rawGain: 1 };
@@ -21,6 +21,21 @@ describe('the space a roll exports in', () => {
     expect(exportGamut(null, 'p3', raw)).toBeNull();
     expect(exportGamut(wide, 'p3', { fromRaw: false, hdr: false })).toBeNull();
     expect(exportGamut(wide, 'p3', { fromRaw: true, hdr: true })).toBeNull();
+  });
+
+  it('gives a STILL the gamut its file declares, when its develop says so or it was never developed', () => {
+    const numbers = { ...DEFAULT_DEVELOP, exposure: 0.4 };
+    expect(stillWorkingGamut('p3', null)).toBe('p3');
+    expect(stillWorkingGamut('p3', DEFAULT_DEVELOP)).toBe('p3');
+    expect(stillWorkingGamut('p3', { ...numbers, gamut: 'p3' })).toBe('p3');
+    // Developed before the choice existed: a stored picture never moves.
+    expect(stillWorkingGamut('p3', numbers)).toBeNull();
+    expect(stillWorkingGamut(null, null)).toBeNull();
+    // The record's own word holds while the file is still being read.
+    expect(stillWorkingGamut(undefined, { ...numbers, gamut: 'p3' })).toBe('p3');
+    // A still leaves wide only where the roll asks.
+    expect(exportGamut(null, 'p3', { fromRaw: false, hdr: false, still: 'p3' })).toBe('p3');
+    expect(exportGamut(null, 'srgb', { fromRaw: false, hdr: false, still: 'p3' })).toBeNull();
   });
 
   it('says what a run came to in one line', () => {

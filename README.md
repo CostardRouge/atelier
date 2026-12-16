@@ -2513,7 +2513,10 @@ and an iPad show, with reds, greens and oranges sRGB cannot hold. A P3 file is
 made only of a picture that has those colours to keep: one developed **on its
 RAW**, whose base menu says *Colour space · Display P3* (a RAW newly put on its
 sensor does; a picture developed before the choice existed stays sRGB until
-you switch it, so nothing you stored moves). Such a picture is decoded into
+you switch it, so nothing you stored moves), or a **photograph whose file is
+Display P3** — an iPhone's JPEG or HEIC — opened untouched or developed in
+P3 since (its profile is read from the file; one developed before stays
+sRGB). Such a picture is decoded into
 P3 — the sensor's colours are clipped at P3's edge instead of sRGB's —,
 developed in P3, and written as a JPEG or a 16-bit PNG carrying the Display P3
 profile, which a colour-managed viewer draws right and an sRGB screen still

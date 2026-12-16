@@ -15,7 +15,7 @@
  */
 
 import { renderGamut, type Gamut } from '../colour/gamut';
-import { gamutOf, type DevelopSettings } from './develop';
+import { gamutOf, isBlankDevelop, isRawDevelop, type DevelopSettings } from './develop';
 
 export type RollSpace = 'srgb' | 'p3';
 
@@ -38,9 +38,29 @@ export function readRollSpace(raw: unknown): RollSpace {
 export function exportGamut(
   develop: DevelopSettings | null | undefined,
   space: RollSpace,
-  how: { fromRaw: boolean; hdr: boolean },
+  how: { fromRaw: boolean; hdr: boolean; still?: Gamut | null },
 ): Gamut | null {
-  return renderGamut(how.fromRaw ? gamutOf(develop) : null, space === 'p3' && !how.hdr);
+  return renderGamut(how.fromRaw ? gamutOf(develop) : (how.still ?? null), space === 'p3' && !how.hdr);
+}
+
+/**
+ * The working gamut of a STILL (a JPEG, a HEIC, a PNG — not a RAW on its
+ * sensor), from the gamut its FILE declares (`still-gamut.ts`) and its stored
+ * develop (`docs/display-p3.md`, step 9):
+ *
+ * - a develop that says `p3` keeps it;
+ * - a picture never developed (as shot, a blank record) is a NEW opening and
+ *   takes the file's own — Display P3 for an iPhone's;
+ * - a picture developed before the choice existed stays sRGB, whatever its
+ *   file: its numbers were set on the clipped picture, and a stored picture
+ *   never moves.
+ */
+export function stillWorkingGamut(file: Gamut | null | undefined, stored: DevelopSettings | null | undefined): Gamut | null {
+  // A RAW develop's gamut is its sensor's, not this file's.
+  if (isRawDevelop(stored)) return null;
+  if (gamutOf(stored) === 'p3') return 'p3';
+  if (file !== 'p3') return null;
+  return isBlankDevelop(stored) ? 'p3' : null;
 }
 
 /** What a run asked for Display P3 came to. */

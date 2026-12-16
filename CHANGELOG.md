@@ -9,6 +9,15 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 
 ## [Unreleased]
 
+### Added
+
+- Develop: an iPhone's photograph (a Display P3 JPEG or HEIC) keeps its colours — shown in P3 on a P3 screen and
+  delivered in P3 when the export asks. Pictures you developed before stay as they were.
+
+### Fixed
+
+- A HEIC opened in Chrome or Firefox is no longer drawn duller than it is: its Display P3 colours are read as such.
+
 ## [1.17.0] - 2026-12-15 — Kaolin
 
 ### Added

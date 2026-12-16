@@ -25,6 +25,8 @@ import jxlWasmUrl from 'jxl-oxide-wasm/module.wasm?url';
 import { readPngSamples, type PngSamples } from './png-read';
 import type { PixelSize } from './still-fit';
 import type { StillFormat } from './still-format';
+import { stillGamutOf } from '../colour/still-gamut';
+import { canvasColorSpace } from '../colour/gamut';
 
 /**
  * A decoded still: a blob the browser draws itself, or RGBA already upright —
@@ -152,7 +154,7 @@ const HEIF_INTERLEAVED = 10;
  * megapixels, which is seconds and a heap the size of the picture saved per
  * row. libheif turns it with the file's own `irot`, like the primary.
  */
-function heifThumbnail(lib: HeifLib, image: HeifImageLike, want: PixelSize): ImageData | null {
+function heifThumbnail(lib: HeifLib, image: HeifImageLike, want: PixelSize, settings?: ImageDataSettings): ImageData | null {
   const ptr = typeof image.handle === 'number' ? image.handle : image.handle.$$?.ptr;
   if (!ptr) return null;
   const count = lib._heif_image_handle_get_number_of_thumbnails(ptr);
@@ -184,7 +186,7 @@ function heifThumbnail(lib: HeifLib, image: HeifImageLike, want: PixelSize): Ima
       const plane = lib._heif_image_get_plane_readonly(decoded, HEIF_INTERLEAVED, stride);
       const rowBytes = lib.HEAP32[stride >> 2];
       if (!plane || !(w > 0) || !(h > 0)) return null;
-      const pixels = new ImageData(w, h);
+      const pixels = new ImageData(w, h, settings);
       for (let y = 0; y < h; y += 1) {
         pixels.data.set(lib.HEAPU8.subarray(plane + y * rowBytes, plane + y * rowBytes + w * 4), y * w * 4);
       }
@@ -263,17 +265,30 @@ function heifSize(blob: Blob): Promise<PixelSize> {
   return withHeif(blob, (image) => ({ width: image.get_width(), height: image.get_height() }));
 }
 
-function heifDecode(blob: Blob, want?: (natural: PixelSize) => PixelSize): Promise<WasmStill> {
+/**
+ * libheif turns YCbCr into RGB and stops there: no colour management, so an
+ * iPhone's HEIC comes out as Display P3 CODES. An untagged `ImageData` is
+ * sRGB to every canvas, which drew it duller than it is; tagged with the
+ * file's own gamut (`still-gamut.ts`) the browser converts it, kept wide on a
+ * P3 canvas and correctly narrowed on an sRGB one (`docs/display-p3.md`).
+ */
+async function heifSettings(blob: Blob): Promise<ImageDataSettings | undefined> {
+  const gamut = await stillGamutOf(blob).catch(() => null);
+  return gamut === 'p3' ? { colorSpace: canvasColorSpace('p3') } : undefined;
+}
+
+async function heifDecode(blob: Blob, want?: (natural: PixelSize) => PixelSize): Promise<WasmStill> {
+  const settings = await heifSettings(blob);
   return withHeif(blob, (image, lib) => {
     const natural = { width: image.get_width(), height: image.get_height() };
     // A small ask is answered by the render the file carries of itself.
     const target = want?.(natural);
     if (target && (target.width < natural.width || target.height < natural.height)) {
-      const thumb = heifThumbnail(lib, image, target);
+      const thumb = heifThumbnail(lib, image, target, settings);
       if (thumb) return { kind: 'pixels', image: thumb, natural } as WasmStill;
     }
     return new Promise<WasmStill>((resolve, reject) => {
-      const pixels = new ImageData(natural.width, natural.height);
+      const pixels = new ImageData(natural.width, natural.height, settings);
       image.display(pixels, (out) =>
         out ? resolve({ kind: 'pixels', image: out, natural }) : reject(new Error('this HEIF did not decode')),
       );

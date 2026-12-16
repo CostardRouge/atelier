@@ -243,7 +243,9 @@ export function useLutStack(): LutStack {
   const composeWith = useMemo(() => {
     const cache = new Map<string, CubeLut | null>();
     return (develop: DevelopSettings | null, gamut: GamutChoice = null): CubeLut | null => {
-      if (isDefaultDevelop(develop)) return composedForDeveloped;
+      // As shot in sRGB: the one bake with no develop. As shot in a wide gamut
+      // still needs a cube that says so (`composeLutStack`).
+      if (isDefaultDevelop(develop) && gamut !== 'p3') return composedForDeveloped;
       const key = `${gamut === 'p3' ? 'p3|' : ''}${JSON.stringify(develop)}`;
       let cube = cache.get(key);
       if (cube === undefined) {
