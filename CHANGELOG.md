@@ -9,6 +9,8 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 
 ## [Unreleased]
 
+## [1.18.0] - 2026-12-20 — Lampblack
+
 ### Added
 
 - Develop: an iPhone's photograph (a Display P3 JPEG or HEIC) keeps its colours — shown in P3 on a P3 screen and
