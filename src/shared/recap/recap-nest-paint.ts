@@ -30,11 +30,11 @@ import {
   nestAt,
   nestChain,
   nestState,
+  nestTurn,
   pairKey,
   placeableStep,
   scaleOf,
   spotRules,
-  tiltOf,
   type Lab,
   type NestGrid,
   type NestSpot,
@@ -212,7 +212,8 @@ function spotOf(sc: Scene, j: number): NestSpot {
   const nest = sc.doc.nest;
   const key = pairKey(inner.key, outer.key);
   const hand = nest.place === 'hand' ? nest.hand[key] : undefined;
-  if (hand) return hand;
+  // A pair turned by hand: the turned inset kept inside the frame it lands in today (a format changed since may be narrower).
+  if (hand) return hand.r === undefined ? hand : clampSpot(hand.x, hand.y, hand.s, hand.r, sc.H / sc.W);
   const rules = spotRules(nest, sc.doc.format === 'story');
   const host = sc.src.still(outer.key);
   const hostGrid = host ? gridOf(host, outer.frame, sc.W, sc.H) : null;
@@ -237,7 +238,7 @@ function insetOf(sc: Scene, j: number): Sim {
   const hit = sc.insets.get(j);
   if (hit) return hit;
   const n = sc.Q.length;
-  const M = insetMap(spotOf(sc, j), tiltOf(sc.doc.nest.tilt, j, pairKey(sc.Q[j].key, sc.Q[(j + 1) % n].key)), sc.W, sc.H);
+  const M = insetMap(spotOf(sc, j), nestTurn(sc.doc.nest, j, pairKey(sc.Q[j].key, sc.Q[(j + 1) % n].key)), sc.W, sc.H);
   sc.insets.set(j, M);
   return M;
 }
@@ -588,10 +589,22 @@ export function paintNest(g: Ctx2D, doc: RecapDoc, resolved: ResolvedRecap, layo
 
 /**
  * The inset a hand may move on the stage at `t`: the picture held whole and
- * the one inside it, their pair's key and where it lands, in page fractions.
- * Null while the camera moves, or when there is no pair.
+ * the one inside it, their pair's key and where it lands, in page fractions,
+ * at the angle it shows (its own by hand, else Tilt) in a frame of `aspect`
+ * (height / width). Null while the camera moves, or when there is no pair.
  */
-export function nestHandle(doc: RecapDoc, resolved: ResolvedRecap, layout: RecapLayout, film: FilmPlan, src: PaintSources, t: number): { key: string; inner: string; outer: string; spot: NestSpot; tilt: number } | null {
+export interface NestHandle {
+  key: string;
+  inner: string;
+  outer: string;
+  spot: NestSpot;
+  /** The angle shown, radians. */
+  tilt: number;
+  /** The frame's height / width. */
+  aspect: number;
+}
+
+export function nestHandle(doc: RecapDoc, resolved: ResolvedRecap, layout: RecapLayout, film: FilmPlan, src: PaintSources, t: number): NestHandle | null {
   const sc = sceneOf(doc, layout, resolved, src, 1);
   if (!sc) return null;
   const n = sc.Q.length;
@@ -600,5 +613,5 @@ export function nestHandle(doc: RecapDoc, resolved: ResolvedRecap, layout: Recap
   const inner = sc.Q[k].key;
   const outer = sc.Q[(k + 1) % n].key;
   const key = pairKey(inner, outer);
-  return { key, inner, outer, spot: spotOf(sc, k), tilt: tiltOf(doc.nest.tilt, k, key) };
+  return { key, inner, outer, spot: spotOf(sc, k), tilt: nestTurn(doc.nest, k, key), aspect: sc.H / sc.W };
 }

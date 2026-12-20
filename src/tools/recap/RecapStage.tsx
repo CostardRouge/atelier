@@ -113,6 +113,9 @@ export default function RecapStage(props: Props) {
   }, [aspect]);
 
   const pan = props.pan;
+  // A Nest by hand: the spot the hand holds while it moves, drawn before it is written (lab 3 — turning to a texture is seen).
+  const [nestLive, setNestLive] = useState<{ key: string; spot: NestSpot } | null>(null);
+  const painted = nestLive && !pan ? { ...doc, nest: { ...doc.nest, hand: { ...doc.nest.hand, [nestLive.key]: nestLive.spot } } } : doc;
   const stageCanvas = useCallback(() => canvas.current, []);
   const paint = (t: number) => {
     const c = canvas.current;
@@ -126,12 +129,12 @@ export default function RecapStage(props: Props) {
     if (!g) return;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, w, h);
-    paintFilm(g, w, doc, resolved, layout, film, sources, { t, page, aliases, clipSlides, editing: true, pan });
+    paintFilm(g, w, painted, resolved, layout, film, sources, { t, page, aliases, clipSlides, editing: true, pan });
   };
   // What is drawn changed: one paint now. The playhead moved: one paint per move, outside React.
   useEffect(() => {
     paint(clock.t);
-  }, [doc, resolved, layout, film, sources, page, version, size, aliases, clipSlides, pan, clock]);
+  }, [painted, resolved, layout, film, sources, page, version, size, aliases, clipSlides, pan, clock]);
   useClockPaint(clock, paint);
 
   // ---- pointer: select, drag a picture onto another cell, drag the heading ----
@@ -415,7 +418,17 @@ export default function RecapStage(props: Props) {
           />
         )}
         {nestSpot && pageBox && size.w > 0 && (
-          <NestHand key={nestSpot.key} spot={nestSpot.spot} tilt={nestSpot.tilt} scale={scale} width={pageBox.width} height={pageBox.height} onPlace={(spot) => props.onNestSpot?.(nestSpot.key, spot)} />
+          <NestHand
+            key={nestSpot.key}
+            spot={nestSpot.spot}
+            tilt={nestSpot.tilt}
+            aspect={nestSpot.aspect}
+            scale={scale}
+            width={pageBox.width}
+            height={pageBox.height}
+            onPlace={(spot) => props.onNestSpot?.(nestSpot.key, spot)}
+            onLive={(spot) => setNestLive(spot ? { key: nestSpot.key, spot } : null)}
+          />
         )}
         {overBox && <div className="pointer-events-none absolute border-2 border-dashed border-accent bg-accent/10" style={css(overBox)} />}
         {ghost && <div className="pointer-events-none absolute w-3 h-3 -ml-1.5 -mt-1.5 rounded-full bg-accent shadow-paper" style={{ left: ghost.x, top: ghost.y }} />}

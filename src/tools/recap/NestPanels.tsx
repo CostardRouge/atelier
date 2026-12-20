@@ -7,7 +7,8 @@ import { withFlowOrder } from '../../shared/recap/recap-selection';
 import type { ResolvedRecap } from '../../shared/recap/recap-slots';
 import type { Lab } from '../../shared/recap/recap-nest';
 import type { NestFalloff, NestShape } from '../../shared/recap/recap-nest-edge';
-import { DEFAULT_NEST, NEST_RANGES, type NestBorder, type NestDirection, type NestEase, type NestLevels, type NestPlace, type RecapNest } from '../../shared/recap/recap-nest';
+import type { NestHandle } from '../../shared/recap/recap-nest-paint';
+import { DEFAULT_NEST, NEST_RANGES, clampSpot, turnFits, wrapTurn, type NestSpot, type NestBorder, type NestDirection, type NestEase, type NestLevels, type NestPlace, type RecapNest } from '../../shared/recap/recap-nest';
 import { InspectorSection, SliderRow, ToggleField } from '../../shared/ui/Inspector';
 import Segmented from '../../shared/ui/Segmented';
 import Button from '../../shared/ui/Button';
@@ -30,14 +31,37 @@ function useSet(change: Change) {
 
 const PLACES: { id: NestPlace; label: string; title: string }[] = [
   { id: 'colour', label: 'Colour', title: 'Where the host’s colour is closest to the picture’s' },
-  { id: 'hand', label: 'By hand', title: 'Pause on a picture and move the outline of the one inside it' },
+  { id: 'hand', label: 'By hand', title: 'Pause on a picture and move, size or turn the outline of the one inside it' },
   { id: 'chance', label: 'Chance', title: 'Anywhere inside the margins' },
 ];
 
-export function NestLayoutSection({ doc, change }: { doc: RecapDoc; change: Change }) {
+/**
+ * The pair in hand on a paused stage (`nestHandle`) and how its spot is
+ * written — the inspector's Rotation turns the same pair the stage's knob does.
+ */
+export interface NestPairInHand {
+  pair: NestHandle;
+  onPlace: (key: string, spot: NestSpot) => void;
+}
+
+export function NestLayoutSection({ doc, change, hand }: { doc: RecapDoc; change: Change; hand?: NestPairInHand | null }) {
   const n = doc.nest;
   const set = useSet(change);
   const placed = Object.keys(n.hand).length;
+  const turned = Object.values(n.hand).some((s) => s.r !== undefined && s.r !== 0);
+  const pair = n.place === 'hand' && hand ? hand.pair : null;
+  const angle = pair ? (pair.spot.r ?? wrapTurn((pair.tilt * 180) / Math.PI)) : 0;
+  /**
+   * The pair in hand at another angle — a turn it cannot take even centred is
+   * refused, as on the stage. Whole degrees, no magnet: the bar's own arrows
+   * step by one and must leave 0 (the ↺ and a double-click give 0 back).
+   */
+  const turnPair = (v: number) => {
+    if (!pair || !hand) return;
+    const r = wrapTurn(Math.round(v));
+    if (!turnFits(pair.spot.s, r, pair.aspect)) return;
+    hand.onPlace(pair.key, clampSpot(pair.spot.x, pair.spot.y, pair.spot.s, r, pair.aspect));
+  };
   const fades = n.fade > 0;
   return (
     <>
@@ -62,10 +86,13 @@ export function NestLayoutSection({ doc, change }: { doc: RecapDoc; change: Chan
               <SliderRow label="Prefer calm areas" value={n.calm} min={R.calm[0]} max={R.calm[1]} step={1} reset={DEFAULT_NEST.calm} format={(v) => (v ? `${v} %` : 'colour only')} onChange={(calm) => set({ calm })} />
             </>
           )}
+          {n.place === 'hand' && <p className="m-0 text-2xs text-muted">Pause on a picture: drag the outline of the one inside it, size it from its corner, turn it from its knob.</p>}
           {n.place === 'hand' && (
-            <p className="m-0 text-2xs text-muted">
-              Pause on a picture: drag the outline of the one inside it, resize it from its corner. A pair not placed yet starts on its colour spot.
-            </p>
+            <>
+              <span className={legend}>This pair</span>
+              {/* Kept in place while the film plays (no pair is in hand then), so the inspector never jumps. */}
+              <SliderRow label="Rotation" value={angle} min={-180} max={180} step={1} reset={0} format={(v) => `${v}°`} printed={pair ? undefined : '—'} disabled={!pair} onChange={turnPair} />
+            </>
           )}
           <SliderRow label="Margin from the edges" value={n.margin} min={R.margin[0]} max={R.margin[1]} step={1} reset={DEFAULT_NEST.margin} format={(v) => `${v} %`} onChange={(margin) => set({ margin })} />
           {doc.format === 'story' && (
@@ -81,11 +108,20 @@ export function NestLayoutSection({ doc, change }: { doc: RecapDoc; change: Chan
                 </Button>
               )}
               {n.place === 'hand' && placed > 0 && (
-                <Button size="sm" onClick={() => set({ hand: {} })} title="Every pair back on its colour spot">
+                <Button size="sm" onClick={() => set({ hand: {} })} title="Every pair back on its colour spot, at Tilt’s angle">
                   Forget {placed === 1 ? 'the placement' : `the ${placed} placements`}
+                  {turned ? (placed === 1 ? ' and rotation' : ' and rotations') : ''}
                 </Button>
               )}
             </div>
+          )}
+          {n.place === 'hand' && (
+            <dl className="m-0 mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-2xs text-muted" aria-label="Keys on the outline">
+              <dt className="font-mono">← ↑ → ↓</dt>
+              <dd className="m-0">move · Shift: further</dd>
+              <dt className="font-mono">⌥ ← →</dt>
+              <dd className="m-0">turn 1° · ⌥ Shift: 15°</dd>
+            </dl>
           )}
         </div>
       </InspectorSection>
@@ -107,6 +143,11 @@ export function NestLayoutSection({ doc, change }: { doc: RecapDoc; change: Chan
             ]}
           />
           <SliderRow label="Tilt" value={n.tilt} min={R.tilt[0]} max={R.tilt[1]} step={0.5} reset={DEFAULT_NEST.tilt} format={(v) => `${v}°`} onChange={(tilt) => set({ tilt })} />
+          {n.place === 'hand' && (
+            <p className="m-0 text-2xs text-muted">
+              Tilt turns every inset by itself, left then right. A pair turned by hand keeps <b className="font-semibold text-ink-soft">its own angle</b> instead.
+            </p>
+          )}
         </div>
       </InspectorSection>
       <InspectorSection id="recap-nest-edge" title="Edge">

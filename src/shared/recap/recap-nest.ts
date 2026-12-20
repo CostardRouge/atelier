@@ -34,6 +34,11 @@ export interface NestSpot {
   x: number;
   y: number;
   s: number;
+  /**
+   * Its angle in degrees, clockwise, in (−180, 180] — only on a spot placed BY
+   * HAND (lab 3): it replaces Tilt for that pair. Absent, the pair keeps Tilt.
+   */
+  r?: number;
 }
 
 export interface RecapNest {
@@ -144,12 +149,66 @@ const HAND_MAX = 400;
 const num = (v: unknown, [min, max]: readonly [number, number], fallback: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback);
 const oneOf = <T extends string>(v: unknown, all: readonly T[], fallback: T): T => (typeof v === 'string' && (all as readonly string[]).includes(v) ? (v as T) : fallback);
 
-/** A spot's centre kept so the whole inset stays inside the frame. */
-export function clampSpot(x: number, y: number, s: number): NestSpot {
-  const size = Math.min(SPOT_RANGE.max, Math.max(SPOT_RANGE.min, s));
-  const h = size / 2;
-  return { x: Math.min(1 - h, Math.max(h, x)), y: Math.min(1 - h, Math.max(h, y)), s: size };
+/**
+ * A spot's centre kept so the whole inset stays inside the frame. Given an
+ * angle `r` (degrees) and the frame's `aspect` (height / width), it is the
+ * TURNED inset that stays inside: shrunk if it cannot fit even centred, its
+ * centre pushed in (lab 3: the turned outline butts against the edge).
+ */
+export function clampSpot(x: number, y: number, s: number, r?: number, aspect = 1): NestSpot {
+  if (r === undefined) {
+    const size = Math.min(SPOT_RANGE.max, Math.max(SPOT_RANGE.min, s));
+    const h = size / 2;
+    return { x: Math.min(1 - h, Math.max(h, x)), y: Math.min(1 - h, Math.max(h, y)), s: size };
+  }
+  const turn = wrapTurn(r);
+  const size = Math.min(SPOT_RANGE.max, turnMaxSize(turn, aspect), Math.max(SPOT_RANGE.min, s));
+  const { ex, ey } = turnedExtent(size, turn, aspect);
+  return { x: Math.min(1 - ex, Math.max(ex, x)), y: Math.min(1 - ey, Math.max(ey, y)), s: size, r: turn };
 }
+
+// ---- an angle by hand (lab 3, his yes 2026-12-20) ---------------------------------
+
+/** Where a turn by hand is pulled to, within `TURN_MAGNET` degrees. */
+export const TURN_MAGNETS = [-180, -90, 0, 90, 180] as const;
+export const TURN_MAGNET = 3;
+/** The step a turn takes with Shift held, in degrees. */
+export const TURN_STEP = 15;
+
+/** An angle in degrees brought into (−180, 180], a tenth of a degree at most. */
+export function wrapTurn(d: number): number {
+  const v = (((d + 180) % 360) + 360) % 360 - 180;
+  const w = v === -180 ? 180 : v;
+  const t = Math.round(w * 10) / 10;
+  return t === -180 ? 180 : t === 0 ? 0 : t;
+}
+
+/** A turn as the hand gives it: whole degrees pulled to 0, ±90 and 180 nearby — or, with Shift, steps of 15°. */
+export function snapTurn(d: number, shift = false): number {
+  const w = wrapTurn(d);
+  if (shift) return wrapTurn(Math.round(w / TURN_STEP) * TURN_STEP);
+  for (const m of TURN_MAGNETS) if (Math.abs(w - m) <= TURN_MAGNET) return wrapTurn(m);
+  return wrapTurn(Math.round(w));
+}
+
+/** Half the turned inset's extent, as fractions of the frame's width (`ex`) and height (`ey`); `aspect` = height / width. */
+export function turnedExtent(s: number, r: number, aspect: number): { ex: number; ey: number } {
+  const t = (r * Math.PI) / 180;
+  const c = Math.abs(Math.cos(t));
+  const n = Math.abs(Math.sin(t));
+  return { ex: (s * (c + n * aspect)) / 2, ey: (s * (n / aspect + c)) / 2 };
+}
+
+/** The largest inset that fits the frame turned by `r` degrees. */
+export function turnMaxSize(r: number, aspect: number): number {
+  const t = (r * Math.PI) / 180;
+  const c = Math.abs(Math.cos(t));
+  const n = Math.abs(Math.sin(t));
+  return Math.min(1 / (c + n * aspect), 1 / (n / aspect + c));
+}
+
+/** Whether an inset of size `s` fits the frame turned by `r` — a turn the hand asks that cannot is refused. */
+export const turnFits = (s: number, r: number, aspect: number) => s <= turnMaxSize(r, aspect) + 1e-9;
 
 export function readNest(raw: unknown): RecapNest {
   const r = (raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}) as Record<string, unknown>;
@@ -160,7 +219,9 @@ export function readNest(raw: unknown): RecapNest {
       if (k.length > 600 || !v || typeof v !== 'object') continue;
       const s = v as Record<string, unknown>;
       if (typeof s.x !== 'number' || typeof s.y !== 'number' || typeof s.s !== 'number' || ![s.x, s.y, s.s].every(Number.isFinite)) continue;
-      hand[k] = clampSpot(s.x, s.y, s.s);
+      // The turned box is kept inside when it is drawn, on the frame of the day (`recap-nest-paint.ts`).
+      const spot = clampSpot(s.x, s.y, s.s);
+      hand[k] = typeof s.r === 'number' && Number.isFinite(s.r) ? { ...spot, r: wrapTurn(s.r) } : spot;
     }
   }
   const R = NEST_RANGES;
@@ -542,4 +603,13 @@ export function chanceSpot(host: NestGrid, rules: SpotRules, key: string, seed: 
 export function tiltOf(tilt: number, k: number, key: string): number {
   if (!tilt) return 0;
   return ((tilt * Math.PI) / 180) * (k % 2 ? -1 : 1) * (0.55 + 0.45 * rng(hashOf(key) + 7)());
+}
+
+/**
+ * A step's angle in radians: the pair's own angle when it was turned by hand
+ * (By hand only — Colour and Chance have Tilt alone), else Tilt.
+ */
+export function nestTurn(nest: Pick<RecapNest, 'place' | 'hand' | 'tilt'>, k: number, key: string): number {
+  const r = nest.place === 'hand' ? nest.hand[key]?.r : undefined;
+  return r === undefined ? tiltOf(nest.tilt, k, key) : (r * Math.PI) / 180;
 }

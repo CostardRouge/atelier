@@ -13,6 +13,10 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 
 - Develop: an iPhone's photograph (a Display P3 JPEG or HEIC) keeps its colours — shown in P3 on a P3 screen and
   delivered in P3 when the export asks. Pictures you developed before stay as they were.
+- Recap: in a Nest placed *By hand*, turn the picture inside from the round knob above its outline (magnets at 0°,
+  ±90° and 180°, Shift for 15° steps, a double-click back to 0°, ⌥ ← → by a degree) or from *Layout › Placement ›
+  Rotation*. The camera spirals as it pulls back. A pair you turn keeps its own angle instead of *Tilt*; *Colour* and
+  *Chance* keep *Tilt* alone.
 
 ### Fixed
 
