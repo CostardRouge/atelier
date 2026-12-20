@@ -26,6 +26,8 @@ import { hasOpenerSlide } from '../../shared/recap/recap-opener-plan';
 import { carouselSlides } from '../../shared/recap/recap-layout';
 import { QUALITIES, QUALITY_LABEL, deliveryBitrate, deliverySize, sizeText, type Quality, type RecapDelivery } from '../../shared/recap/recap-delivery';
 import { supportsQuantizer } from '../../shared/media/two-pass';
+import type { GamutChoice } from '../../shared/colour/gamut';
+import { pictureMaterial } from '../../shared/recap/recap-raw';
 
 export interface ExportContext {
   doc: RecapDoc;
@@ -39,7 +41,9 @@ export interface ExportContext {
   /** A Winnow clip's original, fetched for one export (`recap-export.ts`); null when it has none here. */
   original: (key: string, signal: AbortSignal) => Promise<Blob | null>;
   /** A picture's original as a graded still, for one export; null when it has none here. */
-  stillOriginal: (key: string, signal: AbortSignal) => Promise<Drawable | null>;
+  stillOriginal: (key: string, signal: AbortSignal, gamut?: GamutChoice) => Promise<Drawable | null>;
+  /** The stage's stills in another gamut, for an export (`ExportInput.stillsIn`). */
+  stillsIn: (gamut: GamutChoice, signal: AbortSignal) => Promise<(key: string) => Drawable | null>;
   /** Some of what the film draws has an original within reach (a Winnow, a file in hand): the choice applies. */
   originals: boolean;
   /** Plays the film on the stage from its first second with a library track over it (lab 18); null gives its own sound back. */
@@ -365,8 +369,11 @@ export default function RecapExportPanel({
   const base = slugOf(doc.title) || 'recap';
   const { width: W, height: H, ratio } = FORMATS[doc.format];
   const filled = resolved.slots.filter((s) => s.picture).length;
+  // Display P3 is offered where it changes something: a picture shown from its sensor (`docs/display-p3.md`).
+  const sensorShown = resolved.slots.some((s) => s.picture && pictureMaterial(s.picture, doc) === 'sensor');
+  const wide = sensorShown && doc.delivery.space === 'p3' ? ' · P3' : '';
   const pace = useMemo(() => paceOf(film, layout, filled), [film, layout, filled]);
-  const input = () => ({ doc, resolved, layout, film, stills: ctx.sources.still, aliases: ctx.aliases, clipSlides, original: ctx.original, stillOriginal: ctx.stillOriginal });
+  const input = () => ({ doc, resolved, layout, film, stills: ctx.sources.still, aliases: ctx.aliases, clipSlides, original: ctx.original, stillOriginal: ctx.stillOriginal, stillsIn: ctx.stillsIn });
   const report = (task: ReturnType<typeof startTask>) => (p: FilmProgress) => {
     setProgress((cur) => (cur ? { ...cur, p } : cur));
     task.update({ progress: p.ratio, detail: p.ratio === null ? STAGE_WORDS[p.stage].toLowerCase() : `${Math.round(p.ratio * 100)} %` });
@@ -547,7 +554,7 @@ export default function RecapExportPanel({
           <InspectorSection
             id="recap-export"
             title="Export"
-            summary={{ video: `Video · ${filmSeconds.toFixed(1)} s`, stills: `Stills · ${pages} PNG`, carousel: `Carousel · ${slides} slides` }[save]}
+            summary={{ video: `Video · ${filmSeconds.toFixed(1)} s`, stills: `Stills · ${pages} PNG${wide}`, carousel: `Carousel · ${slides} slides${wide}` }[save]}
             info="Painted here, from the same painter as the stage: what you see is what the files hold. Nothing leaves this device."
           >
             <div className="flex flex-col gap-2">
@@ -566,6 +573,11 @@ export default function RecapExportPanel({
               <p className="m-0 font-mono text-2xs text-muted tabular-nums">
                 {W} × {H} · {ratio} · {filled}/{resolved.slots.length} places filled
               </p>
+              {save !== 'video' && sensorShown && (
+                <ToggleField checked={doc.delivery.space === 'p3'} onChange={(on) => change((d) => withRecap(d, { delivery: { ...d.delivery, space: on ? 'p3' : 'srgb' } }))} label="Display P3">
+                  <span title="The colours a RAW's sensor holds past sRGB, kept in the PNGs and tagged Display P3 — what a Mac, an iPhone and an iPad show. Off, sRGB: what the web and an older screen expect. The film is sRGB either way.">Display P3</span>
+                </ToggleField>
+              )}
               {canEncode === false && <span className="text-2xs text-warn">This browser cannot encode video — the stills still export.</span>}
             </div>
           </InspectorSection>

@@ -149,38 +149,4 @@ back on an sRGB canvas with the field cleared. `check-perf develop-drag` stage d
 and after alike (SwiftShader, `performance.md`). **Trap**: the gain is metered on the plane decoded, so a picture
 first opened on a P3 screen stores 1.51 where an sRGB one stores 1.462 — and keeps it on either screen after.
 
-**Not wide yet** (`docs/display-p3.md` §5, step 8): the sensor still outside Develop (Recap, Trips, the Studio).
-
-## A phone's P3 still in Develop (2026-12-15, step 9, his «fais l'étape 9»)
-
-**How a still is known to be P3**: `colour/still-gamut.ts` (pure) reads the file's first 512 KB — a JPEG's `APP2`
-ICC (chunks re-ordered), a HEIF/AVIF `meta › iprp › ipco › colr` (`nclx` primaries 12, or a `prof`/`rICC` ICC), a
-PNG's `cICP` — and calls an ICC Display P3 by its COLORANTS against ours within 0.006 (the browser's own and Apple's
-round differently); a PNG's deflated `iCCP` is not read. **The browser keeps P3 by itself** — measured: a P3 JPEG
-through `createImageBitmap` whole, resized, re-resized, and a `unpackColorSpace = 'display-p3'` upload all read
-`254,0,0` — so the 8-bit path needed no decoder change; only the grader and the canvases clipped, as for a RAW.
-
-**Decision — which still is wide** (`stillWorkingGamut`, `export-space.ts`): its develop says `p3` → wide; never
-developed (a blank record) and its file P3 → a NEW opening, wide; developed before step 9 → sRGB, whatever its file
-(stored pictures never move); a RAW develop → never this rule. `DevelopSettings.gamut` is now kept on ANY develop
-(`normaliseDevelop`), not only on a RAW base. An untouched wide still is drawn through an IDENTITY cube that says
-`p3` (`composeLutStack(…, null, 'p3')`, and `composeWith` no longer short-cuts a default develop when a gamut is
-asked), so its grader, canvases and export are wide with no develop at all.
-
-**Trap, found by driving it**: the first numbers on a P3 still may be written by something other than the
-workbench's write-through — an agent's `develop.set`, a paste — and such a record had no gamut, so the picture fell
-back to sRGB as «developed before». The workbench therefore decides a NEW opening ONCE per visit (`openedWide`),
-when the file is in hand and read — never on the beat before the picture's `file` arrives, which read as sRGB — and
-its write-through puts the gamut on whatever was written. **Not covered**: a P3 still developed only by a batch
-while never opened stays sRGB.
-
-**Measured, the real tool headless, a P3 JPEG made by the browser** (sky, a P3 green field, a P3 red flower, a grey
-card): on a forced P3 display, as shot, the stage is `display-p3`, the flower `243,19,27` (the sRGB path gives
-`234,51,35`), the chip `JPEG · 8-bit · … · P3`; after `develop.set` the record says `gamut: 'p3'`, the stage stays
-wide; the P3 export carries our profile and the flower at `255,11,11`, the sRGB export `233,60,48`. On an sRGB
-display the stage hashes the SAME before and after step 9 (as shot and developed) — the record alone differs.
-
-**HEIC through libheif** (`wasm-still.ts`, Chrome and Firefox — Safari decodes HEIC itself): libheif turns YCbCr
-into RGB and does no colour management, so an iPhone HEIC came out as P3 codes in an untagged (= sRGB) `ImageData`,
-drawn DULLER than it is everywhere in the suite. The `ImageData` (whole and thumbnail) is now tagged with the file's
-gamut. **Unmeasured**: no real iPhone HEIC was available here; checked by spec on built boxes only.
+**The hosts** — a phone's P3 still in Develop (step 9) and Recap's sensor (step 8) — are `display-p3-hosts.md`.

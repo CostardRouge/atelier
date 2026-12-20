@@ -166,3 +166,9 @@ before touching `raw-choice.ts`, `sensor-still.ts`, `use-sensor-file.ts`,
   public DJI DNG as a local file (Linear, Lifted shadows, the render, a curve
   picked from the render, the chip, the keys kept) and the menu at 390; the
   batch carry by its spec only.
+
+## A sensor still in Display P3 (2026-12-20)
+
+`SensorStillOptions.gamut` (`'p3'`) bakes and decodes the still in P3 and returns `SensorStill.gamut`; absent, the
+old bytes to the code. Recap's prints use it on a P3 screen under `#sensor3-p3`; Trips and the Studio do not pass it
+yet. Rules and measurements: `display-p3-hosts.md`, «Recap».

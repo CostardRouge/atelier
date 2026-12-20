@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RecapDoc, RecapPicture } from './recap-doc';
-import { autoMaterialOf, curvePatch, isRawPicture, materialIsAuto, materialLabel, pictureCurve, pictureMaterial, picturePrintKey, printCurve, printKey, rawCount, withRawMaterial, isStalePrint } from './recap-raw';
+import { autoMaterialOf, curvePatch, isRawPicture, materialIsAuto, materialLabel, pictureCurve, pictureMaterial, picturePrintKey, printCurve, printGamutOf, printKey, rawCount, withRawMaterial, isStalePrint } from './recap-raw';
 
 const dji: RecapPicture = { key: 'local:dji', origin: 'local', name: 'DJI_0001.DNG', kind: 'photo', day: null, width: 8064, height: 4536, renderEdge: 960 };
 const sony: RecapPicture = { key: 'local:sony', origin: 'local', name: 'DSC01.ARW', kind: 'photo', day: null, width: 7040, height: 4688, renderEdge: 7008 };
@@ -37,6 +37,21 @@ describe('recap RAW material', () => {
     expect(printKey('local:dji', 'render')).toBe('local:dji');
     expect(printKey('local:dji', 'sensor')).toBe('local:dji#sensor3');
     expect(printKey('local:dji', 'sensor').replace(/#.*$/, '')).toBe('local:dji');
+  });
+  it('keeps a sensor printed in Display P3 as a print of its own, never over the sRGB one', () => {
+    expect(printKey('local:dji', 'sensor', undefined, 'p3')).toBe('local:dji#sensor3-p3');
+    expect(printKey('local:dji', 'sensor', 'linear', 'p3')).toBe('local:dji#sensor3-p3:linear');
+    expect(printKey('local:dji', 'sensor', undefined, null)).toBe('local:dji#sensor3');
+    // The render's print is the file's: no gamut of ours on it.
+    expect(printKey('local:dji', 'render', undefined, 'p3')).toBe('local:dji');
+    expect(picturePrintKey({ ...dji, material: 'sensor' }, doc(), 'p3')).toBe(`${dji.key}#sensor3-p3`);
+    // Of today's recipe, and pruned with its picture.
+    expect(isStalePrint('local:dji#sensor3-p3')).toBe(false);
+    expect(isStalePrint('local:dji#sensor3-p3:linear#s')).toBe(false);
+    expect(printKey('local:dji', 'sensor', undefined, 'p3').replace(/#.*$/, '')).toBe('local:dji');
+    expect(printGamutOf('local:dji#sensor3-p3:linear#s')).toBe('p3');
+    expect(printGamutOf('local:dji#sensor3')).toBeNull();
+    expect(printGamutOf('local:dji')).toBeNull();
   });
   it('a print kept under an earlier sensor recipe is stale, with its small copy — today’s is not', () => {
     expect(isStalePrint('local:dji#sensor')).toBe(true);

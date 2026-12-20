@@ -27,7 +27,9 @@ import type { DeviceAliases, ResolvedRecap } from '../../shared/recap/recap-slot
 import { getClip, getSound, putClip } from './recap-store';
 import { transcodeWith } from '../../shared/media/transcode';
 import { cellWindow, coverScale, loopWindow, shiftedLoop, transcodeArgs, transcodeKey, type TranscodeWindow } from '../../shared/recap/recap-transcode';
-import { beatsPrint, deliveryBitrate, needsOriginal, publishDelivery } from '../../shared/recap/recap-delivery';
+import { beatsPrint, deliveryBitrate, needsOriginal, publishDelivery, stillsGamut } from '../../shared/recap/recap-delivery';
+import { context2dIn } from '../../shared/colour/canvas-gamut';
+import type { GamutChoice } from '../../shared/colour/gamut';
 
 export interface ExportInput {
   doc: RecapDoc;
@@ -48,7 +50,15 @@ export interface ExportInput {
    * A picture's ORIGINAL as a still, decoded and wearing its develop and the
    * look like the stage's print — for a picture the print would blow up.
    */
-  stillOriginal?: (key: string, signal: AbortSignal) => Promise<Drawable | null>;
+  stillOriginal?: (key: string, signal: AbortSignal, gamut?: GamutChoice) => Promise<Drawable | null>;
+  /**
+   * The stage's stills in ANOTHER gamut (`docs/display-p3.md`): on a P3 screen
+   * the stage paints each sensor from its Display P3 print, and an export in
+   * sRGB — every film, a still not asked wide — is painted from the sRGB
+   * prints instead, so a file is the same file whatever screen made it. Absent:
+   * `stills` serve every gamut.
+   */
+  stillsIn?: (gamut: GamutChoice, signal: AbortSignal) => Promise<PaintSources['still']>;
 }
 
 /** The photos a print would blow up on a page, by key — what «Originals» fetches in full (`needsOriginal`). */
@@ -71,23 +81,25 @@ export function blownUp(input: ExportInput): string[] {
  * picture's original where it can be had, the print otherwise. Says how
  * many stayed on their print.
  */
-async function originalStills(input: ExportInput, signal: AbortSignal, onEach?: (done: number, of: number) => void): Promise<{ still: PaintSources['still']; kept: number }> {
-  if (input.doc.delivery.media !== 'original' || !input.stillOriginal) return { still: input.stills, kept: 0 };
+async function originalStills(input: ExportInput, signal: AbortSignal, gamut: GamutChoice, onEach?: (done: number, of: number) => void): Promise<{ still: PaintSources['still']; kept: number }> {
+  // The prints in the export's own gamut first: what a print stands for is the same whatever screen the stage is on.
+  const prints = input.stillsIn ? await input.stillsIn(gamut, signal) : input.stills;
+  if (input.doc.delivery.media !== 'original' || !input.stillOriginal) return { still: prints, kept: 0 };
   const keys = blownUp(input);
   const got = new Map<string, Drawable>();
   let kept = 0;
   for (const [i, k] of keys.entries()) {
     onEach?.(i, keys.length);
-    const d = await input.stillOriginal(k, signal).catch((err) => {
+    const d = await input.stillOriginal(k, signal, gamut).catch((err) => {
       if (signal.aborted) throw err;
       return null;
     });
     // An original that gives the page no more than its print stays the print (a DNG's tiny render).
-    const print = input.stills(k);
+    const print = prints(k);
     if (d && beatsPrint(d.width, d.height, print)) got.set(k, d);
     else kept += 1;
   }
-  return { still: (key) => got.get(key) ?? input.stills(key), kept };
+  return { still: (key) => got.get(key) ?? prints(key), kept };
 }
 
 /** What opening a clip for an export came to. */
@@ -306,7 +318,8 @@ export async function exportFilm(input: ExportInput, onProgress: (p: FilmProgres
     else missingClips += 1;
   }
   if (signal.aborted) throw new DOMException('Export cancelled', 'AbortError');
-  const stills = await originalStills(input, signal, (done, of) => onProgress({ stage: 'pictures', ratio: null, done, of }));
+  // A film is Rec.709: painted from the sRGB prints whatever the stage's screen.
+  const stills = await originalStills(input, signal, null, (done, of) => onProgress({ stage: 'pictures', ratio: null, done, of }));
   const slotKey = new Map(input.resolved.slots.flatMap((s) => (s.picture ? [[s.id, s.picture.key] as [string, string]] : [])));
   const bgKey = doc.background.kind === 'video' ? doc.background.video : undefined;
   const bg = bgKey ? clips.get(bgKey) : undefined;
@@ -405,12 +418,14 @@ export async function exportPages(input: ExportInput, signal: AbortSignal = new 
   const style = SIGNATURE_STYLE_PREF.get();
   const wear = marked ?? recapSignedSlides(doc, layout.pages.length);
   if (doc.signature.on) await signatureFonts();
-  const stills = await originalStills(input, signal);
+  // In the stills' own space (`RecapDelivery.space`): a Display P3 page is painted on a P3 canvas, whose PNG says so.
+  const gamut = stillsGamut(doc.delivery);
+  const stills = await originalStills(input, signal, gamut);
   const { width: W, height: H } = FORMATS[doc.format];
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
-  const g = canvas.getContext('2d')!;
+  const g = context2dIn(canvas, gamut)!;
   const out: Blob[] = [];
   for (let i = 0; i < layout.pages.length; i++) {
     const plan = film.pages[i];
@@ -433,13 +448,14 @@ export async function exportPages(input: ExportInput, signal: AbortSignal = new 
 export async function exportOpenerSlide(input: ExportInput, signal: AbortSignal = new AbortController().signal, signed = false): Promise<Blob | null> {
   const plan = input.film.opener;
   if (!plan) return null;
-  const stills = await originalStills(input, signal);
+  const gamut = stillsGamut(input.doc.delivery);
+  const stills = await originalStills(input, signal, gamut);
   if ('ready' in plan && plan.ready) await plan.ready().catch(() => undefined);
   const { width: W, height: H } = FORMATS[input.doc.format];
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
-  const g = canvas.getContext('2d')!;
+  const g = context2dIn(canvas, gamut)!;
   paintOpener(g, W, input.doc, input.layout, plan, { still: stills.still }, openerRest(plan));
   const mark = signed ? recapMark(input.doc, SIGNATURE_STYLE_PREF.get(), 'opener') : null;
   if (mark) {

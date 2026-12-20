@@ -18,6 +18,7 @@ import { sensorStill } from '../../shared/develop/sensor-still';
 import type { RawMaterial } from '../../shared/develop/raw-choice';
 import { heldOriginal, holdOriginal } from '../../shared/sources/original-cache';
 import { pictureCurve, printCurve, printKey } from '../../shared/recap/recap-raw';
+import type { GamutChoice } from '../../shared/colour/gamut';
 import { readEffectiveExif } from '../../shared/exif/read-exif';
 import { captureDay, captureMinute, captureSecond, dayFromName } from '../../shared/recap/recap-days';
 import { localKey, winnowKey, type RecapPicture } from '../../shared/recap/recap-doc';
@@ -229,6 +230,12 @@ export interface PrintContext {
   instance: string | null;
   /** Local files handed over in this visit, by key. */
   files: ReadonlyMap<string, File>;
+  /**
+   * The gamut a SENSOR is printed in: `'p3'` on a screen that shows Display P3
+   * (`docs/display-p3.md`), kept under a key of its own (`printKey`); absent,
+   * sRGB — the print every screen read before. A render's print is its file's.
+   */
+  gamut?: GamutChoice;
   signal?: AbortSignal;
 }
 
@@ -244,7 +251,8 @@ const sensorReads = new Map<string, Promise<Blob | null>>();
 /** The sensor's print of `pic`: kept, else read from the RAW and kept. Null when the sensor cannot be reached or decoded. */
 async function sensorPrint(pic: RecapPicture, ctx: PrintContext): Promise<Blob | null> {
   // Its curve is part of what the print IS (`RecapPicture.curve`): one print, and one read in flight, per curve.
-  const key = printKey(pic.key, 'sensor', printCurve(pic));
+  const gamut = ctx.gamut === 'p3' ? 'p3' : null;
+  const key = printKey(pic.key, 'sensor', printCurve(pic), gamut);
   const kept = await getPrint(key);
   if (kept) return kept;
   const read = async (): Promise<Blob | null> => {
@@ -253,7 +261,7 @@ async function sensorPrint(pic: RecapPicture, ctx: PrintContext): Promise<Blob |
       return null;
     });
     if (!raw) return null;
-    const still = await sensorStill(raw, { edge: PRINT_EDGE, purpose: 'stage', signal: ctx.signal, quality: 0.88, curve: pictureCurve(pic) }).catch((err) => {
+    const still = await sensorStill(raw, { edge: PRINT_EDGE, purpose: 'stage', signal: ctx.signal, quality: 0.88, curve: pictureCurve(pic), gamut }).catch((err) => {
       if (ctx.signal?.aborted) throw err;
       return null;
     });

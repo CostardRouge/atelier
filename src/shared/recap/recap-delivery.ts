@@ -17,6 +17,7 @@
  */
 
 import { framedDraw, type Frame } from './recap-frame';
+import type { Gamut } from '../colour/gamut';
 
 export type Quality = 'standard' | 'high' | 'max';
 export const QUALITIES: readonly Quality[] = ['standard', 'high', 'max'];
@@ -46,9 +47,16 @@ export interface RecapDelivery {
    * time, as the legal notice says.
    */
   convert: boolean;
+  /**
+   * The STILLS' colour space — a PNG page, a carousel's slides
+   * (`docs/display-p3.md`): `'p3'` paints them wide, from each sensor's print
+   * in Display P3, and tags them so; `'srgb'` — what the web assumes and what
+   * every still was. The film is Rec.709 whatever this says.
+   */
+  space: 'srgb' | 'p3';
 }
 
-export const DEFAULT_DELIVERY: RecapDelivery = { quality: 'high', fps: 30, passes: 1, media: 'proxy', convert: false };
+export const DEFAULT_DELIVERY: RecapDelivery = { quality: 'high', fps: 30, passes: 1, media: 'proxy', convert: false, space: 'srgb' };
 
 export function readDelivery(raw: unknown): RecapDelivery {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
@@ -59,7 +67,13 @@ export function readDelivery(raw: unknown): RecapDelivery {
     // `clips` was its first name, the morning it was made.
     media: r.media === 'original' || r.clips === 'original' ? 'original' : 'proxy',
     convert: r.convert === true,
+    space: r.space === 'p3' ? 'p3' : 'srgb',
   };
+}
+
+/** The gamut a recap's STILLS are painted in (`RecapDelivery.space`): `'p3'`, or null for sRGB. The film's is always sRGB. */
+export function stillsGamut(d: Pick<RecapDelivery, 'space'>): Gamut | null {
+  return d.space === 'p3' ? 'p3' : null;
 }
 
 /**

@@ -55,6 +55,7 @@ import { openingDetail } from './auto-detail';
 import { readHeadProfile } from './profile-curve';
 import { autoFactsOf, autoMaterial, materialOf, type RawMaterial } from './raw-choice';
 import type { SensorCurve } from './sensor-curve';
+import { normaliseGamut, type Gamut, type GamutChoice } from '../colour/gamut';
 
 export interface SensorStill {
   /** The picture as taken, a JPEG of at most the asked long edge. */
@@ -67,6 +68,8 @@ export interface SensorStill {
   gain: number;
   /** The calibration applied: the top rung its file carries. */
   rung: DevelopBase;
+  /** The gamut its pixels and its JPEG's profile are in (`SensorStillOptions.gamut`); null for sRGB. */
+  gamut: Gamut | null;
 }
 
 export interface SensorStillOptions {
@@ -92,6 +95,13 @@ export interface SensorStillOptions {
    * A taken `develop` carries its own curve; this is not read then.
    */
   curve?: SensorCurve | null;
+  /**
+   * The gamut it is made in (`docs/display-p3.md`): `'p3'` keeps what the
+   * sensor and the develop put past sRGB, in a JPEG the browser tags Display
+   * P3 — drawn into an sRGB canvas it is converted and clipped there, never
+   * wrong. Absent: sRGB, the bytes this brick always made.
+   */
+  gamut?: GamutChoice;
 }
 
 const HELD = 6;
@@ -108,14 +118,15 @@ export function sensorStill(file: File, opts: SensorStillOptions): Promise<Senso
   const edge = sensorStillEdge(opts.edge, purpose);
   const develop = opts.develop && isRawDevelop(opts.develop) ? opts.develop : null;
   const curve = develop ? null : (opts.curve ?? 'file');
-  const key = `${fileKey(file)}|${edge}|${opts.quality ?? 0.92}|${develop ? JSON.stringify(develop) : '-'}|${curve ?? '-'}`;
+  const gamut = normaliseGamut(opts.gamut);
+  const key = `${fileKey(file)}|${edge}|${opts.quality ?? 0.92}|${develop ? JSON.stringify(develop) : '-'}|${curve ?? '-'}${gamut ? `|${gamut}` : ''}`;
   const hit = held.get(key);
   if (hit) {
     held.delete(key);
     held.set(key, hit);
     return hit;
   }
-  const made = makeSensorStill(file, edge, { ...opts, develop, curve });
+  const made = makeSensorStill(file, edge, { ...opts, develop, curve, gamut });
   held.set(key, made);
   // A failed or cancelled one is never held.
   made.catch(() => held.delete(key));
@@ -152,7 +163,9 @@ async function makeSensorStill(file: File, edge: number, opts: SensorStillOption
     ...(profile ? { rawProfile: profile } : {}),
     ...(intent ? { baseCurve: intent.curve } : {}),
   };
-  const lut = composeLutStack([], 'none', 'tetrahedral', develop);
+  // Its gamut is the render's, not the record's: a develop taken from Develop is drawn in the one asked.
+  const gamut = normaliseGamut(opts.gamut);
+  const lut = composeLutStack([], 'none', 'tetrahedral', develop, gamut);
   const out = await renderRollPicture(file, {
     signal: opts.signal,
     framing: null,
@@ -173,6 +186,7 @@ async function makeSensorStill(file: File, edge: number, opts: SensorStillOption
     sensor: out.sensor ?? out.source,
     gain,
     rung,
+    gamut: out.gamut,
   };
 }
 

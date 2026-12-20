@@ -9,6 +9,12 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 
 ## [Unreleased]
 
+### Added
+
+- Recap: on a Mac, an iPhone or an iPad, a RAW shown from its sensor keeps its Display P3 colours on the stage, and
+  the stills and carousel can be exported in Display P3 (a switch in Export). The film stays sRGB, and every file
+  is the same whatever screen made it.
+
 ### Fixed
 
 - Develop: a drone RAW developed in Display P3 no longer has slightly red corners — the camera's own shading
