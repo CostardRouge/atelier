@@ -76,6 +76,11 @@ average (the 16-bit code's rounding), and **under 0.01 % of a frame lies outside
 −0.03). Aerial landscapes hold almost nothing past sRGB before the develop; what P3 keeps on such a file is what the
 DEVELOP pushes out (a per-channel curve, a saturation). Do not promise a visible change on every RAW.
 
+**Trap, found 2026-12-20 (step 8)**: the decodes agree, yet the P3 RENDER of a DJI DNG came out redder in the
+corners — the shading grid's per-channel gains were multiplied in P3's primaries. Fixed in the pass
+(`render-gain-map.md`, «per CHANNEL»). **How to apply**: comparing the two paths, measure the frame's mean signed
+difference by ZONE (centre against corners), not only the mean of absolute differences, which hides a tint.
+
 **The metered gain is taken on the plane it is decoded into** (`autoBrightGain` reads the brightest CHANNEL): 1.465
 in sRGB against 1.514 in P3 on one file, 0–3 % apart on the four. It is stored once (`rawGain`), so one picture
 keeps one gain across screens; two devices may store slightly different ones for a picture first opened on each.

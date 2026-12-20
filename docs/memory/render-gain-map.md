@@ -45,6 +45,18 @@ pass.
   one grid, which is what the measured file writes.
 - A field that would multiply nothing builds NO pass: a no-op resample costs a
   round trip through the transfer function for nothing.
+- **Its gains are per CHANNEL, so they multiply in sRGB's primaries whatever
+  the source's gamut** (2026-12-20, `makeGainMapPass(field, gamut)`). A P3
+  source (`docs/display-p3.md`) is taken to linear sRGB, multiplied, brought
+  back: a P3 picture then gets its sRGB twin's correction wherever both hold
+  the colour. **Why — found by measuring, not by a spec**: multiplied in P3's
+  own primaries, FC7303 `DJI_0765.DNG` came out 3.15 codes redder in the
+  corners (−0.17 in the centre) than its sRGB render, a tint across a quarter
+  of the frame; conjugated, 0.09. The sRGB fragment is character for character
+  the old one (pinned by `gain-map-pass.test.ts`), the P3 one another program
+  under the key `…:p3`. **How to apply**: a caller hands the decode's gamut —
+  the cube's (`lut.gamut`, `PassSettings.gamut`) — and any new per-channel
+  multiplier on light follows the same rule.
 
 Held by `scripts/check-render.mjs`: canvas and `ImageBitmap` both within 0
 codes of `gain-map.ts` over 600 probes, and the two corners read as ABSOLUTE

@@ -9,6 +9,11 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 
 ## [Unreleased]
 
+### Fixed
+
+- Develop: a drone RAW developed in Display P3 no longer has slightly red corners — the camera's own shading
+  correction now lands exactly as it does in sRGB.
+
 ## [1.18.0] - 2026-12-20 — Lampblack
 
 ### Added
