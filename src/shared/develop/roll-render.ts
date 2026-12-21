@@ -396,7 +396,8 @@ async function renderFromRaw(raw: { file: File; gain: number; profile?: ProfileR
   );
   // The decode may be half the sensor: a kernel stated in sensor pixels scales with it.
   const scale = source.width / decoded.sourceWidth;
-  const chain = picturePasses(opts, ar, scale, rasters, true);
+  // The shading grid multiplies in the decode's gamut — the cube's (`gain-map-pass.ts`).
+  const chain = picturePasses({ ...opts, gamut: deliveryGamut(opts) }, ar, scale, rasters, true);
   // A RAW is never drawn without the GPU: its half-floats have no 2D form,
   // and its develop is never default (the gain alone is a stage).
   const grader = makeFrameGrader(opts.lut as CubeLut, source.width, source.height, 1, chain.passes, chain.pre, opts.film ?? null);

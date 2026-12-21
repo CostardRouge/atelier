@@ -66,6 +66,8 @@ import { markRenderPrint, markSensorStill } from '../../shared/develop/sensor-st
 import { getClip, getPrint, getValue, putThumb, setValue } from './recap-store';
 import { useDeckStills } from './use-deck-stills';
 import { gradedCopy, useRecapPictures } from './use-recap-pictures';
+import { useDisplayP3 } from '../../shared/colour/use-display-p3';
+import type { GamutChoice } from '../../shared/colour/gamut';
 import { decodePhoto } from '../../shared/media/photo-frame';
 import { useRecapCommands } from './use-recap-commands';
 import { useRecapClips } from './use-recap-clips';
@@ -233,7 +235,11 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
   // Every slide, for the strip under the stage — a carousel carries the first twenty of them (`carouselSlides`).
   const slides = useMemo(() => recapSlides(doc, resolved, layout, openerSlide), [doc, resolved, layout, openerSlide]);
 
-  const ctx = useMemo(() => ({ client, instance, files }), [client, instance, files]);
+  // A sensor is printed in Display P3 on a screen that shows it (`docs/display-p3.md`), its stage drawn wide with it;
+  // an sRGB screen reads the prints, and paints the stage, exactly as before.
+  const displayP3 = useDisplayP3();
+  const printGamut = displayP3 ? ('p3' as const) : null;
+  const ctx = useMemo(() => ({ client, instance, files, gamut: printGamut }), [client, instance, files, printGamut]);
   const shownKeys = useMemo(() => {
     const keys = resolved.slots.flatMap((s) => (s.picture ? [s.picture.key] : []));
     // A Badge may show a picture of the pool no place shows; so may a blurred ground.
@@ -719,6 +725,7 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
     setNotice(`${pics.length} file${pics.length === 1 ? '' : 's'} added — read here, never uploaded.${addedSaidRef.current(pics)}`);
   }, [files, change]);
 
+  const stillsInRef = useRef<(gamut: GamutChoice, signal: AbortSignal) => Promise<(key: string) => Drawable | null>>(async () => pictures.still);
   useRecapCommands({
     latest: () => latest?.() ?? doc,
     change,
@@ -726,6 +733,8 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
     layout,
     film,
     sources,
+    // Made further down, with the export's other doors: read when an agent exports, never during a render.
+    stillsIn: (gamut, signal) => stillsInRef.current(gamut, signal),
     aliases,
     clipSlides,
     fill,
@@ -898,7 +907,7 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
   const deckStill = useDeckStills([developAround?.previous ?? null, developAround ? developing : null, developAround?.next ?? null], async (key) => {
     const pic = doc.pictures.find((p) => p.key === key);
     if (!pic) return null;
-    const kept = (pictureMaterial(pic, doc) === 'sensor' ? await getPrint(picturePrintKey(pic, doc)) : null) ?? (await getPrint(key));
+    const kept = (pictureMaterial(pic, doc) === 'sensor' ? await getPrint(picturePrintKey(pic, doc, printGamut)) : null) ?? (await getPrint(key));
     if (kept) return new File([kept], `${pic.name.replace(/\.[^.]+$/, '')}.jpg`, { type: 'image/jpeg' });
     const local = files.get(key);
     return local && drawsInImg(local) ? local : null;
@@ -951,18 +960,18 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
     },
     [doc.pictures, client, instance, files],
   );
-  /** A picture's original, decoded and dressed like its print (its develop, the look) — for an export that asks. */
+  /** A picture's original, decoded and dressed like its print (its develop, the look) — for an export that asks, in its gamut. */
   const stillOriginal = useCallback(
-    async (key: string, signal: AbortSignal): Promise<Drawable | null> => {
+    async (key: string, signal: AbortSignal, gamut: GamutChoice = null): Promise<Drawable | null> => {
       const pic = doc.pictures.find((p) => p.key === key);
       if (!pic || pic.kind !== 'photo') return null;
       // On its sensor, the RAW is read again at the page's density (at most 4096, a phone's export ceiling).
       if (pictureMaterial(pic, doc) === 'sensor') {
         const raw = await sensorFileOf(pic, { ...ctx, signal });
         if (!raw) return null;
-        const still = await sensorStill(raw, { edge: 4096, purpose: 'export', signal, curve: pictureCurve(pic) });
+        const still = await sensorStill(raw, { edge: 4096, purpose: 'export', signal, curve: pictureCurve(pic), gamut });
         const bmp = await createImageBitmap(still.blob);
-        const graded = gradedCopy(stack, pic, bmp);
+        const graded = gradedCopy(stack, pic, bmp, still.gamut);
         if (graded) {
           bmp.close();
           return graded;
@@ -982,6 +991,36 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
     },
     [doc, ctx, client, instance, files, stack],
   );
+  /**
+   * The stage's stills in `gamut`, for an export (`ExportInput.stillsIn`): the stage's own where they already are —
+   * always on an sRGB screen — else each SENSOR it shows from its print in that gamut, kept or made, graded the same.
+   * A film from a P3 screen is then the film an sRGB screen makes.
+   */
+  const stillsIn = useCallback(
+    async (gamut: GamutChoice, signal: AbortSignal): Promise<(key: string) => Drawable | null> => {
+      const want = gamut === 'p3' ? ('p3' as const) : null;
+      const stage = pictures.still;
+      if (want === printGamut) return stage;
+      const got = new Map<string, Drawable>();
+      for (const key of new Set(shownKeys)) {
+        const pic = doc.pictures.find((p) => p.key === key);
+        if (!pic || pic.kind !== 'photo' || pictureMaterial(pic, doc) !== 'sensor') continue;
+        const print = await printAs(pic, { ...ctx, gamut: want, signal }, 'sensor').catch((err) => {
+          if (signal.aborted) throw err;
+          return null;
+        });
+        // Out of reach in this gamut: the stage's picture, converted by the canvas it is painted on.
+        if (!print || print.material !== 'sensor') continue;
+        const bmp = await createImageBitmap(print.blob);
+        const graded = gradedCopy(stack, pic, bmp, want);
+        if (graded) bmp.close();
+        got.set(key, graded ?? { image: bmp, width: bmp.width, height: bmp.height });
+      }
+      return (key) => got.get(key) ?? stage(key);
+    },
+    [doc, ctx, shownKeys, stack, pictures.still, printGamut],
+  );
+  stillsInRef.current = stillsIn;
   const originals = useMemo(
     () => resolved.slots.some((s) => s.picture && (s.picture.origin === 'winnow' || files.has(s.picture.key))) || doc.pictures.some((p) => clipKeys.includes(p.key) && (p.origin === 'winnow' || files.has(p.key))),
     [resolved, doc.pictures, clipKeys, files],
@@ -1292,6 +1331,7 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
       layout={layout}
       film={film}
       sources={stageSources}
+      gamut={printGamut}
       page={Math.min(page, pageCount - 1)}
       clock={clock}
       version={pictures.version + clips.version + (fontsReady ? 1 : 0) + facesLoaded + tripOpener.version}
@@ -1444,7 +1484,7 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
           {panel(tab)}
           {exportSeen.current && (
             <RecapExportPanel
-              ctx={{ doc, film, layout, resolved, sources, aliases, clipSlides, files, original: fetchOriginal, stillOriginal, originals, listen: listenWithFilm }}
+              ctx={{ doc, film, layout, resolved, sources, aliases, clipSlides, files, original: fetchOriginal, stillOriginal, stillsIn, originals, listen: listenWithFilm }}
               natural={natural}
               change={change}
               visible={tab === 'export'}

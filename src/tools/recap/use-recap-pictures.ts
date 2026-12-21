@@ -4,9 +4,11 @@ import type { LutStack } from '../../shared/lut/use-lut-stack';
 import { gradeKey } from '../../shared/lut/saved-grade';
 import type { RecapDoc, RecapPicture } from '../../shared/recap/recap-doc';
 import type { Drawable } from '../../shared/recap/recap-paint';
-import { printOf, type PrintContext } from './recap-media';
+import { printAs, type PrintContext } from './recap-media';
+import { context2dIn } from '../../shared/colour/canvas-gamut';
+import type { GamutChoice } from '../../shared/colour/gamut';
 import { getPrint, putPrint } from './recap-store';
-import { picturePrintKey, pictureMaterial } from '../../shared/recap/recap-raw';
+import { picturePrintKey, pictureMaterial, printGamutOf } from '../../shared/recap/recap-raw';
 import { SMALL_EDGE, smallKey, smallSize } from '../../shared/recap/recap-small';
 
 export interface PicturesState {
@@ -32,16 +34,25 @@ export interface PicturesState {
   version: number;
 }
 
-/** A graded copy: the grader's canvas is its own and reused, so the picture is copied out of it. */
-export function gradedCopy(stack: LutStack, pic: RecapPicture, bmp: ImageBitmap): Drawable | null {
-  const lut = stack.composeWith(pic.develop ?? null);
+/**
+ * A graded copy: the grader's canvas is its own and reused, so the picture is copied out of it.
+ *
+ * `gamut` is the one `bmp`'s pixels are in (a sensor printed in Display P3, `PrintContext.gamut`): graded there, the
+ * develop and the look keep what the print holds past sRGB. A wide print nothing grades is drawn as it is — the
+ * bitmap is already right.
+ */
+export function gradedCopy(stack: LutStack, pic: RecapPicture, bmp: ImageBitmap, gamut: GamutChoice = null): Drawable | null {
+  const develop = pic.develop ?? null;
+  // Nothing to do in sRGB is nothing to do in P3 either: the identity cube a wide still would be drawn through is skipped.
+  if (!stack.composeWith(develop)) return null;
+  const lut = gamut === 'p3' ? stack.composeWith(develop, 'p3') : stack.composeWith(develop);
   if (!lut) return null;
   try {
     const grader = makeFrameGrader(lut, bmp.width, bmp.height, 1, [], [], stack.film);
     try {
       const out = grader.render(bmp);
       const copy = new OffscreenCanvas(bmp.width, bmp.height);
-      copy.getContext('2d')!.drawImage(out, 0, 0);
+      context2dIn(copy, lut.gamut ?? null)!.drawImage(out, 0, 0);
       return { image: copy, width: bmp.width, height: bmp.height };
     } finally {
       grader.dispose();
@@ -83,10 +94,14 @@ export function useRecapPictures(doc: RecapDoc, keys: readonly string[], ctx: Pr
   const stackRef = useRef(stack);
   stackRef.current = stack;
   // A RAW is loaded from its material and, on its sensor, its base curve (`recap-raw.ts`): a change of either is a different print.
+  // On a P3 screen a sensor is printed wide (`PrintContext.gamut`): another print, under another key.
+  const printGamut = ctx.gamut === 'p3' ? ('p3' as const) : null;
   const wantKeys = keys.map((k) => {
     const pic = byKey.get(k);
-    return pic ? picturePrintKey(pic, doc) : k;
+    return pic ? picturePrintKey(pic, doc, printGamut) : k;
   });
+  // The gamut each print in hand is in — the sensor's when it was reached, the render's (sRGB) otherwise.
+  const gamuts = useRef(new Map<string, GamutChoice>());
   const loadedAs = useRef(new Map<string, string>());
   const keysKey = keys.join('|');
   const wantKey = wantKeys.join('|');
@@ -97,6 +112,7 @@ export function useRecapPictures(doc: RecapDoc, keys: readonly string[], ctx: Pr
       if (was !== undefined && was !== wantKeys[i]) {
         bitmaps.current.get(k)?.close();
         bitmaps.current.delete(k);
+        gamuts.current.delete(k);
         graded.current.delete(k);
         asked.current.delete(k);
         loadedAs.current.delete(k);
@@ -127,7 +143,7 @@ export function useRecapPictures(doc: RecapDoc, keys: readonly string[], ctx: Pr
     const smallOf = async (key: string) => {
       const pic = byKeyRef.current.get(key);
       if (!pic) return;
-      const own = picturePrintKey(pic, docRef.current);
+      const own = picturePrintKey(pic, docRef.current, ctxRef.current.gamut);
       if (smalls.current.get(key)?.as === own) return;
       // Its own, else its render's — a sensor still to be read shows the camera's render meanwhile.
       for (const as of own === key ? [own] : [own, key]) {
@@ -145,7 +161,7 @@ export function useRecapPictures(doc: RecapDoc, keys: readonly string[], ctx: Pr
       }
     };
     // A print just decoded, cut small and kept — once per print.
-    const keepSmall = async (key: string, as: string, bmp: ImageBitmap) => {
+    const keepSmall = async (key: string, as: string, bmp: ImageBitmap, gamut: GamutChoice) => {
       const { width, height } = smallSize(bmp.width, bmp.height);
       const small = await createImageBitmap(bmp, { resizeWidth: width, resizeHeight: height, resizeQuality: 'high' });
       smalls.current.get(key)?.bmp.close();
@@ -153,7 +169,8 @@ export function useRecapPictures(doc: RecapDoc, keys: readonly string[], ctx: Pr
       gradedSmall.current.delete(key);
       if (await getPrint(smallKey(as)).catch(() => null)) return;
       const canvas = new OffscreenCanvas(width, height);
-      canvas.getContext('2d')!.drawImage(small, 0, 0);
+      // In its print's gamut: a wide print's small copy is a wide JPEG too, tagged by the browser.
+      context2dIn(canvas, gamut)!.drawImage(small, 0, 0);
       await putPrint(smallKey(as), await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.8 }));
     };
     const one = async (key: string) => {
@@ -162,9 +179,11 @@ export function useRecapPictures(doc: RecapDoc, keys: readonly string[], ctx: Pr
       try {
         const material = pic ? pictureMaterial(pic, docRef.current) : 'render';
         // Named as the document read it when the print was ASKED: a curve picked meanwhile is another print, asked next.
-        const as = pic ? picturePrintKey(pic, docRef.current) : key;
-        const blob = pic ? await printOf(pic, ctxRef.current, material) : null;
+        const as = pic ? picturePrintKey(pic, docRef.current, ctxRef.current.gamut) : key;
+        const print = pic ? await printAs(pic, ctxRef.current, material) : null;
+        const blob = print?.blob ?? null;
         if (blob) {
+          const gamut = print?.material === 'sensor' && ctxRef.current.gamut === 'p3' ? ('p3' as const) : null;
           const bmp = await createImageBitmap(blob);
           if (!alive) {
             // Cut while it decoded: the next run asks again, and nothing is left open.
@@ -173,12 +192,13 @@ export function useRecapPictures(doc: RecapDoc, keys: readonly string[], ctx: Pr
           }
           bitmaps.current.get(key)?.close();
           bitmaps.current.set(key, bmp);
+          gamuts.current.set(key, gamut);
           loadedAs.current.set(key, as);
           ok = true;
           // Cut and kept BESIDE the landing, never before it: awaited here, eight prints reported one store write
           // late each and their renders fell into the film's first second (`check-perf recap-film`). A small that
           // cannot be made or kept changes nothing — the strip paints from the print.
-          if (Math.max(bmp.width, bmp.height) > SMALL_EDGE) void keepSmall(key, as, bmp).catch(() => undefined);
+          if (Math.max(bmp.width, bmp.height) > SMALL_EDGE) void keepSmall(key, as, bmp, gamut).catch(() => undefined);
         }
       } catch {
         ok = false;
@@ -219,6 +239,7 @@ export function useRecapPictures(doc: RecapDoc, keys: readonly string[], ctx: Pr
     () => () => {
       for (const b of bitmaps.current.values()) b.close();
       bitmaps.current.clear();
+      gamuts.current.clear();
       for (const s of smalls.current.values()) s.bmp.close();
       smalls.current.clear();
       loadedAs.current.clear();
@@ -234,14 +255,14 @@ export function useRecapPictures(doc: RecapDoc, keys: readonly string[], ctx: Pr
   // ONE function while the look holds: the editor memoises its paint sources on it, and a new one per render
   // repainted every slide of the strip and re-armed the poster's encode on every render (`performance.md`).
   const drawn = useCallback(
-    (key: string, bmp: ImageBitmap, cache: Map<string, { key: string; drawable: Drawable | null }>): Drawable => {
+    (key: string, bmp: ImageBitmap, cache: Map<string, { key: string; drawable: Drawable | null }>, gamut: GamutChoice): Drawable => {
       const pic = byKeyRef.current.get(key);
       const plain = { image: bmp, width: bmp.width, height: bmp.height };
       if (!pic) return plain;
-      const wants = `${look}|${pic.develop ? JSON.stringify(pic.develop) : '-'}`;
+      const wants = `${look}|${pic.develop ? JSON.stringify(pic.develop) : '-'}|${gamut ?? '-'}`;
       const held = cache.get(key);
       if (held && held.key === wants) return held.drawable ?? plain;
-      const drawable = gradedCopy(stackRef.current, pic, bmp);
+      const drawable = gradedCopy(stackRef.current, pic, bmp, gamut);
       cache.set(key, { key: wants, drawable });
       return drawable ?? plain;
     },
@@ -251,16 +272,16 @@ export function useRecapPictures(doc: RecapDoc, keys: readonly string[], ctx: Pr
   const small = useCallback(
     (key: string): Drawable | null => {
       const s = smalls.current.get(key);
-      if (s) return drawn(key, s.bmp, gradedSmall.current);
+      if (s) return drawn(key, s.bmp, gradedSmall.current, printGamutOf(s.as));
       const bmp = bitmaps.current.get(key);
-      return bmp ? drawn(key, bmp, graded.current) : null;
+      return bmp ? drawn(key, bmp, graded.current, gamuts.current.get(key) ?? null) : null;
     },
     [drawn],
   );
   const still = useCallback(
     (key: string): Drawable | null => {
       const bmp = bitmaps.current.get(key);
-      return bmp ? drawn(key, bmp, graded.current) : null;
+      return bmp ? drawn(key, bmp, graded.current, gamuts.current.get(key) ?? null) : null;
     },
     [drawn],
   );

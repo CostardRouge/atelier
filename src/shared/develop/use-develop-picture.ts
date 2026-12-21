@@ -384,7 +384,8 @@ function graderFrom(
     // copied pixel is then copied from data the lens has been taken out of,
     // and a develop is measured on a picture that is not 2.5 stops down in
     // the corners (`render-gain-map.md`).
-    const gainPass = makeGainMapPass(gain);
+    // Its gains are per channel: multiplied in sRGB's primaries whatever the decode's gamut (`gain-map-pass.ts`).
+    const gainPass = makeGainMapPass(gain, lut?.gamut ?? null);
     const pre = [...(gainPass ? [gainPass] : []), ...(repairPass ? [repairPass] : []), ...detailPre];
     const passes = [
       ...geometryPasses(geometry, ar),

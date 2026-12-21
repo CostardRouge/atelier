@@ -22,8 +22,27 @@ import { GLSL_VERSION, IMAGE_UV, SRGB_TRANSFER } from './glsl';
 import { isFlatField, type GainField } from './gain-map';
 import type { RenderPass } from './graph';
 import { identityKey } from './pass-key';
+import { fromSrgbMatrix, toSrgbMatrix, type GamutChoice } from '../colour/gamut';
 
-const FRAGMENT = `${GLSL_VERSION}
+/**
+ * The fragment, in sRGB or for a source in another gamut. The grid's gains are
+ * per CHANNEL — a DJI file's planes differ, measured up to 3 codes of red in a
+ * corner — and a per-channel gain depends on the primaries it multiplies: so a
+ * wide source (`docs/display-p3.md`) is brought to linear sRGB, multiplied
+ * there and taken back, and a P3 picture gets the very correction its sRGB
+ * twin gets wherever both hold the colour. The sRGB fragment is the one this
+ * pass always ran, character for character.
+ */
+function fragment(gamut: GamutChoice): string {
+  const toSrgb = toSrgbMatrix(gamut);
+  const fromSrgb = fromSrgbMatrix(gamut);
+  const apply =
+    toSrgb && fromSrgb
+      ? `${mat3Glsl('TO_SRGB', toSrgb)}
+  ${mat3Glsl('FROM_SRGB', fromSrgb)}
+  outColor = vec4(linearToSrgb(FROM_SRGB * ((TO_SRGB * srgbToLinear(src.rgb)) * gain)), src.a);`
+      : 'outColor = vec4(linearToSrgb(srgbToLinear(src.rgb) * gain), src.a);';
+  return `${GLSL_VERSION}
 precision highp float;
 
 in vec2 v_uv;
@@ -58,21 +77,33 @@ void main() {
   vec3 gain = gainAt(imageUv(v_uv));
   // In LIGHT, never on the code: the lens lost light at the corner, and a
   // gain on an encoded value is a tone-dependent correction (gain-map.ts).
-  outColor = vec4(linearToSrgb(srgbToLinear(src.rgb) * gain), src.a);
+  ${apply}
 }`;
+}
+
+/** A row-major 3 × 3 as a GLSL `mat3` constant — GLSL fills a `mat3` column by column. */
+function mat3Glsl(name: string, m: readonly number[]): string {
+  const c = (i: number) => m[i].toPrecision(17);
+  return `const mat3 ${name} = mat3(${c(0)}, ${c(3)}, ${c(6)}, ${c(1)}, ${c(4)}, ${c(7)}, ${c(2)}, ${c(5)}, ${c(8)});`;
+}
+
+const FRAGMENT = fragment(null);
+const FRAGMENT_P3 = fragment('p3');
 
 /**
  * A gain-map pass, or null when the field would multiply nothing — a caller
  * then runs one fewer pass rather than a no-op round trip through the
- * transfer function.
+ * transfer function. `gamut` is the one the source's light is in (the
+ * decode's, `RawDecodeOptions.gamut`): absent, sRGB.
  */
-export function makeGainMapPass(field: GainField | null | undefined): RenderPass | null {
+export function makeGainMapPass(field: GainField | null | undefined, gamut: GamutChoice = null): RenderPass | null {
   if (!field || isFlatField(field)) return null;
   let texture: WebGLTexture | null = null;
+  const wide = gamut === 'p3';
   return {
     id: 'gain-map',
-    key: `gain-map:${identityKey(field)}`,
-    fragment: FRAGMENT,
+    key: `gain-map:${identityKey(field)}${wide ? ':p3' : ''}`,
+    fragment: wide ? FRAGMENT_P3 : FRAGMENT,
     rows: OWN_ROWS,
     setUniforms(gl, program) {
       if (!texture) {

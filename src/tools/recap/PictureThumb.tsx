@@ -10,7 +10,9 @@ import { smallKey } from '../../shared/recap/recap-small';
 /** The copies of a picture this device may hold, lightest first: its small ones, then its prints (`recap-small.ts`). */
 function keptKeys(pic: RecapPicture): string[] {
   // Its sensor as drawn with its own base curve, else as its file opens — a tile says WHICH picture, not its tones.
-  const sensors = [...new Set([printKey(pic.key, 'sensor', printCurve(pic)), printKey(pic.key, 'sensor')])];
+  // Printed in sRGB or, on a P3 screen, in Display P3 (`printKey`): either says which picture.
+  const curve = printCurve(pic);
+  const sensors = [...new Set([printKey(pic.key, 'sensor', curve), printKey(pic.key, 'sensor'), printKey(pic.key, 'sensor', curve, 'p3'), printKey(pic.key, 'sensor', undefined, 'p3')])];
   return [smallKey(pic.key), ...sensors.map(smallKey), pic.key, ...sensors];
 }
 

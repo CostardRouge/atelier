@@ -18,6 +18,8 @@ import { useClockPaint } from '../../shared/media/use-play-clock';
 import { nestHandle } from '../../shared/recap/recap-nest-paint';
 import type { NestSpot } from '../../shared/recap/recap-nest';
 import NestHand from './NestHand';
+import { canvasKey, context2dIn } from '../../shared/colour/canvas-gamut';
+import type { GamutChoice } from '../../shared/colour/gamut';
 
 /** What the author has in hand on the stage: a cell's slot, a text, the background. */
 export type Selection = { kind: 'cell'; id: string } | { kind: 'text'; id: string } | { kind: 'background' } | null;
@@ -34,6 +36,8 @@ interface Props {
   layout: RecapLayout;
   film: FilmPlan;
   sources: PaintSources;
+  /** The gamut the stage is painted in: `'p3'` keeps a sensor printed in Display P3 wide on a P3 screen; absent, sRGB. */
+  gamut?: GamutChoice;
   page: number;
   /** The film's playhead: the stage repaints on every move of it, without a render (`performance.md`). */
   clock: PlayClock;
@@ -113,6 +117,7 @@ export default function RecapStage(props: Props) {
   }, [aspect]);
 
   const pan = props.pan;
+  const gamut = props.gamut ?? null;
   // A Nest by hand: the spot the hand holds while it moves, drawn before it is written (lab 3 — turning to a texture is seen).
   const [nestLive, setNestLive] = useState<{ key: string; spot: NestSpot } | null>(null);
   const painted = nestLive && !pan ? { ...doc, nest: { ...doc.nest, hand: { ...doc.nest.hand, [nestLive.key]: nestLive.spot } } } : doc;
@@ -125,7 +130,7 @@ export default function RecapStage(props: Props) {
     const h = Math.round(size.h * dpr);
     if (c.width !== w) c.width = w;
     if (c.height !== h) c.height = h;
-    const g = c.getContext('2d');
+    const g = context2dIn(c, gamut);
     if (!g) return;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, w, h);
@@ -134,7 +139,7 @@ export default function RecapStage(props: Props) {
   // What is drawn changed: one paint now. The playhead moved: one paint per move, outside React.
   useEffect(() => {
     paint(clock.t);
-  }, [painted, resolved, layout, film, sources, page, version, size, aliases, clipSlides, pan, clock]);
+  }, [painted, resolved, layout, film, sources, page, version, size, aliases, clipSlides, pan, clock, gamut]);
   useClockPaint(clock, paint);
 
   // ---- pointer: select, drag a picture onto another cell, drag the heading ----
@@ -347,6 +352,8 @@ export default function RecapStage(props: Props) {
     >
       <div className="relative" style={{ width: size.w || undefined, height: size.h || undefined }}>
         <canvas
+          // A canvas keeps the colour space of its one context: another gamut is another canvas.
+          key={canvasKey(gamut)}
           ref={(el) => {
             canvas.current = el;
             if (props.canvasRef) props.canvasRef.current = el;

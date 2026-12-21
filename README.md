@@ -2527,7 +2527,8 @@ picture it always was. Every other picture of the run leaves sRGB, as it is, and
 how many of each (`2 of 5 left in Display P3`). A look is authored for
 Rec.709 and answers in it: at full strength the picture under it is sRGB, at
 40 % it keeps the rest of its wide colour. Not in this pass: an Ultra HDR
-file stays sRGB, and so does every video.
+file stays sRGB, and so does every video. Recap draws and delivers a RAW's
+sensor the same way (its own Recap section); Trips and the Studio stay sRGB.
 
 **A 16-bit master.** A target's **Format** is JPEG or **PNG 16-bit**: the
 graded picture read off the render chain's own float buffers — never the
@@ -3851,6 +3852,17 @@ linear · 8-bit*), each curve's copy is kept so going back costs nothing, and
 numbers. An export with *Originals* reads a RAW on its sensor again at the
 density of the page that enlarges it (4096 px at most), and never takes a
 RAW's small camera render in place of the copy already on the stage.
+
+**Display P3.** On a Mac, an iPhone or an iPad a picture on its sensor is read
+in **Display P3** and the stage draws it so: the reds, greens and oranges a
+develop pushes past sRGB stay on screen (its copy is kept apart from the sRGB
+one, which an sRGB screen keeps reading as it always did). What leaves does
+not depend on the screen that made it: the **film is sRGB** (Rec.709) from
+any device, and so are the stills and the carousel unless the Export
+section's **Display P3** switch — offered when a picture is on its sensor —
+asks for PNGs painted wide and tagged Display P3. A look answers in sRGB, as
+in Develop; a photograph shown from its render (a proxy, a phone's JPEG) is
+drawn as before.
 
 **The inspector.** Six tabs — *Pictures*, *Text* (heading, subheading and a call
 to action, with words counted for you: `{period}`, `{month}`, `{count}`, `{days}`,

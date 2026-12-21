@@ -17,6 +17,7 @@ import { detailPasses } from '../render/detail-pass';
 import type { DetailSettings } from '../render/detail';
 import { makeGainMapPass } from '../render/gain-map-pass';
 import type { GainField } from '../render/gain-map';
+import type { GamutChoice } from '../colour/gamut';
 import type { CameraWarp } from '../render/camera-warp';
 import type { Keystone } from '../render/geometry';
 import type { LensCorrection, LensProfileTerms } from '../render/lens';
@@ -43,6 +44,8 @@ export interface PassSettings {
   vignette?: PostCropVignette | null;
   /** The camera's own calibration — read on the RAW path only. */
   calibration?: { gain: GainField | null; warp: CameraWarp | null } | null;
+  /** The gamut the source's light is in — the decode's, the cube's (`CubeLut.gamut`); absent, sRGB. Read by the shading grid, whose gains are per channel. */
+  gamut?: GamutChoice;
 }
 
 export interface PicturePasses {
@@ -76,7 +79,7 @@ export function picturePasses(
   // layer as its neighbours, and a denoise sees a repaired picture.
   const { pre: detailPre, post } = detailPasses(opts.detail, scale);
   const repairPass = makeRepairPass(opts.repair ?? [], ar);
-  const gainPass = raw ? makeGainMapPass(opts.calibration?.gain) : null;
+  const gainPass = raw ? makeGainMapPass(opts.calibration?.gain, opts.gamut ?? null) : null;
   const geometry = raw ? { ...opts, cameraWarp: opts.calibration?.warp ?? null } : opts;
   return {
     pre: [...(gainPass ? [gainPass] : []), ...(repairPass ? [repairPass] : []), ...detailPre],
