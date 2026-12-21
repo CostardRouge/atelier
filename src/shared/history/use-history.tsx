@@ -108,15 +108,21 @@ export default function useHistory<T>(options: HistoryOptions<T>): DocumentHisto
   /** A gesture just ended and its last write may still arrive: its step stays open until then. */
   const settling = useRef<number | null>(null);
 
-  /** The record is a ref (a restore must read it synchronously); this is what the buttons see. */
+  /**
+   * The record is a ref (a restore must read it synchronously); this is what the buttons see.
+   * Compared HERE, against what was last published, never inside a `setSteps` updater: a
+   * set call schedules a render even when its updater hands back `prev`, and this runs in a
+   * passive effect on every edit — fifty quick slider keys that merge into one step were
+   * fifty nested passive updates, and React's « Maximum update depth exceeded » (`frontend.md`).
+   */
+  const shown = useRef(steps);
   const publish = useCallback(() => {
     const h = history.current;
-    setSteps((prev) => {
-      const next = { undo: hasUndo(h), redo: hasRedo(h), depth: h.past.length, ahead: h.future.length };
-      return prev.undo === next.undo && prev.redo === next.redo && prev.depth === next.depth && prev.ahead === next.ahead
-        ? prev
-        : next;
-    });
+    const next = { undo: hasUndo(h), redo: hasRedo(h), depth: h.past.length, ahead: h.future.length };
+    const prev = shown.current;
+    if (prev.undo === next.undo && prev.redo === next.redo && prev.depth === next.depth && prev.ahead === next.ahead) return;
+    shown.current = next;
+    setSteps(next);
   }, []);
 
   // Everything the tool hands back down, except what this hook just put there.
