@@ -9,6 +9,8 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 
 ## [Unreleased]
 
+## [1.19.0] - 2026-12-21 — Malachite
+
 ### Added
 
 - Recap: on a Mac, an iPhone or an iPad, a RAW shown from its sensor keeps its Display P3 colours on the stage, and
