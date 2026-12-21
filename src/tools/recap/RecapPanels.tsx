@@ -58,7 +58,7 @@ import type { RecapPage } from '../../shared/recap/recap-layout';
 import PicturePlace from './PicturePlace';
 import type { PlaceFacts } from '../../shared/recap/recap-places';
 import LoopTrimmer from './LoopTrimmer';
-import { NestLayoutSection } from './NestPanels';
+import { NestLayoutSection, type NestPairInHand } from './NestPanels';
 import { DEFAULT_FRAME, MAX_ROTATE, isDefaultFrame, rotateFrame, type Frame } from '../../shared/recap/recap-frame';
 import { EXIF_LABEL, EXIF_PARTS, type ExifPart } from '../../shared/recap/recap-cellwords';
 import type { Drawable } from '../../shared/recap/recap-paint';
@@ -516,7 +516,22 @@ export function ExifChips({ parts, onParts, label }: { parts: readonly ExifPart[
 
 // ---- layout --------------------------------------------------------------------------
 
-export function LayoutSection({ doc, change, page, pages, onPage }: { doc: RecapDoc; change: Change; page: RecapPage | undefined; pages: readonly RecapPage[]; onPage: (index: number) => void }) {
+export function LayoutSection({
+  doc,
+  change,
+  page,
+  pages,
+  onPage,
+  nestHand,
+}: {
+  doc: RecapDoc;
+  change: Change;
+  page: RecapPage | undefined;
+  pages: readonly RecapPage[];
+  onPage: (index: number) => void;
+  /** A Nest by hand: the pair in hand on the paused stage. */
+  nestHand?: NestPairInHand | null;
+}) {
   return (
     <>
       <InspectorSection id="recap-format" title="Format">
@@ -557,7 +572,7 @@ export function LayoutSection({ doc, change, page, pages, onPage }: { doc: Recap
           {isListTemplate(doc.template) && <CountRow doc={doc} change={change} />}
         </div>
       </InspectorSection>
-      {doc.template === 'nest' ? <NestLayoutSection doc={doc} change={change} /> : <CellsSections doc={doc} change={change} page={page} pages={pages} onPage={onPage} />}
+      {doc.template === 'nest' ? <NestLayoutSection doc={doc} change={change} hand={nestHand} /> : <CellsSections doc={doc} change={change} page={page} pages={pages} onPage={onPage} />}
     </>
   );
 }

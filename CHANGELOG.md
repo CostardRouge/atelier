@@ -14,6 +14,10 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 - Recap: on a Mac, an iPhone or an iPad, a RAW shown from its sensor keeps its Display P3 colours on the stage, and
   the stills and carousel can be exported in Display P3 (a switch in Export). The film stays sRGB, and every file
   is the same whatever screen made it.
+- Recap: in a Nest placed *By hand*, turn the picture inside from the round knob above its outline (magnets at 0°,
+  ±90° and 180°, Shift for 15° steps, a double-click back to 0°, ⌥ ← → by a degree) or from *Layout › Placement ›
+  Rotation*. The camera spirals as it pulls back. A pair you turn keeps its own angle instead of *Tilt*; *Colour* and
+  *Chance* keep *Tilt* alone.
 
 ### Fixed
 

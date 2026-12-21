@@ -15,11 +15,18 @@ import {
   nestChain,
   nestPlan,
   nestState,
+  nestTurn,
   oklab,
   placeableStep,
   readNest,
   scaleOf,
+  snapTurn,
   spotRules,
+  tiltOf,
+  turnFits,
+  turnMaxSize,
+  turnedExtent,
+  wrapTurn,
   type NestState,
 } from './recap-nest';
 import type { RecapLayout } from './recap-layout';
@@ -63,6 +70,68 @@ describe('Nest settings', () => {
     expect(r.direction).toBe('pull');
     expect(r.hand).toEqual({ 'a>b': { x: 0.9, y: 0.5, s: 0.2 } });
     expect(clampSpot(0, 0, 2)).toEqual({ x: 0.45, y: 0.45, s: 0.9 });
+  });
+});
+
+describe('an angle by hand (lab 3)', () => {
+  it('wraps into (−180, 180] and snaps to the magnets, or to 15° steps with Shift', () => {
+    expect(wrapTurn(190)).toBe(-170);
+    expect(wrapTurn(-180)).toBe(180);
+    expect(wrapTurn(540)).toBe(180);
+    expect(wrapTurn(-0.01)).toBe(0);
+    expect(snapTurn(2.6)).toBe(0);
+    expect(snapTurn(-88)).toBe(-90);
+    expect(snapTurn(-178)).toBe(180);
+    expect(snapTurn(177.4)).toBe(180);
+    expect(snapTurn(-18.4)).toBe(-18);
+    expect(snapTurn(5)).toBe(5);
+    expect(snapTurn(22, true)).toBe(15);
+    expect(snapTurn(23, true)).toBe(30);
+  });
+
+  it('keeps the TURNED inset inside the frame: its extent, the largest that fits, the centre pushed in', () => {
+    const a = H / W;
+    // Unturned, the extent is the spot's half size on both axes — what `clampSpot` always kept.
+    expect(turnedExtent(0.3, 0, a)).toEqual({ ex: 0.15, ey: 0.15 });
+    // A quarter turn in a story frame: the box lies across, wider than tall in the frame's fractions.
+    const q = turnedExtent(0.3, 90, a);
+    close(q.ex, (0.3 * a) / 2);
+    close(q.ey, 0.3 / a / 2);
+    close(turnMaxSize(90, a), 1 / a);
+    expect(turnFits(0.5, 90, a)).toBe(true);
+    expect(turnFits(0.6, 90, a)).toBe(false);
+    const c = clampSpot(0.95, 0.5, 0.3, 90, a);
+    close(c.x, 1 - q.ex);
+    expect(c.r).toBe(90);
+    // Too big to fit turned, even centred: it is shrunk (the hand refuses such a turn; a stored one is drawn smaller).
+    const big = clampSpot(0.5, 0.5, 0.9, 45, a);
+    close(big.s, turnMaxSize(45, a));
+    // No angle: the spot is clamped as before, with no `r`.
+    expect(clampSpot(0.5, 0.5, 0.2)).toEqual({ x: 0.5, y: 0.5, s: 0.2 });
+  });
+
+  it('is kept by the reading, and replaces Tilt for that pair in By hand only', () => {
+    const r = readNest({ place: 'hand', tilt: 10, hand: { 'a>b': { x: 0.5, y: 0.5, s: 0.2, r: 370 }, 'c>d': { x: 0.5, y: 0.5, s: 0.2, r: 'no' } } });
+    expect(r.hand['a>b']).toEqual({ x: 0.5, y: 0.5, s: 0.2, r: 10 });
+    expect(r.hand['c>d']).toEqual({ x: 0.5, y: 0.5, s: 0.2 });
+    close(nestTurn(r, 0, 'a>b'), (10 * Math.PI) / 180);
+    close(nestTurn(r, 1, 'a>b'), (10 * Math.PI) / 180);
+    // A pair placed without an angle, and one not placed, keep Tilt.
+    expect(nestTurn(r, 1, 'c>d')).toBe(tiltOf(10, 1, 'c>d'));
+    expect(nestTurn(r, 1, 'e>f')).toBe(tiltOf(10, 1, 'e>f'));
+    // Colour and Chance have Tilt alone, whatever the hand left.
+    expect(nestTurn({ ...r, place: 'colour' }, 0, 'a>b')).toBe(tiltOf(10, 0, 'a>b'));
+  });
+
+  it('turns the camera: a turned inset spirals the pull-back from the inner picture upright to the host', () => {
+    const M = insetMap({ x: 0.5, y: 0.5, s: 0.3 }, Math.PI / 2, W, H);
+    const angle = (e: number) => {
+      const A = cameraAt(M, e).A;
+      return Math.atan2(A[1], A[0]);
+    };
+    close(angle(0), -Math.PI / 2);
+    close(angle(0.5), -Math.PI / 4);
+    close(angle(1), 0);
   });
 });
 

@@ -19,7 +19,8 @@ import RuleSection from './RuleSection';
 import { CarouselSection, SheetSection } from './CarouselPanel';
 import { NestClipSection, NestMotionSection, NestSortSection } from './NestPanels';
 import PictureThumb from './PictureThumb';
-import { nestDominant } from '../../shared/recap/recap-nest-paint';
+import { nestDominant, nestHandle } from '../../shared/recap/recap-nest-paint';
+import type { NestSpot } from '../../shared/recap/recap-nest';
 import { filledOf, naturalLength, pageAt, planFilm, type ClipLength } from '../../shared/recap/recap-motion';
 import { defileTicks, hasOpenerSlide, openerRest, planOpener } from '../../shared/recap/recap-opener-plan';
 import { inOpener } from '../../shared/recap/recap-opener-paint';
@@ -437,6 +438,16 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
   const stageSources = useMemo<PaintSources>(
     () => ({ still: pictures.shown, ...clips.sources }),
     [pictures.shown, clips.sources, pictures.version, clips.version],
+  );
+
+  // ---- a Nest by hand: where a pair's spot is written, and the pair the inspector turns (lab 3) ----
+  const placeNest = useCallback((key: string, spot: NestSpot) => change((d) => withRecap(d, { nest: { ...d.nest, hand: { ...d.nest.hand, [key]: spot } } })), [change]);
+  const nestPair = useMemo(
+    () =>
+      view.template === 'nest' && view.nest.place === 'hand' && tab === 'layout' && !playing && !framing
+        ? nestHandle(view, resolved, layout, film, stageSources, film.pages[Math.min(page, film.pages.length - 1)]?.allOn ?? 0)
+        : null,
+    [view, resolved, layout, film, stageSources, page, tab, playing, framing],
   );
 
   // ---- framing: what a frame moves over, and where it is written -----------------------
@@ -1170,6 +1181,7 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
                 setPlaying(false);
                 setPage(i);
               }}
+              nestHand={nestPair ? { pair: nestPair, onPlace: placeNest } : null}
             />
             {doc.template === 'sheets' && <SheetSection doc={doc} change={change} pictures={resolved.slots.filter((s) => s.picture).length} page={Math.min(page, pageCount - 1)} />}
             <StyleSection doc={doc} change={change} />
@@ -1344,7 +1356,7 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
       onFrame={setFrame}
       onDropOut={dropOnSlide}
       pan={playing}
-      onNestSpot={(key, spot) => change((d) => withRecap(d, { nest: { ...d.nest, hand: { ...d.nest.hand, [key]: spot } } }))}
+      onNestSpot={placeNest}
     />
   );
 
