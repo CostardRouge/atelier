@@ -43,6 +43,7 @@ import { defaultDestinations, getPostiz, publishChannels } from '../../shared/so
 import { musicLibrary, networkOf, postMoments, type MusicTrack } from '../../shared/sources/postiz/networks';
 import { readWhere, writeWhere } from './publish-where';
 import { sendPosts } from './recap-post';
+import type { GamutChoice } from '../../shared/colour/gamut';
 
 export interface RecapCommandsContext {
   /** The recap as it is NOW — written the moment an edit is applied, before React renders. */
@@ -52,6 +53,8 @@ export interface RecapCommandsContext {
   layout: RecapLayout;
   film: FilmPlan;
   sources: PaintSources;
+  /** The stage's stills in another gamut, for an export (`ExportInput.stillsIn`). */
+  stillsIn: (gamut: GamutChoice, signal: AbortSignal) => Promise<PaintSources['still']>;
   aliases: DeviceAliases;
   clipSlides: ReadonlyMap<string, number>;
   /** Fill from the connected Winnow; the reason when none is. */
@@ -76,7 +79,7 @@ export function useRecapCommands(ctx: RecapCommandsContext): void {
     const own = templateDays(doc());
     return own.length ? own : shownPictures(c.current.resolved).flatMap((x) => (x.day ? [x.day] : []));
   };
-  const input = () => ({ doc: doc(), resolved: c.current.resolved, layout: c.current.layout, film: c.current.film, stills: c.current.sources.still, aliases: c.current.aliases, clipSlides: c.current.clipSlides });
+  const input = () => ({ doc: doc(), resolved: c.current.resolved, layout: c.current.layout, film: c.current.film, stills: c.current.sources.still, stillsIn: c.current.stillsIn, aliases: c.current.aliases, clipSlides: c.current.clipSlides });
 
   /** The tracks the agent's searches listed, by network and id — what recap.postMusic picks from. */
   const heard = useRef(new Map<string, MusicTrack>());

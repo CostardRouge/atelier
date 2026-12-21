@@ -16,6 +16,7 @@ import { isRawImage } from '../library/assets';
 import { autoMaterial, materialOf, type RawMaterial } from '../develop/raw-choice';
 import { openingSensorCurve, sensorCurveOf, storedSensorCurve, type SensorCurve } from '../develop/sensor-curve';
 import type { RecapDoc, RecapPicture } from './recap-doc';
+import type { Gamut, GamutChoice } from '../colour/gamut';
 
 /** A still whose file is a camera RAW — the pictures the material menu is offered on. */
 export function isRawPicture(pic: Pick<RecapPicture, 'kind' | 'name'>): boolean {
@@ -53,11 +54,24 @@ const SENSOR_PRINT = '#sensor3';
  * The key `pic`'s print is kept under for `material`: the sensor's is a second
  * print beside the render's, and a sensor drawn with a CHOSEN base curve
  * (`RecapPicture.curve`) a third — `<key>#sensor3:linear` — so going back and
- * forth between two curves never reads the RAW again.
+ * forth between two curves never reads the RAW again. A sensor printed in
+ * Display P3 (`PrintContext.gamut`, made on a P3 screen) is yet another —
+ * `<key>#sensor3-p3`, `<key>#sensor3-p3:linear` — so the sRGB print kept
+ * before is never overwritten, and an sRGB screen reads exactly what it read.
  */
-export function printKey(key: string, material: RawMaterial, curve?: SensorCurve | null): string {
+export function printKey(key: string, material: RawMaterial, curve?: SensorCurve | null, gamut?: GamutChoice): string {
   if (material !== 'sensor') return key;
-  return curve ? `${key}${SENSOR_PRINT}:${curve}` : `${key}${SENSOR_PRINT}`;
+  const base = `${key}${SENSOR_PRINT}${gamut === 'p3' ? '-p3' : ''}`;
+  return curve ? `${base}:${curve}` : base;
+}
+
+/**
+ * The gamut a print kept under `stored` is in: Display P3 for a sensor printed wide (`printKey`'s `-p3`, its small
+ * copy too), else sRGB. What a grader is built in for it — a render's print kept under a sensor's key while its RAW was
+ * out of reach is uploaded and converted all the same, never misread.
+ */
+export function printGamutOf(stored: string): Gamut | null {
+  return stored.includes(`${SENSOR_PRINT}-p3`) ? 'p3' : null;
 }
 
 /** The base curve `pic`'s sensor is drawn with: its own choice, else what its file opens on. */
@@ -70,9 +84,9 @@ export function printCurve(pic: Pick<RecapPicture, 'name' | 'curve'>): SensorCur
   return storedSensorCurve(pictureCurve(pic), pic.name);
 }
 
-/** The key the print of `pic` is kept under as `doc` reads it — its material and, on the sensor, its curve. */
-export function picturePrintKey(pic: RecapPicture, doc: Pick<RecapDoc, 'raw'>): string {
-  return printKey(pic.key, pictureMaterial(pic, doc), printCurve(pic));
+/** The key the print of `pic` is kept under as `doc` reads it — its material and, on the sensor, its curve and the gamut it is printed in. */
+export function picturePrintKey(pic: RecapPicture, doc: Pick<RecapDoc, 'raw'>, gamut?: GamutChoice): string {
+  return printKey(pic.key, pictureMaterial(pic, doc), printCurve(pic), gamut);
 }
 
 /**

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { publishDelivery, publishLowered } from './recap-delivery';
-import { beatsPrint, deliveryBitrate, deliverySize, needsOriginal, readDelivery, sizeText } from './recap-delivery';
+import { beatsPrint, deliveryBitrate, deliverySize, needsOriginal, readDelivery, sizeText, stillsGamut } from './recap-delivery';
 
 describe('how a recap’s video is delivered', () => {
   it('scales its target with the size and the frame rate', () => {
@@ -11,9 +11,14 @@ describe('how a recap’s video is delivered', () => {
   });
 
   it('reads what it stored, and its first name for the media', () => {
-    expect(readDelivery({ quality: 'max', fps: 60, passes: 2, media: 'original', convert: true })).toEqual({ quality: 'max', fps: 60, passes: 2, media: 'original', convert: true });
+    expect(readDelivery({ quality: 'max', fps: 60, passes: 2, media: 'original', convert: true, space: 'p3' })).toEqual({ quality: 'max', fps: 60, passes: 2, media: 'original', convert: true, space: 'p3' });
     expect(readDelivery({ clips: 'original' }).media).toBe('original');
-    expect(readDelivery('nope')).toEqual({ quality: 'high', fps: 30, passes: 1, media: 'proxy', convert: false });
+    expect(readDelivery('nope')).toEqual({ quality: 'high', fps: 30, passes: 1, media: 'proxy', convert: false, space: 'srgb' });
+    // The stills' space: Display P3 only when asked — a recap saved before it existed reads sRGB.
+    expect(readDelivery({ space: 'p3' }).space).toBe('p3');
+    expect(readDelivery({ space: 'wide' }).space).toBe('srgb');
+    expect(stillsGamut(readDelivery({ space: 'p3' }))).toBe('p3');
+    expect(stillsGamut(readDelivery({}))).toBeNull();
   });
 
   it('fetches an original only where its print would be blown up', () => {

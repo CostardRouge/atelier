@@ -101,7 +101,7 @@ Built in this pass: see §6. What is not built is said there, never implied.
 
 ## 6. Built and measured
 
-Commits 2 to 7 and 9 are built; 8 is not (§7). Every figure below was read back from a canvas or a file in headless Chromium, or
+Commits 2 to 9 are built — 8 for Recap only, Trips and the Studio stay sRGB (§7). Every figure below was read back from a canvas or a file in headless Chromium, or
 computed in node; §8 says what that cannot tell.
 
 **The arithmetic** (`shared/colour/gamut.ts`, `exif/icc-p3.ts`). The P3 profile, through LittleCMS into our sRGB
@@ -149,13 +149,33 @@ display the stage canvas is byte-identical to the base's, opened and developed, 
 `gamut: 'p3'`; on a forced P3 display the canvas is `display-p3`, the chip `· P3`, 1.7 % of the developed frame past
 sRGB, and the *Colour space* switch puts it back. `check-perf develop-drag`: the same stage digest on both trees.
 
-**A phone's P3 still** (step 9, a P3 JPEG made by the browser, driven in the real tool; `display-p3.md` for the
+**A phone's P3 still** (step 9, a P3 JPEG made by the browser, driven in the real tool; `display-p3-hosts.md` for the
 run): on a P3 display, as shot, the stage is `display-p3` and a P3 red reads `243,19,27` (sRGB: `234,51,35`);
 developed, the record carries `gamut: 'p3'` and the P3 export its profile and `255,11,11` against the sRGB export's
 `233,60,48`; on an sRGB display the stage hashes the same as before step 9. A HEIC decoded by libheif is now tagged
 with its gamut instead of being read as sRGB (unmeasured on a real iPhone file).
 
-**Found on the way**: a WebGL canvas keeps the colour space of its first snapshot (`display-p3.md`, «A grader has
+**Recap** (step 8, the real editor driven headless over FC7303 `DJI_0765.DNG` on its sensor, a vivid develop:
+saturation 55, vibrance 20, contrast 15; `display-p3-hosts.md` for the run). The sensor's print is made in P3 on a P3
+screen, kept under `#sensor3-p3` beside the sRGB `#sensor3`:
+
+| | sRGB screen | P3 screen |
+| --- | --- | --- |
+| The print | `#sensor3`, sha `e0505097…` — **the bytes `main` makes** | `#sensor3-p3`, a JPEG the browser tags P3 |
+| The stage | `srgb`, **the canvas `main` paints** (`862c0074…`) | `display-p3`, **17.2 %** of the page past sRGB |
+| Stills, *Display P3* off | sha `c82e22c9…`, no profile — the same file on `main` and on both screens | the same `c82e22c9…` |
+| Stills, *Display P3* on | sha `4c9b3d7a…`, `iCCP`, 17.2 % past sRGB | **the same `4c9b3d7a…`** |
+| The film | Rec.709 (`bt709` / `iec61966-2-1`) | Rec.709; its frames from either screen 0.4 – 0.6 code apart, which is what two encodes on ONE screen are |
+
+A file is the same file whatever screen made it: an export in a gamut the stage is not in reads its sensors' prints
+in that gamut (`ExportInput.stillsIn`). Painted straight from the P3 prints instead, the film would have stood 4 – 5
+codes off the sRGB one on average (50 at worst): the colours the develop pushes past sRGB clipped by the browser per
+channel rather than by the develop's own `clipToDisplay`.
+
+**Found on the way**: the shading grid's gains are per channel, and multiplied in P3's primaries they made a P3
+render 3.15 codes redder in the corners than its sRGB twin (−0.17 in the centre) — in Develop's P3 path since its
+first build, unseen because every figure above compared whole-frame means. Now multiplied in sRGB's primaries
+(`render-gain-map.md`): 0.09 code. And a WebGL canvas keeps the colour space of its first snapshot (`display-p3.md`, «A grader has
 ONE gamut for its life») — the first design, which switched the space per render, was caught by its own gate; and
 `new ImageData(bytes, w, undefined, settings)` throws, found by the export above, not by a spec.
 
@@ -171,10 +191,13 @@ ONE gamut for its life») — the first design, which switched the space per ren
    luminance. P3 + gain map is what an iPhone writes; it is a pass of its own.
 5. **Stored pictures**: a *Make every RAW of this roll wide* verb is not built; the switch is per picture.
 6. **Trips and the Studio** draw a sensor still through sRGB canvases and deliver video: they stay sRGB until he
-   asks for wide stills there.
-7. **Not built, next if he wants it**: commit 8 (a sensor still outside Develop — Recap's prints, Trips', the
-   Studio's — wide). The same plumbing again on another host; the decision is whether those hosts should go wide at
-   all while their video stays Rec.709.
+   asks for wide stills there (`sensorStill` takes the `gamut` already; their stages and grader are the work).
+7. **Recap goes wide on a P3 screen, its files never by the screen** (step 8, his «oui»): the stage draws a sensor
+   from its P3 print; the film is sRGB from any device; the stills and the carousel are sRGB unless *Display P3* is
+   on (`RecapDelivery.space`, off by default, offered only when a picture is on its sensor) — call 2's rule. The
+   other ways: the stills follow the screen; or a P3 still by default for a recap of RAWs. Each P3 screen makes its
+   own copy of each sensor print once (a second decode, then kept), and a first sRGB export from a P3 screen decodes
+   the sRGB one if it was never kept.
 8. **A phone's P3 still opens wide** (step 9, built on his word): never developed, or developed in P3. One developed
    before stays sRGB; one developed only by a batch while never opened stays sRGB too.
 
