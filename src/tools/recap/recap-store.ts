@@ -24,6 +24,7 @@
  * Said in the legal notice (`LegalNotice.tsx`) and `local-first.md`.
  */
 
+import { latestFew } from '../../shared/lib/latest-of';
 import type { SyncRecord } from '../../shared/sources/doc-sync';
 import { styleKey, withStyle } from '../../shared/recap/recap-style';
 import { readRecapDoc, type RecapDoc } from '../../shared/recap/recap-doc';
@@ -101,6 +102,12 @@ async function write(stores: string | string[], fn: (tx: IDBTransaction) => void
 export async function listRecaps(): Promise<RecapDoc[]> {
   const raw = (await read<unknown[]>(RECAPS, (s) => s.getAll())) ?? [];
   return raw.flatMap((r) => readRecapDoc(r, 'local') ?? []).sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
+/** The recaps touched last, newest first — the home page's read: those few read through the model, not every one. */
+export async function lastRecaps(n: number): Promise<RecapDoc[]> {
+  const raw = (await read<{ updatedAt?: number }[]>(RECAPS, (s) => s.getAll())) ?? [];
+  return latestFew(raw, n).flatMap((r) => readRecapDoc(r, 'local') ?? []);
 }
 
 export async function getRecap(id: string): Promise<RecapDoc | null> {

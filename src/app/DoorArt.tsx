@@ -1,7 +1,7 @@
 import { useId, type ReactNode } from 'react';
 
 /**
- * What a home door shows before this browser holds a document of its tool:
+ * What a home row shows before this browser holds a document of its tool:
  * a drawing of the tool's own world, not an icon alone on an empty tile.
  * The real thumbnail replaces it the moment a document exists. Drawn in SVG
  * from the theme's tokens (ink lines on paper, one vermilion touch), so it
@@ -146,10 +146,62 @@ function StorytellingArt() {
   );
 }
 
+/** How far a mosaic's cell is from its subject: the subject reads out of the tones alone. */
+const tone = (x: number, y: number) => {
+  const d = Math.hypot(x - 5.5, (y - 2) * 1.3);
+  return d < 2.3 ? solid : d < 3.8 ? 'fill-line-strong' : soft;
+};
+
+/** A picture made of cells, one of them the picture it goes to next. */
+function MosaicArt() {
+  return (
+    <Frame>
+      {Array.from({ length: 60 }, (_, i) => {
+        const x = i % 12;
+        const y = Math.floor(i / 12);
+        return (
+          <rect key={i} className={x === 8 && y === 1 ? 'fill-accent' : tone(x, y)} x={82 + x * 13.2} y={10 + y * 15.4} width="11.6" height="13.8" rx="1.5" />
+        );
+      })}
+    </Frame>
+  );
+}
+
+const FILLED_DAYS = [2, 3, 9, 12, 13, 18];
+
+/** A month as a page of its days, then the pages after it, a cover playing. */
+function RecapArt() {
+  return (
+    <Frame>
+      <rect className={line} x="60" y="10" width="62" height="76" rx="4" />
+      <rect className={solid} x="66" y="16" width="26" height="5" rx="2" />
+      {Array.from({ length: 20 }, (_, i) => (
+        <rect
+          key={i}
+          className={i === 7 ? 'fill-accent' : FILLED_DAYS.includes(i) ? solid : soft}
+          x={66 + (i % 5) * 10.4}
+          y={27 + Math.floor(i / 5) * 14}
+          width="8.4"
+          height="11"
+          rx="1.5"
+        />
+      ))}
+      <rect className={soft} x="136" y="16" width="48" height="64" rx="3" />
+      <rect className={line} x="136" y="16" width="48" height="64" rx="3" />
+      <rect className="fill-line-strong" x="192" y="16" width="34" height="30" rx="3" />
+      <rect className={soft} x="192" y="50" width="34" height="30" rx="3" />
+      <rect className={soft} x="234" y="16" width="28" height="64" rx="3" />
+      <path className="fill-accent" d="M243 41 254 48 243 55Z" />
+    </Frame>
+  );
+}
+
 const ART: Record<string, () => ReactNode> = {
   studio: StudioArt,
   roadtrip: TripsArt,
   develop: DevelopArt,
   atlas: AtlasArt,
   storytelling: StorytellingArt,
+  mosaic: MosaicArt,
+  recap: RecapArt,
 };

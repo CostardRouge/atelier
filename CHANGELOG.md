@@ -9,6 +9,11 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 
 ## [Unreleased]
 
+### Changed
+
+- The home page is an index of the tools by name: one line per editor, with your last documents beside it as pictures (projects, a trip's days, a roll, an atlas, the series' covers, mosaics, recaps), at every width and without hovering. The smaller tools sit on the line of the editor they go with. A line still opens the tool's gallery.
+- Flight Atlas, Storytelling, Mosaic and Recap show what you last made there on the home page, and Mosaic and Recap have a drawing until you have made something.
+
 ## [1.19.0] - 2026-12-21 — Malachite
 
 ### Added

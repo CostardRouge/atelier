@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { channelsOf, coverage, DEFAULT_CHANNELS, flatten, hasWork, leavesOf, mapRows, nextState, withCell } from './story-map';
+import { channelsOf, coverage, DEFAULT_CHANNELS, flatten, hasWork, leavesOf, mapRows, nextState, publishedPosts, withCell } from './story-map';
 import { SCRIPT_KIND, type PostSkeleton, type StoryScript } from './story-script';
 
 const last = <T,>(list: readonly T[]): T => list[list.length - 1];
@@ -74,5 +74,14 @@ describe('the states', () => {
   it('maps against default channels when the script names none', () => {
     expect(channelsOf(null)).toBe(DEFAULT_CHANNELS);
     expect(channelsOf(script).map((c) => c.id)).toEqual(['ig', 'li']);
+  });
+});
+
+describe('publishedPosts', () => {
+  it('keeps the posts out on any channel, the last of the series first', () => {
+    expect(publishedPosts(null, posts)).toEqual([]);
+    expect(publishedPosts(script, posts).map((p) => p.id)).toEqual(['ep01']);
+    const more = { ...script, topics: [...script.topics!, { id: 'v2', title: 'EP.02', post: 'ep02', cells: { ig: { s: 'non' as const }, li: { s: 'publie' as const } } }] };
+    expect(publishedPosts(more, posts).map((p) => p.id)).toEqual(['ep02', 'ep01']);
   });
 });

@@ -1,4 +1,5 @@
 import { parseScript, type StoryScript } from '../../shared/story/story-script';
+import { SCRIPT_KEY as KEY } from './script-held';
 import { keepVersion } from './version-store';
 
 /**
@@ -6,7 +7,6 @@ import { keepVersion } from './version-store';
  * author's posts, kept so a reload does not lose them. It is his own file,
  * loaded by his gesture; nothing sends it anywhere, and Forget clears it.
  */
-const KEY = 'atelier.storytelling.script';
 
 export function loadStoredScript(): StoryScript | null {
   try {

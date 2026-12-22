@@ -1,5 +1,6 @@
 import { lazy, type ComponentType } from 'react';
 import type { AssetKind } from '../shared/library/assets';
+import type { DoorFacts } from '../shared/lib/door-facts';
 
 /**
  * Every tool is its own chunk, loaded the first time its route is opened.
@@ -62,10 +63,10 @@ export interface Tool {
   path: string;
   /** Nav label. */
   label: string;
-  /** The card's eyebrow on the home page. */
-  subtitle?: string;
+  /** What the tool does, in a few words: its line on the home page. */
+  subtitle: string;
   /**
-   * Where the switcher files it, and whether the home page gives it a door.
+   * Where the switcher files it, and whether the home page gives it a row.
    * An `editor` is a tool in its own right — documents of its own and a
    * gallery to open them from (the Studio, Trips, Develop, Flight Atlas,
    * Storytelling); an `instrument` is one of the standalone pages kept until
@@ -74,12 +75,24 @@ export interface Tool {
    */
   group: 'editor' | 'instrument';
   /**
+   * The instruments the home page lists on this editor's row, by id, in that
+   * order. Every instrument is on exactly one row (`tools.test.ts`), or it
+   * would be missing from the page.
+   */
+  instruments?: readonly string[];
+  /**
+   * What the home page's row says and shows of the documents held here, null
+   * while there is none. Behind an `import()`, always: a document's model
+   * must never reach the shell's first-paint chunk (`documents-read.ts`).
+   */
+  last?: () => Promise<DoorFacts | null>;
+  /**
    * A tool still being built says so wherever it is offered (the home page's
-   * door, the switcher): `note` is the one sentence of what is missing,
+   * row, the switcher): `note` is the one sentence of what is missing,
    * shown on hover. Absent = finished enough to be offered plainly.
    */
   wip?: { note: string };
-  /** One-line pitch shown on the home page card. */
+  /** The pitch in full; the switcher shows its first clause. */
   blurb?: string;
   /** The tool's root component. */
   Component: ComponentType;
@@ -103,7 +116,9 @@ export const TOOLS: Tool[] = [
     group: 'editor',
     path: '/studio',
     label: 'Studio',
-    subtitle: 'Unified editor',
+    subtitle: 'Overlays, text and a LUT on one clip or photo',
+    instruments: ['overlay', 'composer'],
+    last: () => import('./documents-read').then((m) => m.studioDoor()),
     blurb:
       'One place to edit a clip or a photo: overlay telemetry and text, grade through a LUT, and export the result — the editor the whole suite is converging on.',
     Component: StudioTool,
@@ -115,7 +130,8 @@ export const TOOLS: Tool[] = [
     group: 'editor',
     path: '/roadtrip',
     label: 'Trips',
-    subtitle: 'Trip · days · posts',
+    subtitle: 'Every photo filed under its day of the journey',
+    last: () => import('./documents-read').then((m) => m.tripsDoor()),
     blurb:
       'Give a trip its dates and every photo knows which day it belongs to — a grid of the whole journey shows what you have told and what you never have.',
     Component: RoadTripTool,
@@ -127,7 +143,9 @@ export const TOOLS: Tool[] = [
     group: 'editor',
     path: '/develop',
     label: 'Develop',
-    subtitle: 'Roll · pictures · look',
+    subtitle: 'Light and colour, picture by picture',
+    instruments: ['lut', 'compare', 'exif'],
+    last: () => import('./documents-read').then((m) => m.developDoor()),
     blurb:
       'Gather the photographs and clips you mean to develop into a roll — from a folder or a day on your Winnow — and give each its own light and colour, under one look for the roll.',
     Component: DevelopTool,
@@ -139,7 +157,9 @@ export const TOOLS: Tool[] = [
     group: 'editor',
     path: '/atlas',
     label: 'Flight Atlas',
-    subtitle: 'Every flight · one map',
+    subtitle: 'All your drone flights on one map, moving',
+    instruments: ['map', 'telemetry'],
+    last: () => import('../tools/atlas/atlas-door').then((m) => m.atlasDoor()),
     blurb:
       'Draw a set of drone flights on one map and animate them together — staggered, in relay, on the hour flown or day by day — with trails, glows and a clock. Each atlas is kept on this device, logs included. Only the GPS track of each log is read.',
     Component: AtlasTool,
@@ -151,7 +171,8 @@ export const TOOLS: Tool[] = [
     group: 'editor',
     path: '/storytelling',
     label: 'Storytelling',
-    subtitle: 'Series · posts · voice',
+    subtitle: 'A series of short narrated videos',
+    last: () => import('../tools/storytelling/story-door').then((m) => m.storyDoor()),
     blurb:
       'Tell a project in short narrated videos: each post plays from its own code with your script, voice and music, then exports as a vertical MP4 that knows the post before and after it.',
     Component: StorytellingTool,
@@ -166,7 +187,8 @@ export const TOOLS: Tool[] = [
     group: 'editor',
     path: '/mosaic',
     label: 'Mosaic',
-    subtitle: 'A picture · all the others',
+    subtitle: 'One picture rebuilt out of all the others',
+    last: () => import('../tools/mosaic/mosaic-door').then((m) => m.mosaicDoor()),
     blurb:
       'Rebuild one picture out of hundreds of others from your Winnow — each cell a photo whose colours match — and play them as the screen saver that zoomed from picture to picture. Each mosaic is kept on this device with its pictures’ colours.',
     Component: MosaicTool,
@@ -181,7 +203,8 @@ export const TOOLS: Tool[] = [
     group: 'editor',
     path: '/recap',
     label: 'Recap',
-    subtitle: 'A month · a day · a week',
+    subtitle: 'A month, a week or a day, ready to post',
+    last: () => import('../tools/recap/recap-door').then((m) => m.recapDoor()),
     blurb:
       'Turn your pictures into recaps to post: a month as a calendar, the same day a year ago, a week, a grid or a photo dump, filled from your Winnow or your files, each picture developed, over a looping video and a sound if you like.',
     Component: RecapTool,
@@ -196,7 +219,7 @@ export const TOOLS: Tool[] = [
     group: 'instrument',
     path: '/telemetry',
     label: 'DJI Telemetry',
-    subtitle: 'DJI · SRT telemetry',
+    subtitle: 'A clip with its flight log in sync',
     blurb:
       'Play any DJI clip with its flight log in sync — altitude, GPS, ISO and shutter move with the frame.',
     Component: TelemetryTool,
@@ -208,7 +231,7 @@ export const TOOLS: Tool[] = [
     group: 'instrument',
     path: '/overlay',
     label: 'Telemetry Overlay',
-    subtitle: 'Burn-in telemetry',
+    subtitle: 'Readouts burned into the clip',
     blurb:
       'Place altitude, GPS and exposure readouts anywhere on your DJI clip, then export an MP4 with the telemetry burned in.',
     Component: OverlayStudio,
@@ -220,7 +243,7 @@ export const TOOLS: Tool[] = [
     group: 'instrument',
     path: '/map',
     label: 'Flight Map',
-    subtitle: 'GPS flight path',
+    subtitle: 'One flight traced on a map',
     blurb:
       'Trace a DJI clip’s GPS path on a map and scrub the video to walk the aircraft along it. Draws offline; the map background is opt-in.',
     Component: MapTool,
@@ -232,7 +255,7 @@ export const TOOLS: Tool[] = [
     group: 'instrument',
     path: '/composer',
     label: 'Composer',
-    subtitle: 'Video + map + telemetry',
+    subtitle: 'Clip, map and readout in one frame',
     blurb:
       'Compose a DJI clip with its flight map and a draggable telemetry readout into one frame — pick the aspect, layout and a LUT, and preview the assembly.',
     Component: ComposerTool,
@@ -244,7 +267,7 @@ export const TOOLS: Tool[] = [
     group: 'instrument',
     path: '/exif',
     label: 'Photo EXIF',
-    subtitle: 'Camera · lens · GPS',
+    subtitle: 'Camera, lens, exposure and place',
     blurb:
       'Inspect any photo’s metadata — camera, lens, the full exposure triplet and GPS location — read straight from the file, even RAW.',
     Component: ExifTool,
@@ -256,7 +279,7 @@ export const TOOLS: Tool[] = [
     group: 'instrument',
     path: '/compare',
     label: 'Compare A/B',
-    subtitle: 'Before/after wipe',
+    subtitle: 'Two pictures under one divider',
     blurb:
       'Lay any two photos or clips side by side under a draggable divider — two grades, two takes, before and after — with synced playback for clips.',
     Component: CompareTool,
@@ -268,7 +291,7 @@ export const TOOLS: Tool[] = [
     group: 'instrument',
     path: '/lut',
     label: 'LUT Studio',
-    subtitle: 'Colour grading',
+    subtitle: 'Try a .cube, grade a batch',
     blurb:
       'Preview .cube LUTs on your footage with a before/after wipe, then batch-export the graded clips.',
     Component: LutStudio,

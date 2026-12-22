@@ -125,7 +125,7 @@ export async function listRolls(): Promise<RollDoc[]> {
 }
 
 /**
- * The roll touched last, alone — the Home door's read (audit PERF-05): the
+ * The roll touched last, alone — the home page's read (audit PERF-05): the
  * raw records' `updatedAt` compared and ONE migrated, where `listRolls`
  * migrates every roll (a migration walks each picture's journal) to show one.
  */

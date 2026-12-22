@@ -1,268 +1,149 @@
-import { useEffect, useState, type ComponentType } from 'react';
+import { useEffect, useState } from 'react';
+import type { DoorFacts, DoorPicture } from '../shared/lib/door-facts';
 import { useObjectUrl } from '../shared/media/use-object-url';
-import { Icons } from '../shared/ui/icons';
-import type { DevelopDoorFacts, StudioDoorFacts, TripsDoorFacts } from './documents-read';
 import { TOOLS, type Tool } from './tools';
 import DoorArt from './DoorArt';
 import WipBadge from './WipBadge';
 
 /**
- * The stores are read through `documents-read.ts`, imported HERE and only
- * when a door mounts: a static import put the three document models on the
- * shell's first-paint chunk (audit PERF-04). The types alone cross statically.
- */
-const readDocuments = () => import('./documents-read');
-
-/**
- * Home page for the Atelier suite: a door per editor, and the instruments
- * behind them.
+ * Home page for the Atelier suite: an index of its editors by NAME, each
+ * with what this browser last made there, and the instruments beside the
+ * editor they belong to.
  *
- * Nine equal cards told a story of nine equal tools, while the suite is
- * converging on its editors (`studio.md`) — the Studio, Trips, Develop, and
- * the tools in their own right beside them (Flight Atlas, Storytelling).
- * Each editor is a door: it SHOWS the document this browser worked on last —
- * its preview, its name, how far it got — and OPENS that editor's gallery,
- * where the choice is made. It used to open the document itself, and the
- * maintainer had it back (`frontend.md`): a resume destination is right only
- * when you came back for the same thing. The pages kept until the Studio
- * absorbs them are a compact list under the name the tool menu gives them,
- * "Instruments". A door is looked up by tool id (`DOORS`), so a new editor is
- * an entry there, never another branch.
+ * The name is what the page is for, so it is the largest thing on it; the
+ * picture beside it is never behind a hover, at any width. A row SHOWS the
+ * last documents (their previews, the last one's name, how far it got) and
+ * OPENS the tool's gallery, where the choice is made: a resume destination
+ * is right only when you came back for the same thing (`frontend.md`). What
+ * a row says and shows comes from the registry (`Tool.last`), so a new
+ * editor is an entry there and never a branch here.
  */
 export default function Home() {
   const editors = TOOLS.filter((t) => t.group === 'editor');
-  const instruments = TOOLS.filter((t) => t.group === 'instrument');
-
   return (
-    <>
-      <section className="grid grid-cols-1 gap-6 pt-[clamp(2.5rem,7vw,5rem)] pb-[clamp(1.5rem,4vw,2.5rem)] min-[820px]:grid-cols-[1.35fr_1fr] min-[820px]:items-end">
-        <div>
-          <p className="flex items-center gap-[0.6rem] m-0 mb-4 font-mono text-xs uppercase tracking-[0.2em] text-accent-ink before:content-[''] before:w-[26px] before:h-px before:bg-accent">
-            A studio for your captures
-          </p>
-          <h1 className="m-0 font-serif font-normal text-[clamp(2.8rem,8vw,5.2rem)] leading-[0.95] tracking-[-0.02em]">
-            One bench,
-            <br />
-            every <em className="text-accent italic">tool.</em>
-          </h1>
-        </div>
-        <p className="m-0 max-w-[44ch] text-ink-soft text-base leading-[1.6]">
-          Atelier is a small suite of local-first tools for editing the footage
-          you shoot — read flight telemetry in sync with the frame, grade clips
-          with LUTs, and more to come.{' '}
-          <strong className="font-semibold text-ink">Nothing uploads — everything stays on your machine.</strong>
-        </p>
-      </section>
+    <section className="pt-6">
+      <h1 className="m-0 mb-3 text-base font-medium text-muted">One bench, every tool</h1>
+      <ul className="m-0 p-0 list-none" aria-label="Tools">
+        {editors.map((t) => (
+          <ToolRow key={t.id} tool={t} />
+        ))}
+      </ul>
+    </section>
+  );
+}
 
-      {/* One column, then a row of three: two columns would leave the third
-          door alone on a line of its own. */}
-      <section className="grid grid-cols-1 gap-4 mb-10 min-[900px]:grid-cols-3" aria-label="Editors">
-        {editors.map((t) => {
-          const Door = DOORS[t.id] ?? PlainDoor;
-          return <Door key={t.id} tool={t} />;
-        })}
-      </section>
+const focusRing = 'rounded-[4px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent';
 
-      <section className="mb-12" aria-label="Instruments">
-        <p className="m-0 mb-2 font-mono text-2xs uppercase tracking-[0.16em] text-muted">
-          Instruments
-        </p>
-        <ul className="m-0 p-0 list-none grid grid-cols-1 border-t border-line min-[560px]:grid-cols-2 min-[900px]:grid-cols-3">
+function ToolRow({ tool }: { tool: Tool }) {
+  const last = useLast(tool);
+  const instruments = (tool.instruments ?? []).flatMap((id) => TOOLS.find((t) => t.id === id) ?? []);
+  return (
+    <li
+      className={`border-t border-line pt-3 min-[1000px]:py-3.5 min-[1000px]:grid min-[1000px]:gap-7 min-[1000px]:items-center ${
+        instruments.length ? 'pb-0.5 min-[1000px]:grid-cols-[minmax(0,1fr)_224px]' : 'pb-3'
+      }`}
+    >
+      {/* The name never breaks: on a very narrow phone the picture gives way. */}
+      <a
+        href={`#${tool.path}`}
+        className={`group grid min-w-0 items-center gap-3.5 no-underline text-inherit grid-cols-[minmax(min-content,1fr)_minmax(0,150px)] min-[640px]:gap-7 min-[640px]:grid-cols-[minmax(240px,2fr)_minmax(0,3fr)] min-[1000px]:grid-cols-[330px_minmax(0,1fr)] ${focusRing}`}
+      >
+        <span className="flex flex-col items-start gap-1.5 min-[640px]:gap-2 min-w-0">
+          <h2 className="m-0 font-serif font-normal text-[clamp(2.25rem,1.08rem+4.8vw,4rem)] leading-[0.95] tracking-[-0.02em] whitespace-nowrap transition-colors duration-200 ease-paper group-hover:text-accent-ink group-focus-visible:text-accent-ink">
+            {tool.label}
+          </h2>
+          {/* Nothing is said while the documents are being read, or the row would say two things in a blink. */}
+          <span className={`text-sm min-[640px]:text-base leading-snug text-muted text-balance break-words ${last === undefined ? 'invisible' : ''}`}>
+            {last?.line ?? tool.subtitle}
+          </span>
+          <WipBadge tool={tool} />
+        </span>
+        <span className="block h-[88px] min-[640px]:h-[124px] rounded-[10px] overflow-hidden bg-paper-2 transition-shadow duration-200 ease-paper group-hover:shadow-[0_0_0_1px_var(--color-line-strong)] group-focus-visible:shadow-[0_0_0_1px_var(--color-line-strong)]">
+          {last === undefined ? null : last?.picture ? (
+            <Picture picture={last.picture} />
+          ) : (
+            <span className="block h-full p-1.5 min-[640px]:p-3.5">
+              <DoorArt toolId={tool.id} />
+            </span>
+          )}
+        </span>
+      </a>
+      {instruments.length > 0 && (
+        <ul className="m-0 p-0 list-none flex flex-wrap gap-x-5 min-[1000px]:flex-col" aria-label={`Instruments beside ${tool.label}`}>
           {instruments.map((t) => (
-            <li key={t.id} className="border-b border-line">
+            <li key={t.id}>
               <a
                 href={`#${t.path}`}
-                className="group flex items-baseline gap-3 py-3 pr-3 no-underline text-inherit hover:text-accent-ink"
+                className={`flex flex-col justify-center min-h-11 no-underline text-inherit transition-colors duration-200 ease-paper hover:text-accent-ink focus-visible:text-accent-ink ${focusRing}`}
               >
-                <span className="text-base font-medium">{t.label}</span>
-                {t.subtitle && (
-                  <span className="min-w-0 truncate text-xs text-muted group-hover:text-ink-soft">
-                    {t.subtitle}
-                  </span>
-                )}
-                <WipBadge tool={t} compact />
-                <span className="ml-auto inline-flex text-faint group-hover:text-accent-ink transition-transform duration-[250ms] ease-paper group-hover:translate-x-[3px]">
-                  {Icons.forward}
-                </span>
+                <span className="text-sm font-medium leading-tight">{t.label}</span>
+                <span className="hidden min-[1000px]:block text-xs leading-tight text-muted whitespace-nowrap">{t.subtitle}</span>
               </a>
             </li>
           ))}
         </ul>
-      </section>
-    </>
+      )}
+    </li>
   );
 }
 
-const door =
-  'group relative flex flex-col gap-3 p-5 border border-line rounded-paper-lg bg-surface no-underline text-inherit shadow-paper-soft transition-[border-color,box-shadow] duration-[250ms] ease-paper hover:border-line-strong hover:shadow-paper';
+/** What the tool holds here: undefined while it is read, null when there is nothing (or it cannot be read). */
+function useLast(tool: Tool): DoorFacts | null | undefined {
+  const [last, setLast] = useState<DoorFacts | null | undefined>(tool.last ? undefined : null);
+  useEffect(() => {
+    if (!tool.last) return;
+    let alive = true;
+    tool
+      .last()
+      .catch(() => null)
+      .then((facts) => {
+        if (alive) setLast(facts);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [tool]);
+  return last;
+}
 
-/**
- * `last` is what is waiting behind the door, never where the click goes: the
- * verb is Open at every state, or the card would promise a document it does
- * not open.
- */
-function DoorHead({ tool, last }: { tool: Tool; last: string | null }) {
-  return (
-    <>
-      <div className="flex items-baseline gap-3">
-        <h2 className="m-0 font-serif font-normal text-3xl leading-none tracking-[-0.01em]">
-          {tool.label}
-        </h2>
-        {last && <span className="min-w-0 truncate text-xs text-muted">{last}</span>}
-        <span className="ml-auto self-center">
-          <WipBadge tool={tool} />
-        </span>
-      </div>
-      {tool.blurb && <p className="m-0 text-ink-soft text-sm leading-[1.55]">{tool.blurb}</p>}
-      <span
-        className="inline-flex items-center gap-[0.35rem] text-xs font-semibold text-accent-ink"
-        aria-hidden="true"
-      >
-        Open
-        <span className="inline-flex transition-transform duration-[250ms] ease-paper group-hover:translate-x-[3px]">
-          {Icons.forward}
-        </span>
+/** How many pictures of a row a phone has room for: one when the first leads, two otherwise. */
+const phoneCount = (picture: { lead?: boolean }) => (picture.lead ? 1 : 2);
+
+function Picture({ picture }: { picture: DoorPicture }) {
+  if (picture.kind === 'days') {
+    return (
+      <span className="flex h-full items-end p-2.5 gap-px min-[640px]:p-4 min-[640px]:gap-0.5 min-[1000px]:gap-1">
+        {picture.cells.map((on, i) => (
+          <span key={i} className={`flex-1 min-w-0 rounded-[1px] ${on ? 'bg-accent h-full' : 'bg-line-strong h-[30%]'}`} />
+        ))}
       </span>
-    </>
-  );
-}
-
-/** The Studio's door: the project this browser touched last, with its preview. */
-function StudioDoor({ tool }: { tool: Tool }) {
-  const [last, setLast] = useState<StudioDoorFacts | null>(null);
-  useEffect(() => {
-    let alive = true;
-    void readDocuments()
-      .then((m) => m.studioDoor())
-      .then((facts) => {
-        if (alive && facts) setLast(facts);
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, []);
-  const thumb = useObjectUrl(last?.thumbnail ?? null);
+    );
+  }
+  if (picture.kind === 'shelf') {
+    // Whole pages at their own shape: those with no room left wrap onto a line the shelf cuts, never half a page.
+    return (
+      <span className="flex h-full flex-wrap content-start overflow-hidden justify-center gap-x-1.5 gap-y-4 py-[7px] min-[640px]:justify-start min-[640px]:gap-x-3 min-[640px]:px-3.5 min-[640px]:py-2.5">
+        {picture.images.map((blob, i) => (
+          <StoredImage key={i} blob={blob} className="block h-[74px] min-[640px]:h-[104px] w-auto max-w-full rounded-[3px] object-contain" />
+        ))}
+      </span>
+    );
+  }
   return (
-    <a href={`#${tool.path}`} className={door}>
-      <div className="h-24 rounded-[10px] overflow-hidden bg-paper-2">
-        {thumb ? (
-          <img src={thumb} alt="" className="block w-full h-full object-cover" />
-        ) : (
-          <DoorArt toolId={tool.id} />
-        )}
-      </div>
-      <DoorHead tool={tool} last={last ? `${last.name} · ${when(last.updatedAt)}` : null} />
-    </a>
+    <span className="flex h-full gap-0.5 bg-paper">
+      {picture.images.map((blob, i) => (
+        <span
+          key={i}
+          className={`h-full min-w-0 bg-paper-2 ${picture.lead && i === 0 ? 'flex-[2.2]' : 'flex-1'} ${i >= phoneCount(picture) ? 'max-[639px]:hidden' : ''}`}
+        >
+          <StoredImage blob={blob} className="block w-full h-full object-cover" />
+        </span>
+      ))}
+    </span>
   );
 }
 
-/** The Trips' door: the trip touched last, its days as a strip. */
-function TripsDoor({ tool }: { tool: Tool }) {
-  const [last, setLast] = useState<TripsDoorFacts | null>(null);
-  useEffect(() => {
-    let alive = true;
-    void readDocuments()
-      .then((m) => m.tripsDoor())
-      .then((facts) => {
-        if (alive && facts) setLast(facts);
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, []);
-  return (
-    <a href={`#${tool.path}`} className={door}>
-      <div className="h-24 rounded-[10px] overflow-hidden bg-paper-2">
-        {last ? (
-          <div className="h-full p-3 flex items-end gap-px">
-            {last.cells.map((on, i) => (
-              <span
-                key={i}
-                className={`flex-1 min-w-0 rounded-[1px] ${on ? 'bg-accent h-full' : 'bg-line-strong h-1/4'}`}
-              />
-            ))}
-          </div>
-        ) : (
-          <DoorArt toolId={tool.id} />
-        )}
-      </div>
-      <DoorHead
-        tool={tool}
-        last={last ? `${last.name} · ${last.told}/${last.total} days told · from ${last.start}` : null}
-      />
-    </a>
-  );
-}
-
-/** The Develop door: the roll touched last, its first pictures as a strip. */
-function DevelopDoor({ tool }: { tool: Tool }) {
-  const [last, setLast] = useState<DevelopDoorFacts | null>(null);
-  useEffect(() => {
-    let alive = true;
-    void readDocuments()
-      .then((m) => m.developDoor())
-      .then((facts) => {
-        if (alive && facts) setLast(facts);
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, []);
-  return (
-    <a href={`#${tool.path}`} className={door}>
-      <div className="h-24 rounded-[10px] overflow-hidden bg-paper-2 flex gap-px">
-        {last && last.thumbs.length > 0 ? (
-          last.thumbs.map((blob, i) => <DoorThumb key={i} blob={blob} />)
-        ) : (
-          <DoorArt toolId={tool.id} />
-        )}
-      </div>
-      <DoorHead
-        tool={tool}
-        last={
-          last
-            ? `${last.name} · ${last.total === 0 ? 'no pictures yet' : `${last.developed} of ${last.total} developed`}`
-            : null
-        }
-      />
-    </a>
-  );
-}
-
-function DoorThumb({ blob }: { blob: Blob }) {
+function StoredImage({ blob, className }: { blob: Blob; className: string }) {
   const url = useObjectUrl(blob);
-  return (
-    <div className="flex-1 min-w-0 h-full bg-frame">
-      {url && <img src={url} alt="" className="block w-full h-full object-cover" />}
-    </div>
-  );
-}
-
-/**
- * An editor with no door of its own yet: its name and pitch, under its
- * drawing (`DoorArt`), the same tile as the others' first visit, so a row of
- * doors stays a row.
- */
-function PlainDoor({ tool }: { tool: Tool }) {
-  return (
-    <a href={`#${tool.path}`} className={door}>
-      <div className="h-24 rounded-[10px] overflow-hidden bg-paper-2">
-        <DoorArt toolId={tool.id} />
-      </div>
-      <DoorHead tool={tool} last={null} />
-    </a>
-  );
-}
-
-const DOORS: Record<string, ComponentType<{ tool: Tool }>> = {
-  studio: StudioDoor,
-  roadtrip: TripsDoor,
-  develop: DevelopDoor,
-};
-
-function when(ts: number): string {
-  return new Date(ts).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  return url && <img src={url} alt="" className={className} />;
 }

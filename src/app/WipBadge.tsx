@@ -1,7 +1,7 @@
 import type { Tool } from './tools';
 
 /**
- * The one mark of a tool still being built — on its home door and in the
+ * The one mark of a tool still being built — on its home row and in the
  * switcher — so it is offered honestly without a paragraph. "Work in
  * progress", not "Experimental": an experiment may be dropped, while a tool
  * that wears this is kept and finished. What is missing is its `wip.note`,

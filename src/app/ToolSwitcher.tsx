@@ -222,7 +222,7 @@ function ToolRow({ tool, active, onPick }: { tool: Tool; active: boolean; onPick
   );
 }
 
-/** The blurb's first clause — the menu has one line, the home card the whole pitch. */
+/** The blurb's first clause — the menu has one line, its `subtitle` is the home page's. */
 function firstClause(blurb: string): string {
   const cut = blurb.search(/[:—]/);
   return (cut > 12 ? blurb.slice(0, cut) : blurb).trim();
