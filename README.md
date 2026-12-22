@@ -4,7 +4,7 @@ A local-first **suite of browser tools for your captures** — photo and video,
 across devices (DJI, Apple, Sony, …). Everything runs in your browser; files
 never leave your machine — no upload, no account, no server.
 
-Today it ships twelve tools, converging into a few editors:
+Today it ships fourteen tools, converging into a few editors:
 
 - **Studio** — the unified editor the suite is converging on. Opens on your
   **projects** (saved compositions with a baked preview); each project keeps
@@ -70,6 +70,15 @@ Today it ships twelve tools, converging into a few editors:
   divider, with synced playback when both are clips.
 - **LUT Studio** — preview and batch-apply `.cube` colour LUTs to your footage in
   real time, with a before/after wipe.
+
+The **home page** lists the seven editors by name. Beside each name is what this
+browser last made there: the last projects' previews, the last trip's days, the
+last roll's first pictures, an atlas, the series' covers, the last mosaics and
+recaps, or a drawing of the tool until something exists. The smaller tools are on
+the line of the editor they go with (LUT Studio, Compare A/B and Photo EXIF beside
+Develop; Telemetry Overlay and Composer beside the Studio; Flight Map and DJI
+Telemetry beside the Flight Atlas). A line opens the tool's gallery, never a
+document.
 
 > **The network exceptions.** Everything above runs offline and uploads
 > nothing — no file, no photograph, no position ever leaves the machine. Three

@@ -207,7 +207,7 @@ opinion — the same anti-fabrication line the badge and the battery gauge hold.
 
 ## 2026-09-13 — A tool has a GROUP, and the switcher is a menu because the list grows
 
-`Tool.group` is `editor` (Studio, Trips, Develop since 2026-09-16 — where the suite converges) or `instrument` (the standalone pages kept until the Studio absorbs them; "Instruments" is the word the menu and, later, the home page use). `ToolSwitcher` files its entries by it: editor rows with one clause of the blurb, instruments in a two-column grid, Home and Sources in the foot. **The switcher stays a dropdown, never segments** — the maintainer's ruling: more tools are coming, segments do not hold past four, and a phone needs a menu anyway. What changed is the trigger: a real target (bordered pill on hover and while open) instead of text with a 9px chevron. The masthead's right side carries `SourcePill` (Local / the connected instance, a link to `#/sources`) where the tool's tagline used to be; `Tool.subtitle` survives only as the home card's eyebrow.
+`Tool.group` is `editor` (Studio, Trips, Develop since 2026-09-16 — where the suite converges) or `instrument` (the standalone pages kept until the Studio absorbs them; "Instruments" is the word the menu and, later, the home page use). `ToolSwitcher` files its entries by it: editor rows with one clause of the blurb, instruments in a two-column grid, Home and Sources in the foot. **The switcher stays a dropdown, never segments** — the maintainer's ruling: more tools are coming, segments do not hold past four, and a phone needs a menu anyway. What changed is the trigger: a real target (bordered pill on hover and while open) instead of text with a 9px chevron. The masthead's right side carries `SourcePill` (Local / the connected instance, a link to `#/sources`) where the tool's tagline used to be; `Tool.subtitle` is the tool's few words on the home page.
 
 
 ## The document sync machine is ONE hook, and a tool only describes its documents (2026-09-15)
@@ -282,20 +282,24 @@ document model (the migrations over every version reach the editors' code);
 the sidebar's `media-identity.ts` imported `project-types.ts` for
 `savedMediaRef` alone. The entry chunk was 650 kB; it is 425 kB. Rules:
 
-- **`src/app/documents-read.ts` is the one door to the stores from the
-  shell** — a door's facts (`studioDoor`, `tripsDoor`, `developDoor`) and
-  Sources' `allDocuments` — and it is reached by `import()` only; the
-  TYPES cross statically (erased). A new shell screen that needs a document
-  adds a reader there, never a static import.
+- **The shell reaches a store by `import()` only** — `src/app/documents-read.ts`
+  for the three shared stores (the home's rows, Sources' `allDocuments`), and a
+  `<tool>-door.ts` in the folder of a tool that keeps its own store
+  (`tools/atlas/atlas-door.ts`…, 2026-12-22), each named by `Tool.last` in the
+  registry. The type they answer (`shared/lib/door-facts.ts`) crosses
+  statically. Storytelling's row checks `script-held.ts` first (one key, no
+  model): the posts, their faces and the cover painter load only where a
+  script is held, since its covers are painted at each visit, never kept.
 - **A record the shell needs lives apart from the model** (`media-ref.ts`,
   re-exported by `project-types.ts` so no reader moved): a value import of a
   document's types module is the whole model on the first paint.
-- **A door reads ONE document** (`lastRoll` / `lastTrip` / `lastProject`,
-  over the pure `lib/latest-of.ts`: the raw records' `updatedAt` compared,
-  one migrated). Measured at no gain yet (PERF-05): `getAll()`'s structured
+- **A home row migrates only what it shows** (`lastRoll` / `lastTrip` /
+  `lastAtlas`, `lastProjects(n)` / `lastMosaics(n)` / `lastRecaps(n)`, over the
+  pure `lib/latest-of.ts`: the raw records' `updatedAt` compared, those few
+  migrated). Measured at no gain yet (PERF-05): `getAll()`'s structured
   clone of a 5.7 MB roll is 70–100 ms whatever is migrated; the cure is an
   `updatedAt` index read with a key cursor — a schema bump, after DATA-09.
-- The Home's timing on the DEV server (5 s to fill the doors) is Vite
+- The Home's timing on the DEV server (5 s to fill the rows) is Vite
   serving a hundred modules one by one, not the build; measure starts on
   `vite preview` or the deployed site.
 

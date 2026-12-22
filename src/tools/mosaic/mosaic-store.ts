@@ -23,6 +23,7 @@
  * - `kv` — small per-device marks.
  */
 
+import { latestFew } from '../../shared/lib/latest-of';
 import type { SyncRecord } from '../../shared/sources/doc-sync';
 import { readMosaicDoc, type MosaicDoc } from '../../shared/mosaic/mosaic-doc';
 
@@ -118,6 +119,16 @@ export async function listMosaics(): Promise<MosaicDoc[]> {
   try {
     const raw = await withStore<unknown[]>(MOSAICS, 'readonly', (s) => s.getAll());
     return raw.flatMap((r) => readMosaicDoc(r, 'local') ?? []).sort((a, b) => b.updatedAt - a.updatedAt);
+  } catch {
+    return [];
+  }
+}
+
+/** The mosaics touched last, newest first — the home page's read: those few read through the model, not every one. */
+export async function lastMosaics(n: number): Promise<MosaicDoc[]> {
+  try {
+    const raw = await withStore<{ updatedAt?: number }[]>(MOSAICS, 'readonly', (s) => s.getAll());
+    return latestFew(raw, n).flatMap((r) => readMosaicDoc(r, 'local') ?? []);
   } catch {
     return [];
   }

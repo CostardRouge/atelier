@@ -100,6 +100,14 @@ export function nextState(s: CellState | null): CellState | null {
   return order[(order.indexOf(s) + 1) % order.length];
 }
 
+/** The series' posts published on at least one channel, the last of the series first. */
+export function publishedPosts(script: StoryScript | null, posts: readonly PostSkeleton[]): PostSkeleton[] {
+  const out = new Set(
+    (script?.topics ?? []).filter((t) => t.post && Object.values(t.cells ?? {}).some((c) => c.s === 'publie')).map((t) => t.post),
+  );
+  return posts.filter((p) => out.has(p.id)).reverse();
+}
+
 /** Whether a line still has something to do somewhere (an idea, in progress, ready). */
 export const hasWork = (topic: ScriptTopic): boolean =>
   Object.values(topic.cells ?? {}).some((c) => c.s === 'idee' || c.s === 'encours' || c.s === 'pret');

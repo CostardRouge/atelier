@@ -63,6 +63,9 @@ const COLLAPSE_KEY_MEDIUM = 'atelier.library.collapsed.medium';
  * rendered in `<main>`, and a shared footer. Adding a tool never touches this
  * file — it's all driven by the registry and the hash route.
  */
+/** A footer link: 44 px to the finger, underlined to the eye. */
+const footerLink = 'inline-flex items-center min-h-11 underline underline-offset-[3px] hover:text-accent-ink';
+
 export default function App() {
   const path = useHashRoute();
   // `#/sources` — and `#/connect?instance=…`, the older name an instance's
@@ -354,7 +357,7 @@ export default function App() {
       className={
         tool
           ? toolShell
-          : 'max-w-[1080px] mx-auto px-[clamp(1.25rem,5vw,3.5rem)] pt-[max(clamp(1.25rem,4vw,3rem),env(safe-area-inset-top))] pb-20'
+          : `${reading ? 'max-w-[1080px] px-[clamp(1.25rem,5vw,3.5rem)]' : 'max-w-[1200px] px-[clamp(1.25rem,3.2vw,2.5rem)]'} mx-auto pt-[max(clamp(1.25rem,4vw,3rem),env(safe-area-inset-top))] pb-20`
       }
     >
       {!immersive && (
@@ -507,32 +510,18 @@ export default function App() {
       {/* Tools run in a fixed-height frame, so the global footer would push it
           past the viewport — show it only on the Home landing. */}
       {!tool && (
-        <footer className="mt-14 pt-5 border-t border-line text-xs text-muted flex flex-wrap items-center gap-[0.5rem_0.7rem]">
-          <span className="w-[5px] h-[5px] rounded-full bg-accent inline-block" />
-          Runs entirely in your browser — files are never uploaded.
-          <span className="w-[5px] h-[5px] rounded-full bg-accent inline-block" />
-          Everything stays on your machine — no account, no server.
-          <span className="w-[5px] h-[5px] rounded-full bg-accent inline-block" />
-          <a
-            className="text-accent-ink underline underline-offset-[3px] font-semibold hover:text-accent"
-            href={REPO_URL}
-            target="_blank"
-            rel="noreferrer"
-          >
-            Source on GitHub
-          </a>
-          <span className="w-[5px] h-[5px] rounded-full bg-accent inline-block" />
+        <footer className={`${reading ? 'mt-14' : 'mt-3'} pt-2 border-t border-line text-xs text-muted flex flex-wrap items-center gap-x-3 min-[640px]:gap-x-4`}>
+          <span>Files stay on this device</span>
           {/* Who publishes and hosts the site, what it keeps and counts. */}
-          <a
-            className="text-accent-ink underline underline-offset-[3px] font-semibold hover:text-accent"
-            href="#/legal"
-          >
+          <a className={footerLink} href="#/legal">
             Legal notice
+          </a>
+          <a className={footerLink} href="#/agents">
+            Agents
           </a>
           {/* Which release this build is (CHANGELOG.md), so a phone in hand
               can say which one it runs. */}
-          <span className="w-[5px] h-[5px] rounded-full bg-accent inline-block" />
-          <span className="font-mono">v{APP_VERSION}</span>
+          <span className="ml-auto font-mono">v{APP_VERSION}</span>
         </footer>
       )}
     </div>

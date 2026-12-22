@@ -21,6 +21,7 @@
  * before atlases existed).
  */
 
+import { latestOf } from '../../shared/lib/latest-of';
 import type { SyncRecord } from '../../shared/sources/doc-sync';
 import { readAtlasDoc, type AtlasDoc } from './atlas-doc';
 
@@ -126,6 +127,12 @@ export async function listAtlases(): Promise<AtlasDoc[]> {
   return raw
     .flatMap((r) => readAtlasDoc(r, 'local') ?? [])
     .sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
+/** The atlas touched last, alone — the home page's read: one record read through the model, not every one. */
+export async function lastAtlas(): Promise<AtlasDoc | null> {
+  const last = latestOf(await read<{ updatedAt?: number }[]>(ATLASES, (s) => s.getAll(), []));
+  return last ? readAtlasDoc(last, 'local') : null;
 }
 
 export async function getAtlas(id: string): Promise<AtlasDoc | null> {

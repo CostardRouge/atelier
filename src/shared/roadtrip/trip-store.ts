@@ -95,7 +95,7 @@ export async function listTrips(): Promise<TripDoc[]> {
   }
 }
 
-/** The trip touched last, alone — the Home door's read: one record migrated, not every one (`roll-store.ts`, `lastRoll`). */
+/** The trip touched last, alone — the home page's read: one record migrated, not every one (`roll-store.ts`, `lastRoll`). */
 export async function lastTrip(): Promise<TripDoc | null> {
   try {
     const all = await withStore('readonly', (s) => s.getAll() as IDBRequest<TripDoc[]>);

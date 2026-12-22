@@ -17,7 +17,7 @@
 
 import { migrateProjectDoc, type ProjectDoc } from './project-types';
 import type { SyncRecord } from '../sources/doc-sync';
-import { latestOf } from '../lib/latest-of';
+import { latestFew } from '../lib/latest-of';
 
 const DB_NAME = 'atelier-studio';
 // Bumped only when an object store is added; a document migration runs on
@@ -73,14 +73,13 @@ export async function listProjects(): Promise<ProjectDoc[]> {
   }
 }
 
-/** The project touched last, alone — the Home door's read: one record migrated, not every one (`roll-store.ts`, `lastRoll`). */
-export async function lastProject(): Promise<ProjectDoc | null> {
+/** The projects touched last, newest first — the home page's read: those few migrated, not every one (`roll-store.ts`, `lastRoll`). */
+export async function lastProjects(n: number): Promise<ProjectDoc[]> {
   try {
     const all = await withStore('readonly', (s) => s.getAll() as IDBRequest<ProjectDoc[]>);
-    const last = latestOf(all);
-    return last ? migrateProjectDoc(last) : null;
+    return latestFew(all, n).map(migrateProjectDoc);
   } catch {
-    return null;
+    return [];
   }
 }
 
