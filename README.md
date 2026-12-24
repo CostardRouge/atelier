@@ -4544,15 +4544,19 @@ Deployed via GitHub Pages at [`atelier.steeve.website`](https://atelier.steeve.w
 
 ### Icons and the home screen
 
-Add Atelier to a phone's home screen and you get the mark — the ink frame with
-its vermilion dot — not a screenshot of whatever page you were on. That takes a
+Add Atelier to a phone's home screen and you get the mark — a paper frame
+on ink with its vermilion dot — not a screenshot of whatever page you were on. That takes a
 real PNG: iOS reads `apple-touch-icon` and nothing else, in Safari and in
 Chrome for iOS alike, since both are WebKit. Android's launcher reads the
 manifest's 192/512 pair, plus a maskable pair so its own shape mask never clips
-the drawing.
+the drawing. Both phones get the light frame on a dark tile, where the browser
+tab keeps ink on paper: iOS darkens a light icon by itself when its icon style
+is Dark, and an ink frame disappeared into it. An icon already on a home screen
+keeps the old drawing until it is removed and added again — export the
+documents kept in the app first, iOS may delete them with it.
 
 The three SVG sources live in `public/icons/` (rounded tile, full-bleed Apple
-square, inverted maskable); `node scripts/gen-icons.mjs` rasterises the seven
+square and maskable, both inverted); `node scripts/gen-icons.mjs` rasterises the seven
 PNGs beside them, and the output is committed — a static host cannot make them
 on the fly. Change the mark in the sources, re-run it, commit both halves.
 Tapping that icon opens Atelier **as its own app** — no address bar, and the
