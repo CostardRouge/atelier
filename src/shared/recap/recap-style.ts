@@ -44,6 +44,8 @@ export interface RecapStyle {
   pile?: Omit<RecapDoc['pile'], 'seed'>;
   /** A Relay's grid and passages, those set by hand too: they belong to their place in the film, not to its pictures. */
   relay?: RecapDoc['relay'];
+  /** A Peek's tiles and grid — never its draw. */
+  peek?: Omit<RecapDoc['peek'], 'seed'>;
 }
 
 export const styleKey = (template: RecapTemplate) => `style:${template}`;
@@ -76,12 +78,13 @@ export function styleOf(doc: RecapDoc): RecapStyle {
     opener: openerStyle(doc.opener),
     places: doc.places,
     nest: nestStyle(doc.nest),
-    pile: pileStyle(doc.pile),
+    pile: seedless(doc.pile),
     relay: doc.relay,
+    peek: seedless(doc.peek),
   };
 }
 
-function pileStyle(p: RecapDoc['pile']): RecapStyle['pile'] {
+function seedless<T extends { seed: number }>(p: T): Omit<T, 'seed'> {
   const { seed: _s, ...rest } = p;
   void _s;
   return rest;
@@ -136,6 +139,7 @@ export function withStyle(doc: RecapDoc, style: unknown, now: number = Date.now(
     ...(s.nest !== undefined ? { nest: { ...s.nest, hand: doc.nest.hand } } : {}),
     ...(s.pile !== undefined ? { pile: { ...s.pile, seed: doc.pile.seed } } : {}),
     ...(s.relay !== undefined ? { relay: s.relay } : {}),
+    ...(s.peek !== undefined ? { peek: { ...s.peek, seed: doc.peek.seed } } : {}),
   };
   const read = readRecapDoc(merged, doc.sourceId, now);
   if (!read) return doc;

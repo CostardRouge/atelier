@@ -20,6 +20,8 @@ import { sheetView, type SheetDecorItem } from './recap-sheet';
 import { pushIn } from './recap-second';
 import { paintNest } from './recap-nest-paint';
 import { paintPile } from './recap-pile-paint';
+import { PEEK_REST, peekStart } from './recap-peek';
+import { paintPeek, paintPeekGrid, type PeekThrough } from './recap-peek-paint';
 import { relayGrid } from './recap-relay';
 import { linesAlpha, paintRelayLines, paintRelayTiles, type RelayPicture } from './recap-relay-paint';
 import { bandsAt } from './recap-bands';
@@ -938,6 +940,11 @@ export function paintRecap(
     g.restore();
     return;
   }
+  if (doc.template === 'peek') {
+    drawPeek(g, doc, resolved, layout, film, src, opts, page, plan, k);
+    g.restore();
+    return;
+  }
   background(g, doc, resolved, page.width, page.height, opts.clipT ?? t, src);
   if (doc.template === 'pile') {
     drawPile(g, doc, resolved, page, plan, t, src, k);
@@ -984,6 +991,29 @@ export function coverPage(g: Ctx2D, d: Drawable | null, w: number, h: number, fr
   drawCover(g, d, { x: 0, y: 0, w, h }, frame);
 }
 
+/** The pictures filling the pages, one each, as they are at `opts.t`: a clip on its own frame, the page's words printed on it. */
+function pagePictures(doc: RecapDoc, resolved: ResolvedRecap, layout: RecapLayout, film: FilmPlan, src: PaintSources, opts: PaintOptions, plan: PagePlan): (i: number) => RelayPicture {
+  const slots = new Map(resolved.slots.map((s) => [s.id, s]));
+  return (i) => {
+    const at = layout.pages[i];
+    const id = at.parts.find((p) => p.kind === 'cell')?.id;
+    const pic = id ? (slots.get(id)?.picture ?? null) : null;
+    const texts = at.parts.filter((p): p is TextPart => p.kind === 'text');
+    let live: Drawable | null = null;
+    if (id && pic?.kind === 'video' && src.clip) {
+      const own = clipTime(plan.clips.get(id), pic.duration ?? 0, opts.clipT ?? opts.t);
+      if (own !== null) live = src.clip(pic.key, own);
+    }
+    return {
+      key: at.key,
+      drawable: live ?? (pic ? src.still(pic.key) : null),
+      frame: pic?.frame,
+      live: Boolean(live),
+      words: texts.length ? (on) => texts.forEach((p) => drawText(on, doc, p, film.pages[i], opts.t, false, true)) : undefined,
+    };
+  };
+}
+
 /**
  * A Relay at `opts.t` (`recap-relay-paint.ts`): the tiles of the pictures
  * passing — or, at rest on a page, its picture whole, as its still shows it.
@@ -992,25 +1022,7 @@ function drawRelay(g: Ctx2D, doc: RecapDoc, resolved: ResolvedRecap, layout: Rec
   const { t } = opts;
   const turns = film.relay ?? [];
   const grid = relayGrid(doc.relay.cols, page.width, page.height);
-  const slots = new Map(resolved.slots.map((s) => [s.id, s]));
-  const pictureOf = (i: number): RelayPicture => {
-    const at = layout.pages[i];
-    const id = at.parts.find((p) => p.kind === 'cell')?.id;
-    const pic = id ? (slots.get(id)?.picture ?? null) : null;
-    const texts = at.parts.filter((p): p is TextPart => p.kind === 'text');
-    let live: Drawable | null = null;
-    if (id && pic?.kind === 'video' && src.clip) {
-      const own = clipTime(plan.clips.get(id), pic.duration ?? 0, opts.clipT ?? t);
-      if (own !== null) live = src.clip(pic.key, own);
-    }
-    return {
-      key: at.key,
-      drawable: live ?? (pic ? src.still(pic.key) : null),
-      frame: pic?.frame,
-      live: Boolean(live),
-      words: texts.length ? (on) => texts.forEach((p) => drawText(on, doc, p, film.pages[i], t, false, true)) : undefined,
-    };
-  };
+  const pictureOf = pagePictures(doc, resolved, layout, film, src, opts, plan);
   // The page at rest: nothing is under way there but on the film's own clock.
   if (!turns.length || (!opts.pan && t === plan.allOn)) {
     const whole = pictureOf(layout.pages.indexOf(page));
@@ -1029,6 +1041,28 @@ function drawRelay(g: Ctx2D, doc: RecapDoc, resolved: ResolvedRecap, layout: Rec
   };
   paintRelayTiles(g, { turns, grid, picture }, t, k, coverPage);
   paintRelayLines(g, grid, linesAlpha(doc.relay, turns, t, film.total - (film.lead ?? 0)));
+}
+
+/**
+ * A Peek at `opts.t` (`recap-peek-paint.ts`): the page's picture, the tiles
+ * that let its neighbours through, the grid. At rest — a still, the strip, the
+ * stage paused on a page — some of its tiles are on, as while it stays.
+ */
+function drawPeek(g: Ctx2D, doc: RecapDoc, resolved: ResolvedRecap, layout: RecapLayout, film: FilmPlan, src: PaintSources, opts: PaintOptions, page: RecapPage, plan: PagePlan, k: number): void {
+  const pace = film.peek;
+  if (!pace) return;
+  const pictureOf = pagePictures(doc, resolved, layout, film, src, opts, plan);
+  const at = layout.pages.indexOf(page);
+  const rest = !opts.pan && opts.t === plan.allOn;
+  const u = rest ? PEEK_REST : opts.t - plan.start;
+  const start = 1 - doc.peek.reach / 100;
+  const before = pace.before[at] ?? null;
+  const next = pace.next[at] ?? null;
+  const through: PeekThrough[] = [];
+  if (before !== null) through.push({ picture: pictureOf(before), start, left: true });
+  if (next !== null) through.push({ picture: pictureOf(next), start: pace.made === 'reel' && !rest ? peekStart(pace, doc.peek, u) : start });
+  paintPeek(g, { picture: pictureOf(at), through, page: at, u }, doc.peek, k, coverPage);
+  paintPeekGrid(g, doc.peek);
 }
 
 /** One page's decor, cells and words, `dx` along — clipped to the page, so a slice of a Sheet draws its own half only. */

@@ -34,7 +34,10 @@ Today it ships fourteen tools, converging into a few editors:
   — the pictures land one after the other over the title, along a path, then
   leave it alone again, so the film loops —, a **Relay** — each picture fills
   the page and hands it to the next tile by tile, in a wipe, a spiral, a snake
-  or one of nine patterns chosen between each two, the last back to the first —
+  or one of nine patterns chosen between each two, the last back to the first —,
+  a **Peek** — a grid whose tiles blink near the edge to let the next picture
+  through, as a carousel of slides that each loop as a video of 8 seconds, or as
+  a reel where the tiles end up taking the page —,
   or a **Nest**
   — each picture landing inside the next as the camera pulls back (or dives
   in), on the spot whose colour matches, where you drag it — and turn it, from

@@ -21,6 +21,8 @@ import FrameRateSection from './FrameRateSection';
 import { NestClipSection, NestMotionSection, NestSortSection } from './NestPanels';
 import PictureThumb from './PictureThumb';
 import { PileMotionSection } from './PilePanels';
+import { PeekMotionSection } from './PeekPanels';
+import type { PeekMade } from '../../shared/recap/recap-peek';
 import { RelayPassageSection, RelayTrackSection } from './RelayPanels';
 import { relayAims, relayGrid, relayPassages, relaySpan, withPassage } from '../../shared/recap/recap-relay';
 import { nestDominant, nestHandle } from '../../shared/recap/recap-nest-paint';
@@ -292,7 +294,13 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
     const p = nestPassage(nestPlan(doc.nest, layout, clipLength).pages, layout, doc.nest, j, clipPlayOf(clipLength.play?.(slotId)));
     return { moves: p.to - p.from, nested: p.to - p.from - (p.core.to - p.core.from) };
   };
-  const natural = useMemo(() => naturalLength(doc, layout, clipLength, filledOf(resolved), opener), [doc, layout, resolved, clipLength, opener]);
+  // A Peek writes both its films whatever the stage plays (`recap-peek.ts`): the reel is its video, its loops the carousel's slides.
+  const films = useMemo(() => {
+    if (view.template !== 'peek') return { film };
+    const as = (made: PeekMade) => (film.peek?.made === made ? film : planFilm({ ...view, peek: { ...view.peek, made } }, layout, clipLength, filledOf(resolved), opener));
+    return { film: as('reel'), slides: as('carousel') };
+  }, [film, view, layout, resolved, clipLength, opener]);
+  const natural = useMemo(() => naturalLength(doc.template === 'peek' ? { ...doc, peek: { ...doc.peek, made: 'reel' } } : doc, layout, clipLength, filledOf(resolved), opener), [doc, layout, resolved, clipLength, opener]);
   // The film's clicks (a Défilé's, a Pile's), played live with the stage and mixed into the Reel.
   const ticks = useMemo(() => filmClicks(view, film), [view, film]);
   const ticksRef = useRef(ticks);
@@ -398,8 +406,8 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
     },
     [change, doc.relay.cols, relayPics.length, relayAt, showPassage],
   );
-  /** How long a clip is on the page: from the first tile of it to the last. */
-  const relayClipSeconds = (slotId: string) => Math.max(0.1, (film.pages[0]?.clips.get(slotId) ?? []).reduce((s, w) => s + w.to - w.from, 0));
+  /** How long a Relay's or a Peek's clip is on the page: from the first tile of it to the last. */
+  const tiledClipSeconds = (slotId: string) => Math.max(0.1, (film.pages[pageOfSlot(layout, slotId)]?.clips.get(slotId) ?? []).reduce((s, w) => s + w.to - w.from, 0));
   const relayStill = useCallback((key: string) => pictures.small(key) ?? pictures.still(key), [pictures.small, pictures.still]);
   /**
    * Show a page. Paused, the stage rests on it and Play starts there; playing, the film JUMPS to where the page
@@ -437,6 +445,14 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
     jumpTo.current = null;
     scrubbed.current = false;
     soundRef.current.cue(ticksRef.current, now);
+    // A Peek's carousel: the slide in hand goes round alone, as it will in the post.
+    let slide = pageAt(filmRef.current, now);
+    const spanAt = (t: number): readonly [number, number] => {
+      if (soloRef.current) return soloRef.current;
+      const f = filmRef.current;
+      const p = f.peek?.made === 'carousel' && !inOpener(f, t) ? f.pages[Math.min(slide, f.pages.length - 1)] : null;
+      return p ? [p.start, p.start + p.length - 1e-6] : [0, f.total];
+    };
     const tick = () => {
       const at = performance.now();
       now += (at - last) / 1000;
@@ -445,10 +461,11 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
       if (jumpTo.current !== null) {
         now = Math.max(0, Math.min(jumpTo.current, filmRef.current.total - 0.05));
         jumpTo.current = null;
+        slide = pageAt(filmRef.current, now);
         soundRef.current.cue(ticksRef.current, now);
       }
-      // The film goes round — or the one transition in hand does.
-      const [begin, end] = soloRef.current ?? [0, filmRef.current.total];
+      // The film goes round — or the one transition, the one slide in hand does.
+      const [begin, end] = spanAt(now);
       if (now >= end || now < begin || (soloAgain.current && soloRef.current)) {
         now = begin;
         soundRef.current.cue(ticksRef.current, now);
@@ -810,6 +827,7 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
     resolved,
     layout,
     film,
+    films,
     sources,
     // Made further down, with the export's other doors: read when an agent exports, never during a render.
     stillsIn: (gamut, signal) => stillsInRef.current(gamut, signal),
@@ -1201,12 +1219,12 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
             {doc.template === 'nest' && slot?.picture?.kind === 'video' && (
               <NestClipSection pic={slot.picture} length={clips.lengths.get(slot.picture.key) ?? slot.picture.duration ?? 0} base={doc.nest.hold + doc.nest.move} passage={clipPassage(slot.id)} dive={doc.nest.direction === 'dive'} change={change} />
             )}
-            {doc.template === 'relay' && slot?.picture?.kind === 'video' && (
+            {(doc.template === 'relay' || doc.template === 'peek') && slot?.picture?.kind === 'video' && (
               <NestClipSection
                 pic={slot.picture}
                 length={clips.lengths.get(slot.picture.key) ?? slot.picture.duration ?? 0}
-                base={relayClipSeconds(slot.id)}
-                passage={{ moves: relayClipSeconds(slot.id), nested: 0 }}
+                base={tiledClipSeconds(slot.id)}
+                passage={{ moves: tiledClipSeconds(slot.id), nested: 0 }}
                 dive={false}
                 change={change}
                 timed={false}
@@ -1332,7 +1350,7 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
                 />
                 <RelayPassageSection doc={doc} change={change} pictures={relayPics} hand={{ at: relayAt, solo: Boolean(solo) }} onShow={showPassage} still={relayStill} version={pictures.version} />
               </>
-            ) : doc.template === 'nest' ? <NestMotionSection doc={doc} change={change} /> : doc.template === 'pile' ? <PileMotionSection doc={doc} change={change} pictures={film.pages[0]?.cells.size ?? 0} seconds={film.total} /> : <MotionSection doc={doc} change={change} />}
+            ) : doc.template === 'nest' ? <NestMotionSection doc={doc} change={change} /> : doc.template === 'peek' ? <PeekMotionSection doc={doc} change={change} /> : doc.template === 'pile' ? <PileMotionSection doc={doc} change={change} pictures={film.pages[0]?.cells.size ?? 0} seconds={film.total} /> : <MotionSection doc={doc} change={change} />}
             <FrameRateSection doc={doc} change={change} />
           </>
         );
@@ -1592,7 +1610,7 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
           {panel(tab)}
           {exportSeen.current && (
             <RecapExportPanel
-              ctx={{ doc, film, layout, resolved, sources, aliases, clipSlides, files, original: fetchOriginal, stillOriginal, stillsIn, originals, listen: listenWithFilm }}
+              ctx={{ doc, ...films, layout, resolved, sources, aliases, clipSlides, files, original: fetchOriginal, stillOriginal, stillsIn, originals, listen: listenWithFilm }}
               natural={natural}
               change={change}
               visible={tab === 'export'}

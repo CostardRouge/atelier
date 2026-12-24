@@ -678,7 +678,7 @@ export function layoutRecap(doc: RecapDoc, resolved: ResolvedRecap, today: strin
     pages = wrappedPages(doc, resolved, W, H);
   } else if (doc.template === 'second') {
     pages = secondPages(doc, resolved, W, H);
-  } else if (doc.template === 'nest' || doc.template === 'relay') {
+  } else if (doc.template === 'nest' || doc.template === 'relay' || doc.template === 'peek') {
     pages = nestPages(doc, resolved, W, H);
   } else if (doc.template === 'pile') {
     pages = [pilePage(doc, resolved, W, H)];

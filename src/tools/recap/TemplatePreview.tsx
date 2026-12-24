@@ -39,7 +39,7 @@ export default function TemplatePreview({ template, anchor, height, playing = fa
     const g = canvas.getContext('2d');
     if (!g) return;
     const src = sampleSources();
-    const draw = (t: number) => paintRecap(g, canvas.width, model.doc, model.resolved, model.layout, model.film, src, { t, page: whole ? pageAt(model.film, t) : 0 });
+    const draw = (t: number) => paintRecap(g, canvas.width, model.doc, model.resolved, model.layout, model.film, src, { t, page: whole || model.film.peek ? pageAt(model.film, t) : 0 });
     const end = model.film.pages[0]?.allOn ?? model.film.total;
     if (!playing || prefersReducedMotion()) {
       started.current = null;
@@ -51,8 +51,8 @@ export default function TemplatePreview({ template, anchor, height, playing = fa
     let raf = 0;
     started.current ??= performance.now();
     const t0 = started.current;
-    // A page whose pictures leave plays to its seam, and so does a Relay: half of it would cut it mid-way.
-    const loop = model.film.pages[0]?.leaves || model.film.relay ? model.film.total : whole ? Math.max(end + 1.4, model.film.total) : end + 1.4;
+    // A page whose pictures leave plays to its seam, and so do a Relay and a Peek: half of it would cut it mid-way.
+    const loop = model.film.pages[0]?.leaves || model.film.relay || model.film.peek ? model.film.total : whole ? Math.max(end + 1.4, model.film.total) : end + 1.4;
     const tick = () => {
       const t = ((performance.now() - t0) / 1000) % loop;
       draw(t);

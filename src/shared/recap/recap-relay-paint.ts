@@ -79,7 +79,7 @@ export class RelayPages {
 
 const pages = new WeakMap<object, RelayPages>();
 /** The pages kept beside a canvas: they go with it. */
-function pagesOf(canvas: object): RelayPages {
+export function pagesOf(canvas: object): RelayPages {
   let p = pages.get(canvas);
   if (!p) pages.set(canvas, (p = new RelayPages()));
   return p;

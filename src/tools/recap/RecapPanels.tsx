@@ -61,6 +61,7 @@ import LoopTrimmer from './LoopTrimmer';
 import { NestLayoutSection, type NestPairInHand } from './NestPanels';
 import { RelayLayoutSection } from './RelayPanels';
 import { PileLayoutSection } from './PilePanels';
+import { PeekLayoutSection } from './PeekPanels';
 import { DEFAULT_FRAME, MAX_ROTATE, isDefaultFrame, rotateFrame, type Frame } from '../../shared/recap/recap-frame';
 import { EXIF_LABEL, EXIF_PARTS, type ExifPart } from '../../shared/recap/recap-cellwords';
 import type { Drawable } from '../../shared/recap/recap-paint';
@@ -574,7 +575,7 @@ export function LayoutSection({
           {isListTemplate(doc.template) && <CountRow doc={doc} change={change} />}
         </div>
       </InspectorSection>
-      {doc.template === 'nest' ? <NestLayoutSection doc={doc} change={change} hand={nestHand} /> : doc.template === 'pile' ? <PileLayoutSection doc={doc} change={change} /> : doc.template === 'relay' ? <RelayLayoutSection doc={doc} change={change} /> : <CellsSections doc={doc} change={change} page={page} pages={pages} onPage={onPage} />}
+      {doc.template === 'nest' ? <NestLayoutSection doc={doc} change={change} hand={nestHand} /> : doc.template === 'pile' ? <PileLayoutSection doc={doc} change={change} /> : doc.template === 'relay' ? <RelayLayoutSection doc={doc} change={change} /> : doc.template === 'peek' ? <PeekLayoutSection doc={doc} change={change} /> : <CellsSections doc={doc} change={change} page={page} pages={pages} onPage={onPage} />}
     </>
   );
 }

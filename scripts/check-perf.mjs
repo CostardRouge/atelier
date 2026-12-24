@@ -991,6 +991,23 @@ const SCENARIOS = {
     const clicks = await clickLatency(page, [3, 1, 6, 4].map((i) => page.locator(`[data-joint="${i}"]`)));
     return { play, clicks };
   },
+  /** Recap, a Peek of eight pictures: a carousel slide looping with its Motion tab open, then the reel's tiles taking the page; the slides clicked in turn. */
+  async 'recap-peek'(page, cdp) {
+    const { id } = await seedRecap(page, 8, 'none', null, 'peek');
+    await page.goto(new URL(`#/recap/october-${id.slice(0, 8)}`, BASE).href);
+    await page.waitForTimeout(3000);
+    await page.getByRole('button', { name: 'Motion', exact: true }).click();
+    await page.waitForTimeout(1500);
+    const play = await measure(page, cdp, 'RecapEditor', 4000, () => page.keyboard.press('Space'));
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(400);
+    const clicks = await clickLatency(page, [3, 1, 6, 4].map((i) => page.locator('[data-slide-key]').nth(i)));
+    await page.getByRole('button', { name: 'Layout', exact: true }).click();
+    await page.getByRole('button', { name: 'Reel', exact: true }).click();
+    await page.waitForTimeout(1500);
+    const reel = await measure(page, cdp, 'RecapEditor', 5000, () => page.keyboard.press('Space'));
+    return { play, clicks, reel, checks: [['the reel’s frame p95', reel.p95, BUDGET.p95], ['the reel’s long tasks', reel.longMs, BUDGET.longMs]] };
+  },
   /** Trips, a Reel whose opener is a Virée over the twelve places, playing. */
   async 'trips-viree'(page, cdp) {
     const { trip, postId } = await seedTrip(page, { hook: 'drive' });

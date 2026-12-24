@@ -149,6 +149,23 @@ export function loopingWindow(play: ClipPlay, from: number, to: number, core: { 
   return { from, to, offset: back > 1e-9 ? length - back : 0, rate, hold: true };
 }
 
+/**
+ * The windows of a clip seen at both ends of a film that loops: from `back` to
+ * the film's end, then from its first second to `gone` — one run across the
+ * seam, so the loop never jumps.
+ */
+export function seamWindows(play: ClipPlay, length: number, film: { from: number; gone: number; back: number; to: number }): ClipWindow[] {
+  const { from, gone, back, to } = film;
+  const late = to - back;
+  const w = clipWindow(play, back, back + late + (gone - from), length);
+  const rate = w.fit ? length / (late + gone - from) : (w.rate ?? 1);
+  const offset = w.fit ? 0 : (w.offset ?? 0);
+  return [
+    { from, to: gone, offset: (offset + late * rate) % length, rate, hold: true },
+    { from: back, to, offset, rate, hold: true },
+  ];
+}
+
 const seconds = (s: number) => `${s.toFixed(1)} s`;
 const times = (x: number) => `${x >= 10 ? Math.round(x) : Math.round(x * 10) / 10}×`;
 

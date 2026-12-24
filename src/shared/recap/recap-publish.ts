@@ -325,9 +325,9 @@ export function publicationGroups(publications: readonly Publication[]): Publica
   return [...groups.values()].sort((a, b) => b[0].sentAt - a[0].sentAt);
 }
 
-/** What Recap sends as a recap's default kind: a carousel when it has several slides and no motion of its own to show, else its Reel. */
-export function defaultKind(doc: Pick<RecapDoc, 'template'>, slides: number): PublishKind {
-  if (slides > 1 && (doc.template === 'dump' || doc.template === 'sheets' || doc.template === 'wrapped')) return 'carousel';
+/** What Recap sends as a recap's default kind: a carousel when it has several slides and no motion of its own to show, or was made for one (a Peek), else its Reel. */
+export function defaultKind(doc: Pick<RecapDoc, 'template'> & Partial<Pick<RecapDoc, 'peek'>>, slides: number): PublishKind {
+  if (slides > 1 && (doc.template === 'dump' || doc.template === 'sheets' || doc.template === 'wrapped' || (doc.template === 'peek' && doc.peek?.made === 'carousel'))) return 'carousel';
   return 'reel';
 }
 

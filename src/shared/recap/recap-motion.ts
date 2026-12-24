@@ -8,15 +8,16 @@
  */
 
 import { seededOrder } from './recap-slots';
-import type { CellEntrance, CellOrder, RecapDoc, TitleEntrance } from './recap-doc';
+import { MAX_SLIDES, type CellEntrance, type CellOrder, type RecapDoc, type TitleEntrance } from './recap-doc';
 import type { Box, CellPart, RecapLayout, RecapPage } from './recap-layout';
-import type { OpenerPlan } from './recap-opener-plan';
+import { hasOpenerSlide, type OpenerPlan } from './recap-opener-plan';
 import { beatGrid, onTheBeat } from './recap-beat';
 import { secondPlan } from './recap-second';
 import { nestPlan, withNestClips } from './recap-nest';
 import { PILE_SECONDS, pilePlan } from './recap-pile';
 import { relayPlan, relaySeconds, type RelayTurn } from './recap-relay';
 import { stillAt } from './recap-rate';
+import { peekPlan, peekSeconds, type PeekPlan } from './recap-peek';
 import type { ClipPlay } from './recap-clip-play';
 import { bandSeconds, type BandSpan } from './recap-bands';
 
@@ -42,7 +43,7 @@ export interface PagePlan {
   clips: Map<string, ClipWindow[]>;
   /** When everything is on. */
   allOn: number;
-  /** The page's still is its picture WHOLE, painted at `allOn` exactly, though the film may never show it so (a Relay, `recap-relay.ts`). */
+  /** The page's still is its picture WHOLE, painted at `allOn` exactly, though the film may never show it so (a Relay, `recap-relay.ts`; a Peek's is its carousel slide). */
   whole?: boolean;
   /** A week's bands taking their turns (`recap-bands.ts`). */
   bands?: BandSpan;
@@ -73,6 +74,8 @@ export interface FilmPlan {
   opener?: OpenerPlan | null;
   /** A Relay's passages from picture to picture, one a page, the last back to the first. */
   relay?: RelayTurn[];
+  /** A Peek's pace, and which page each lets through (`recap-peek.ts`). */
+  peek?: PeekPlan;
 }
 
 /**
@@ -262,6 +265,11 @@ export function planFilm(doc: RecapDoc, layout: RecapLayout, clipLength: ClipLen
     const beats = doc.motion.onBeat && s?.beat ? beatGrid(s.beat, s.seconds, (lead + (seconds ?? own)) * 2 + s.beat.period * (12 + layout.pages.length)) : null;
     return { ...relayPlan(doc.relay, layout, clipLength, lead, seconds, beats), lead, opener };
   }
+  // A Peek too: its reel at the length it will have, its carousel a loop a slide whatever the film's length.
+  if (doc.template === 'peek') {
+    const seconds = doc.peek.made === 'reel' ? fittedSeconds(doc, lead, peekSeconds(doc.peek, layout.pages.length)) : null;
+    return { ...peekPlan(doc.peek, layout, clipLength, lead, seconds, MAX_SLIDES - (hasOpenerSlide(doc, opener) ? 1 : 0)), lead, opener };
+  }
   const plan = planBody(doc, layout, clipLength, filled, lead);
   const led: FilmPlan = lead > 0 ? { ...shiftPlan(plan, lead), lead, opener } : { ...plan, lead: 0, opener: null };
   // A Pile has its own rhythm, and its last picture leaves just before the seam: nothing of it moves to a beat.
@@ -312,7 +320,7 @@ function planBody(doc: RecapDoc, layout: RecapLayout, clipLength: ClipLength, fi
 }
 
 /**
- * The length a film timed as a whole is planned at (a Pile, a Relay), its
+ * The length a film timed as a whole is planned at (a Pile, a Relay, a Peek's reel), its
  * opener set aside: the author's, else the sound's whole loops nearest to its
  * `own` — null when neither says.
  */

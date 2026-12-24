@@ -22,6 +22,11 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
   Circle, Diamond, Snake, Blinds, Checker, Noise), where it starts, how long it lasts, whether the next one waits for it
   or chases it, and how a tile arrives. Three ready sequences, *Apply to all*, *Surprise me*, and transitions on the
   beat of your sound. *Layout* sets the columns and the grid's black lines. Clips play while they pass.
+- Recap: a new template, **Peek**. A fine grid lies over each picture, and near its right edge the tiles blink to show the
+  next one, as if it lay behind. *Made for* Carousel, each slide is a video that loops without a jump and announces the
+  next, the last one resting under its grid; *Made for* Reel, the tiles end up taking the whole page, picture after
+  picture, back to the first. *Motion* sets how far the tiles reach, how many at the edge, how long each stays and whether
+  the picture before shows too; *Layout*, the columns and the lines. Clips play in their slide.
 - Recap: *Motion › Frame rate*, for every recap — the film at 24, 15, 10 or 5 images a second for a jerky, hand-made
   feel, and the clips at a rate of their own (a smooth camera over jerky clips, or the reverse). The opener and the end
   card stay smooth; the file stays at 30 or 60 with its images repeated, and a film at 24 is written at 24.

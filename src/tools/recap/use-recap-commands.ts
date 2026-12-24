@@ -28,7 +28,7 @@ import { restAt, type FilmPlan } from '../../shared/recap/recap-motion';
 import { paintRecap, type PaintSources } from '../../shared/recap/recap-paint';
 import { resolveRecap, templateDays, type DeviceAliases, type ResolvedRecap } from '../../shared/recap/recap-slots';
 import { END_CARD_SECONDS } from '../../shared/signature/signature';
-import { carouselMarks, exportClipSlide, exportFilm, exportOpenerSlide, exportPages, renderPostFiles } from './recap-export';
+import { exportCarouselSlides, exportFilm, exportPages, renderPostFiles } from './recap-export';
 import { hasOpenerSlide, shownPictures } from '../../shared/recap/recap-opener-plan';
 import { listTrips } from '../../shared/roadtrip/trip-store';
 import { chooseCarousel, pickChannels, poolList, recapFacts, scheduleTarget } from '../../shared/recap/recap-commands';
@@ -52,6 +52,8 @@ export interface RecapCommandsContext {
   resolved: ResolvedRecap;
   layout: RecapLayout;
   film: FilmPlan;
+  /** What an export writes: the film, and the carousel's slides where they are a plan of their own (`ExportInput.slides`). */
+  films: { film: FilmPlan; slides?: FilmPlan };
   sources: PaintSources;
   /** The stage's stills in another gamut, for an export (`ExportInput.stillsIn`). */
   stillsIn: (gamut: GamutChoice, signal: AbortSignal) => Promise<PaintSources['still']>;
@@ -79,7 +81,7 @@ export function useRecapCommands(ctx: RecapCommandsContext): void {
     const own = templateDays(doc());
     return own.length ? own : shownPictures(c.current.resolved).flatMap((x) => (x.day ? [x.day] : []));
   };
-  const input = () => ({ doc: doc(), resolved: c.current.resolved, layout: c.current.layout, film: c.current.film, stills: c.current.sources.still, stillsIn: c.current.stillsIn, aliases: c.current.aliases, clipSlides: c.current.clipSlides });
+  const input = () => ({ doc: doc(), resolved: c.current.resolved, layout: c.current.layout, film: c.current.films.film, slides: c.current.films.slides, stills: c.current.sources.still, stillsIn: c.current.stillsIn, aliases: c.current.aliases, clipSlides: c.current.clipSlides });
 
   /** The tracks the agent's searches listed, by network and id — what recap.postMusic picks from. */
   const heard = useRef(new Map<string, MusicTrack>());
@@ -273,13 +275,10 @@ export function useRecapCommands(ctx: RecapCommandsContext): void {
         if (p.what === 'video') {
           const r = await exportFilm(input(), () => undefined, signal);
           downloadBlob(r.blob, `${base}.mp4`);
-          return { files: [`${base}.mp4`], seconds: c.current.film.total + (doc().signature.on ? END_CARD_SECONDS : 0), sound: r.silent ? `none: ${r.silent}` : Boolean(doc().sound), missingClips: r.missingClips };
+          return { files: [`${base}.mp4`], seconds: c.current.films.film.total + (doc().signature.on ? END_CARD_SECONDS : 0), sound: r.silent ? `none: ${r.silent}` : Boolean(doc().sound), missingClips: r.missingClips };
         }
-        // The carousel's own slides decide where its signature falls; the stills follow the recap's rule over its pages.
-        const order = carouselSlides(doc(), c.current.resolved, c.current.layout, hasOpenerSlide(doc(), c.current.film.opener));
-        const marks = carouselMarks(doc(), order);
-        const pages = await exportPages(input(), signal, p.what === 'carousel' ? marks.pages : undefined);
         if (p.what !== 'carousel') {
+          const pages = (await exportPages(input(), signal)).filter((b) => b !== null);
           pages.forEach((b, i) => {
             const name = pages.length > 1 ? `${base}-${String(i + 1).padStart(2, '0')}.png` : `${base}.png`;
             downloadBlob(b, name);
@@ -287,22 +286,19 @@ export function useRecapCommands(ctx: RecapCommandsContext): void {
           });
           return { files };
         }
-        // The carousel slide by slide in its order, as the Export tab writes it: the opener's still, the pages, the clips.
-        for (const [i, s] of order.entries()) {
-          const n = String(i + 1).padStart(2, '0');
-          let blob: Blob | null = null;
-          let ext = 'png';
-          if (s.kind === 'page') blob = pages[s.page] ?? null;
-          else if (s.kind === 'opener') blob = await exportOpenerSlide(input(), signal, marks.at(i));
-          else {
-            const key = c.current.resolved.slots.find((x) => x.id === s.slot)?.picture?.key;
-            if (key) blob = await exportClipSlide(input(), key, () => undefined, signal, undefined, marks.at(i), s.key);
-            ext = 'mp4';
-          }
-          if (!blob) continue;
-          downloadBlob(blob, `${base}-${n}.${ext}`);
-          files.push(`${base}-${n}.${ext}`);
-        }
+        // The carousel slide by slide in its order, by the Export tab's own writer.
+        const order = carouselSlides(doc(), c.current.resolved, c.current.layout, hasOpenerSlide(doc(), c.current.film.opener));
+        await exportCarouselSlides(
+          input(),
+          order,
+          ({ at, blob, ext }) => {
+            const name = `${base}-${String(at + 1).padStart(2, '0')}.${ext}`;
+            downloadBlob(blob, name);
+            files.push(name);
+          },
+          () => undefined,
+          signal,
+        );
         return { files };
       },
     },
@@ -561,7 +557,7 @@ export function useRecapCommands(ctx: RecapCommandsContext): void {
           client,
           kind,
           files,
-          seconds: kind === 'carousel' ? null : c.current.film.total,
+          seconds: kind === 'carousel' ? null : c.current.films.film.total,
           destinations: picked.channels.map((channel) => {
             const net = networkOf(channel.identifier)!;
             return { channel, caption: networkCaption(d0, resolved, channel.id, net).text, title: networkTitle(d0, resolved, channel.id, net) || null, music: musicFor(d0.publish, channel.identifier, kind), at: later && !isInstagram(channel.identifier) ? later : target.at };

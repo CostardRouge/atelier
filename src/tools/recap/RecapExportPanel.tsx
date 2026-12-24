@@ -13,7 +13,7 @@ import Button from '../../shared/ui/Button';
 import { InspectorSection, SliderRow, ToggleField } from '../../shared/ui/Inspector';
 import Segmented from '../../shared/ui/Segmented';
 import type { Change } from './RecapPanels';
-import { carouselMarks, exportClipSlide, exportFilm, exportOpenerSlide, exportPages, renderPostFiles, type FilmProgress } from './recap-export';
+import { exportCarouselSlides, exportFilm, exportPages, renderPostFiles, type FilmProgress } from './recap-export';
 import { usePublish } from './PublishSection';
 import { sendAgainAsked } from './publish-where';
 import DeliverBar, { type ExportVerb } from '../../shared/ui/DeliverBar';
@@ -21,9 +21,10 @@ import SignatureLine from '../../shared/signature/SignatureLine';
 import { END_CARD_SECONDS } from '../../shared/signature/signature';
 import { RECAP_SIGNS_AS } from '../../shared/recap/recap-signature';
 import { createPortal } from 'react-dom';
-import type { PublishCheck, PublishKind } from '../../shared/recap/recap-publish';
+import { defaultKind, type PublishCheck, type PublishKind } from '../../shared/recap/recap-publish';
 import { hasOpenerSlide } from '../../shared/recap/recap-opener-plan';
 import { carouselSlides } from '../../shared/recap/recap-layout';
+import { slideIsVideo } from '../../shared/recap/recap-peek';
 import { fileFps } from '../../shared/recap/recap-rate';
 import { QUALITIES, QUALITY_LABEL, deliveryBitrate, deliverySize, sizeText, type Quality, type RecapDelivery } from '../../shared/recap/recap-delivery';
 import { supportsQuantizer } from '../../shared/media/two-pass';
@@ -33,6 +34,8 @@ import { pictureMaterial } from '../../shared/recap/recap-raw';
 export interface ExportContext {
   doc: RecapDoc;
   film: FilmPlan;
+  /** The carousel's own plan, where it is not the film's (`ExportInput.slides`). */
+  slides?: FilmPlan;
   layout: RecapLayout;
   resolved: ResolvedRecap;
   sources: PaintSources;
@@ -377,13 +380,14 @@ export default function RecapExportPanel({
   const sensorShown = resolved.slots.some((s) => s.picture && pictureMaterial(s.picture, doc) === 'sensor');
   const wide = sensorShown && doc.delivery.space === 'p3' ? ' · P3' : '';
   const pace = useMemo(() => paceOf(film, layout, filled), [film, layout, filled]);
-  const input = () => ({ doc, resolved, layout, film, stills: ctx.sources.still, aliases: ctx.aliases, clipSlides, original: ctx.original, stillOriginal: ctx.stillOriginal, stillsIn: ctx.stillsIn });
+  const input = () => ({ doc, resolved, layout, film, slides: ctx.slides, stills: ctx.sources.still, aliases: ctx.aliases, clipSlides, original: ctx.original, stillOriginal: ctx.stillOriginal, stillsIn: ctx.stillsIn });
   const report = (task: ReturnType<typeof startTask>) => (p: FilmProgress) => {
     setProgress((cur) => (cur ? { ...cur, p } : cur));
     task.update({ progress: p.ratio, detail: p.ratio === null ? STAGE_WORDS[p.stage].toLowerCase() : `${Math.round(p.ratio * 100)} %` });
   };
   const order = carouselSlides(doc, resolved, layout, hasOpenerSlide(doc, film.opener));
-  const clips = order.flatMap((s) => (s.kind === 'clip' ? [s] : []));
+  const moving = order.map((s) => slideIsVideo(s, layout, resolved, ctx.slides ?? film));
+  const videos = moving.filter(Boolean).length;
   const slides = order.length;
 
   const run = async (label: string, job: (signal: AbortSignal, task: ReturnType<typeof startTask>) => Promise<string>) => {
@@ -422,7 +426,7 @@ export default function RecapExportPanel({
 
   const exportStills = () =>
     run('stills', async (signal) => {
-      const pages = await exportPages(input(), signal);
+      const pages = (await exportPages(input(), signal)).filter((b) => b !== null);
       for (let i = 0; i < pages.length; i++) {
         downloadBlob(pages[i], pages.length > 1 ? `${base}-${pad(i + 1)}.png` : `${base}.png`);
         if (i < pages.length - 1) await wait(350);
@@ -432,35 +436,22 @@ export default function RecapExportPanel({
 
   const exportCarousel = () =>
     run('carousel', async (signal, task) => {
-      // Slide by slide in the carousel's order: a page as a PNG, a clip as its own MP4 — the file's number is its place.
-      const marks = carouselMarks(doc, order);
-      const pages = await exportPages(input(), signal, marks.pages);
+      // Slide by slide in the carousel's order — the file's number is its place.
       let made = 0;
-      for (const [i, s] of order.entries()) {
-        if (signal.aborted) break;
-        if (s.kind === 'page') {
-          const blob = pages[s.page];
-          if (blob) {
-            downloadBlob(blob, `${base}-${pad(i + 1)}.png`);
-            made += 1;
-          }
-        } else if (s.kind === 'opener') {
-          const blob = await exportOpenerSlide(input(), signal, marks.at(i));
-          if (blob) {
-            downloadBlob(blob, `${base}-${pad(i + 1)}.png`);
-            made += 1;
-          }
-        } else {
-          const key = resolved.slots.find((x) => x.id === s.slot)?.picture?.key;
-          if (!key) continue;
-          task.update({ detail: `clip slide ${i + 1}`, progress: null });
-          const blob = await exportClipSlide(input(), key, (ratio) => report(task)({ stage: 'encoding', ratio }), signal, { n: i + 1, of: order.length }, marks.at(i), s.key);
-          if (!blob) continue;
-          downloadBlob(blob, `${base}-${pad(i + 1)}.mp4`);
+      await exportCarouselSlides(
+        input(),
+        order,
+        async ({ at, blob, ext }) => {
+          downloadBlob(blob, `${base}-${pad(at + 1)}.${ext}`);
           made += 1;
-        }
-        await wait(350);
-      }
+          await wait(350);
+        },
+        (at, ratio, encoding) => {
+          if (encoding) report(task)({ stage: 'encoding', ratio: ratio === null ? null : (at + ratio) / order.length });
+          else task.update({ detail: `slide ${at + 1} of ${order.length}` });
+        },
+        signal,
+      );
       return `${made} slides written, in their order — post them as one carousel.`;
     });
 
@@ -473,7 +464,7 @@ export default function RecapExportPanel({
     resolved,
     change,
     slides,
-    media: order.map((s) => (s.kind === 'clip' ? 'video' : 'picture')),
+    media: moving.map((v) => (v ? 'video' : 'picture')),
     seconds: filmSeconds,
     cuts: film.pages.map((pg) => pg.start),
     onWithFilm: ctx.listen,
@@ -491,8 +482,8 @@ export default function RecapExportPanel({
     setChoice(next);
     writeFoot(doc.id, next);
   };
-  const saveOk = (k: SaveKind) => (k === 'video' ? canEncode !== false : k === 'carousel' ? slides > 1 && (clips.length === 0 || canEncode !== false) : true);
-  const savePreferred: SaveKind = choice.save ?? (slides > 1 && (doc.template === 'dump' || doc.template === 'sheets' || doc.template === 'wrapped') ? 'carousel' : 'video');
+  const saveOk = (k: SaveKind) => (k === 'video' ? canEncode !== false : k === 'carousel' ? slides > 1 && (videos === 0 || canEncode !== false) : true);
+  const savePreferred: SaveKind = choice.save ?? (defaultKind(doc, slides) === 'carousel' ? 'carousel' : 'video');
   const save: SaveKind = saveOk(savePreferred) ? savePreferred : saveOk('video') ? 'video' : 'stills';
   // His pick (lab 13, Q2): with a Postiz ready the foot opens on Publish, then keeps his last choice.
   const mode: FootMode = publish.verbs.ready ? (choice.mode ?? 'publish') : 'save';
@@ -505,7 +496,7 @@ export default function RecapExportPanel({
   const SAVE: Record<SaveKind, { label: string; hint: string; run: () => void }> = {
     video: { label: `Export video · ${filmSeconds.toFixed(1)} s`, hint: `${W} × ${H} · ${fps} fps · about ${sizeText(deliverySize({ quality: doc.delivery.quality, fps }, W, H, filmSeconds, Boolean(doc.sound)))}${doc.signature.on ? ` · end card +${END_CARD_SECONDS} s` : ''}`, run: () => void exportVideo() },
     stills: { label: pages > 1 ? `Export ${pages} stills` : 'Export the still', hint: `${pages} PNG · ${W} × ${H}, each page as it rests`, run: () => void exportStills() },
-    carousel: { label: `Export the carousel · ${slides}`, hint: `${slides} slides in the strip's order${clips.length ? `, ${clips.length} as video` : ''}, numbered`, run: () => void exportCarousel() },
+    carousel: { label: `Export the carousel · ${slides}`, hint: `${slides} slides in the strip's order${videos ? `, ${videos} as video` : ''}, numbered`, run: () => void exportCarousel() },
   };
   const saveVerbs: ExportVerb[] = (['video', 'stills', 'carousel'] as const).filter(saveOk).map((k) => ({ id: k, ...SAVE[k] }));
   const pv = publish.verbs;
@@ -572,7 +563,7 @@ export default function RecapExportPanel({
                 options={[
                   { id: 'video', label: 'Video', title: 'The recap as it plays, its sound under it', disabled: canEncode === false ? 'This browser cannot encode H.264 video' : false },
                   { id: 'stills', label: pages > 1 ? `Stills · ${pages}` : 'Still', title: 'Each page as it rests, everything on, as PNG' },
-                  { id: 'carousel', label: `Carousel · ${slides}`, title: 'Every slide in the strip’s order — the pages as PNG, each clip as its own video slide', disabled: slides < 2 ? 'One slide: the still is the carousel' : clips.length > 0 && canEncode === false ? 'Its clips need a video encoder' : false },
+                  { id: 'carousel', label: `Carousel · ${slides}`, title: 'Every slide in the strip’s order — the pages as PNG, what moves as a video slide', disabled: slides < 2 ? 'One slide: the still is the carousel' : videos > 0 && canEncode === false ? 'Its slides that move need a video encoder' : false },
                 ]}
               />
               <p className="m-0 font-mono text-2xs text-muted tabular-nums">

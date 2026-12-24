@@ -18,7 +18,7 @@
 
 import { mulberry32 } from '../lib/prng';
 import { BAR, upTo } from './recap-beat';
-import { clipPlayOf, clipWindow } from './recap-clip-play';
+import { clipPlayOf, clipWindow, seamWindows } from './recap-clip-play';
 import type { ClipLength, ClipWindow, FilmPlan, PagePlan } from './recap-motion';
 import type { RecapLayout } from './recap-layout';
 
@@ -404,16 +404,8 @@ export function relayPlan(relay: RecapRelay, layout: RecapLayout, clipLength: Cl
       clips.set(id, [clipWindow(play, i ? turns[i - 1].at : lead, gone, length)]);
       return;
     }
-    // The first picture comes back at the end: one run of its clip across the seam, so the loop never jumps.
-    const back = turns[n - 1].at;
-    const late = total - back;
-    const w = clipWindow(play, back, back + late + (gone - lead), length);
-    const rate = w.fit ? length / (late + gone - lead) : (w.rate ?? 1);
-    const offset = w.fit ? 0 : (w.offset ?? 0);
-    clips.set(id, [
-      { from: lead, to: gone, offset: (offset + late * rate) % length, rate, hold: true },
-      { from: back, to: total, offset, rate, hold: true },
-    ]);
+    // The first picture comes back at the end.
+    clips.set(id, seamWindows(play, length, { from: lead, gone, back: turns[n - 1].at, to: total }));
   });
   const pages = layout.pages.map((page, i): PagePlan => {
     const start = i ? turns[i - 1].at : lead;
