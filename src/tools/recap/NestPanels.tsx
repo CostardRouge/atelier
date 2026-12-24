@@ -370,9 +370,9 @@ export function NestSortSection({
  * (`recap-clip-play.ts`). ONE choice of three replaces a play/pause switch, a speed and a length set apart; the
  * line under it says what the choice comes to. *On screen* is the clip's own passage — the Nest's until touched.
  */
-export function NestClipSection({ pic, length, base, change }: { pic: RecapPicture; length: number; /** The Nest's own time on screen for a picture: its hold and its move. */ base: number; change: Change }) {
+export function NestClipSection({ pic, length, base, change, timed = true }: { pic: RecapPicture; length: number; /** The template's own time on screen for this picture: in a Nest, its hold and its move. */ base: number; change: Change; /** Its time on screen may be its own; in a Relay the transitions on either side make it. */ timed?: boolean }) {
   const play = clipPlayOf(pic.play);
-  const onScreen = play.onScreen ?? base;
+  const onScreen = (timed ? play.onScreen : null) ?? base;
   const set = (patch: Partial<ClipPlay>) => change((d) => withPicture(d, pic.key, { play: storedClipPlay({ ...play, ...patch }) }));
   const span = excerptSpan(play, onScreen, length);
   const known = length > 0;
@@ -407,7 +407,7 @@ export function NestClipSection({ pic, length, base, change }: { pic: RecapPictu
                   // The band's place is where the excerpt starts; its length, the clip's time on screen at this speed.
                   const out = loop.loopOut ?? length;
                   const on = Math.min(ON_SCREEN_RANGE[1], Math.max(ON_SCREEN_RANGE[0], (out - loop.loopIn) / play.speed));
-                  set({ start: Math.round(loop.loopIn * 10) / 10, ...(Math.abs(on - onScreen) > 0.05 ? { onScreen: Math.round(on * 10) / 10 } : {}) });
+                  set({ start: Math.round(loop.loopIn * 10) / 10, ...(timed && Math.abs(on - onScreen) > 0.05 ? { onScreen: Math.round(on * 10) / 10 } : {}) });
                 }}
               />
             )}
@@ -418,7 +418,7 @@ export function NestClipSection({ pic, length, base, change }: { pic: RecapPictu
         <p className="m-0 rounded-control bg-accent-wash px-2.5 py-1.5 font-mono text-2xs tabular-nums text-ink" role="status">
           {describeClipPlay(play, onScreen, length)}
         </p>
-        <SliderRow
+        {timed && <SliderRow
           label="On screen"
           value={onScreen}
           min={ON_SCREEN_RANGE[0]}
@@ -427,7 +427,7 @@ export function NestClipSection({ pic, length, base, change }: { pic: RecapPictu
           reset={base}
           format={(v) => (play.onScreen === null ? `${v.toFixed(1)} s · the Nest’s` : seconds(v))}
           onChange={(v) => set({ onScreen: Math.abs(v - base) < 0.05 ? null : v })}
-        />
+        />}
       </div>
     </InspectorSection>
   );

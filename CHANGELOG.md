@@ -16,6 +16,12 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
   pick the pictures and their order. *Layout* sets their size, how many end large, the path (Snake, Rows, Spiral,
   Chance) and whether they pass over the title or under it; *Motion* sets the length, how much it slows down, how many
   stay on screen, how they leave and arrive, and a click on each one.
+- Recap: a new template, **Relay**. Each picture fills the page and hands it to the next one tile by tile, the last back
+  to the first, so the video loops. *Motion* shows your pictures in a row with a transition between each two: click one
+  to see it alone, over and over, and choose among nine patterns drawn on your own two pictures (Wipe, Chevron, Spiral,
+  Circle, Diamond, Snake, Blinds, Checker, Noise), where it starts, how long it lasts, whether the next one waits for it
+  or chases it, and how a tile arrives. Three ready sequences, *Apply to all*, *Surprise me*, and transitions on the
+  beat of your sound. *Layout* sets the columns and the grid's black lines. Clips play while they pass.
 
 ### Changed
 

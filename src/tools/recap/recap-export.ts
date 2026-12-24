@@ -219,8 +219,8 @@ const frame = (c: ExportClip): Drawable => ({ image: c.video, width: c.video.vid
 
 /** The keys of the clips a film plays: the cells' clips and the looping background. */
 function filmClipKeys(input: ExportInput): string[] {
-  // A Nest plays its clips by their own settings (`recap-clip-play.ts`), whatever the other templates' `videos` says.
-  const plays = input.doc.template === 'nest' || input.doc.motion.videos !== 'poster';
+  // A Nest and a Relay play their clips by their own settings (`recap-clip-play.ts`), whatever the other templates' `videos` says.
+  const plays = input.doc.template === 'nest' || input.doc.template === 'relay' || input.doc.motion.videos !== 'poster';
   const keys = input.resolved.slots.flatMap((s) => (s.picture?.kind === 'video' && plays ? [s.picture.key] : []));
   if (input.doc.background.kind === 'video' && input.doc.background.video) keys.push(input.doc.background.video);
   return [...new Set(keys)];

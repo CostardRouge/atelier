@@ -28,6 +28,7 @@ import { readOpener, type RecapOpener } from './recap-opener';
 import { readPlaces, type RecapPlaces } from './recap-places';
 import { readNest, type RecapNest } from './recap-nest';
 import { readPile, type RecapPile } from './recap-pile';
+import { readRelay, type RecapRelay } from './recap-relay';
 import { readPublish, type RecapPublish } from './recap-publish';
 import { readBeat, type RecapBeat } from './recap-beat';
 import { BAND_HOLD, BAND_MOTIONS, type BandMotion } from './recap-bands';
@@ -49,12 +50,12 @@ export const MAX_SLIDES = 20;
 export const MIN_LENGTH = 3;
 export const MAX_LENGTH = 90;
 
-export type RecapTemplate = 'month' | 'onThisDay' | 'week' | 'grid' | 'single' | 'dump' | 'sheets' | 'wrapped' | 'second' | 'nest' | 'pile';
-export const TEMPLATES: readonly RecapTemplate[] = ['month', 'onThisDay', 'week', 'grid', 'single', 'dump', 'sheets', 'wrapped', 'second', 'nest', 'pile'];
+export type RecapTemplate = 'month' | 'onThisDay' | 'week' | 'grid' | 'single' | 'dump' | 'sheets' | 'wrapped' | 'second' | 'nest' | 'pile' | 'relay';
+export const TEMPLATES: readonly RecapTemplate[] = ['month', 'onThisDay', 'week', 'grid', 'single', 'dump', 'sheets', 'wrapped', 'second', 'nest', 'pile', 'relay'];
 /** The templates about a PERIOD (two clicks: its first day, its last), not a month, a week or a day. */
-export const PERIOD_TEMPLATES: readonly RecapTemplate[] = ['grid', 'single', 'dump', 'sheets', 'wrapped', 'second', 'nest', 'pile'];
-/** The templates that ARE a list of pictures — a dump's slides, a sheet's length, a nest's chain, a pile: their carousel is their pictures. */
-export const LIST_TEMPLATES: readonly RecapTemplate[] = ['dump', 'sheets', 'nest', 'pile'];
+export const PERIOD_TEMPLATES: readonly RecapTemplate[] = ['grid', 'single', 'dump', 'sheets', 'wrapped', 'second', 'nest', 'pile', 'relay'];
+/** The templates that ARE a list of pictures — a dump's slides, a sheet's length, a nest's chain, a pile, a relay: their carousel is their pictures. */
+export const LIST_TEMPLATES: readonly RecapTemplate[] = ['dump', 'sheets', 'nest', 'pile', 'relay'];
 export const isListTemplate = (template: RecapTemplate) => LIST_TEMPLATES.includes(template);
 
 export type RecapFormat = 'story' | 'portrait' | 'square';
@@ -343,6 +344,8 @@ export interface RecapDoc {
   nest: RecapNest;
   /** A Pile's path, rhythm and title (`recap-pile.ts`); kept, unused, by every other template. */
   pile: RecapPile;
+  /** A Relay's grid and its passages from picture to picture (`recap-relay.ts`); kept, unused, by every other template. */
+  relay: RecapRelay;
   /** Whether its exports are signed «Made with Atelier · Recap», in which corner, on which slides (`shared/signature/`). */
   signature: DocSignature;
   /** Its post: the caption, its approval, what was sent to Postiz (`recap-publish.ts`). */
@@ -559,6 +562,20 @@ export const RECIPES: Record<RecapTemplate, Recipe> = {
     clipSlides: false,
     count: 40,
     selection: 'hand',
+  },
+  relay: {
+    label: 'Relay',
+    rule: 'Each picture hands the page to the next, tile by tile',
+    format: 'portrait',
+    heading: '{period}',
+    subheading: '',
+    background: 'ink',
+    cells: { number: false, gap: 0, radius: 0, shadow: 0 },
+    motion: { title: 'none', entrance: 'none', order: 'inOrder', stagger: 0 },
+    font: 'sans',
+    count: 8,
+    selection: 'hand',
+    titleOff: true,
   },
 };
 
@@ -858,6 +875,7 @@ export function readRecapDoc(raw: unknown, sourceIdFallback: string, now: number
     places: readPlaces(r.places),
     nest: readNest(r.nest),
     pile: readPile(r.pile),
+    relay: readRelay(r.relay),
     signature: readDocSignature(r.signature),
     publish: readPublish(r.publish),
     createdAt,

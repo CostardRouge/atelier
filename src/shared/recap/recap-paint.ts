@@ -20,6 +20,8 @@ import { sheetView, type SheetDecorItem } from './recap-sheet';
 import { pushIn } from './recap-second';
 import { paintNest } from './recap-nest-paint';
 import { paintPile } from './recap-pile-paint';
+import { relayGrid } from './recap-relay';
+import { linesAlpha, paintRelayLines, paintRelayTiles, type RelayPicture } from './recap-relay-paint';
 import { bandsAt } from './recap-bands';
 import { DEFAULT_EXIF_PARTS, JOIN, arrangeBits, cellDate, exifBits, fitText } from './recap-cellwords';
 import { docOn, inFamily } from './recap-scope';
@@ -928,6 +930,11 @@ export function paintRecap(
     g.restore();
     return;
   }
+  if (doc.template === 'relay') {
+    drawRelay(g, doc, resolved, layout, film, src, opts, page, plan, k);
+    g.restore();
+    return;
+  }
   background(g, doc, resolved, page.width, page.height, t, src);
   if (doc.template === 'pile') {
     drawPile(g, doc, resolved, page, plan, t, src, k);
@@ -960,6 +967,65 @@ function drawPile(g: Ctx2D, doc: RecapDoc, resolved: ResolvedRecap, page: RecapP
   });
   paintPile(g, page, plan, items, doc.pile.entrance, t, k);
   if (!page.wordsUnder) words();
+}
+
+/** A picture over the whole box, or the page's ground while it is not in hand. */
+export function coverPage(g: Ctx2D, d: Drawable | null, w: number, h: number, frame: Frame | undefined): void {
+  if (!d || d.width <= 0 || d.height <= 0) {
+    g.fillStyle = INK;
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = PLACEHOLDER_DARK;
+    g.fillRect(0, 0, w, h);
+    return;
+  }
+  drawCover(g, d, { x: 0, y: 0, w, h }, frame);
+}
+
+/**
+ * A Relay at `opts.t` (`recap-relay-paint.ts`): the tiles of the pictures
+ * passing — or, at rest on a page, its picture whole, as its still shows it.
+ */
+function drawRelay(g: Ctx2D, doc: RecapDoc, resolved: ResolvedRecap, layout: RecapLayout, film: FilmPlan, src: PaintSources, opts: PaintOptions, page: RecapPage, plan: PagePlan, k: number): void {
+  const { t } = opts;
+  const turns = film.relay ?? [];
+  const grid = relayGrid(doc.relay.cols, page.width, page.height);
+  const slots = new Map(resolved.slots.map((s) => [s.id, s]));
+  const pictureOf = (i: number): RelayPicture => {
+    const at = layout.pages[i];
+    const id = at.parts.find((p) => p.kind === 'cell')?.id;
+    const pic = id ? (slots.get(id)?.picture ?? null) : null;
+    const texts = at.parts.filter((p): p is TextPart => p.kind === 'text');
+    let live: Drawable | null = null;
+    if (id && pic?.kind === 'video' && src.clip) {
+      const own = clipTime(plan.clips.get(id), pic.duration ?? 0, t);
+      if (own !== null) live = src.clip(pic.key, own);
+    }
+    return {
+      key: at.key,
+      drawable: live ?? (pic ? src.still(pic.key) : null),
+      frame: pic?.frame,
+      live: Boolean(live),
+      words: texts.length ? (on) => texts.forEach((p) => drawText(on, doc, p, film.pages[i], t, false, true)) : undefined,
+    };
+  };
+  // The page at rest: nothing is under way there but on the film's own clock.
+  if (!turns.length || (!opts.pan && t === plan.allOn)) {
+    const whole = pictureOf(layout.pages.indexOf(page));
+    coverPage(g, whole.drawable, page.width, page.height, whole.frame);
+    whole.words?.(g);
+    paintRelayLines(g, grid, doc.relay.line === 'always' ? doc.relay.dark / 100 : 0);
+    return;
+  }
+  const n = layout.pages.length;
+  const seen = new Map<number, RelayPicture>();
+  const picture = (i: number) => {
+    const at = i % n;
+    let p = seen.get(at);
+    if (!p) seen.set(at, (p = pictureOf(at)));
+    return p;
+  };
+  paintRelayTiles(g, { turns, grid, picture }, t, k, coverPage);
+  paintRelayLines(g, grid, linesAlpha(doc.relay, turns, t, film.total - (film.lead ?? 0)));
 }
 
 /** One page's decor, cells and words, `dx` along — clipped to the page, so a slice of a Sheet draws its own half only. */

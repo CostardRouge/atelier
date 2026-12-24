@@ -678,7 +678,7 @@ export function layoutRecap(doc: RecapDoc, resolved: ResolvedRecap, today: strin
     pages = wrappedPages(doc, resolved, W, H);
   } else if (doc.template === 'second') {
     pages = secondPages(doc, resolved, W, H);
-  } else if (doc.template === 'nest') {
+  } else if (doc.template === 'nest' || doc.template === 'relay') {
     pages = nestPages(doc, resolved, W, H);
   } else if (doc.template === 'pile') {
     pages = [pilePage(doc, resolved, W, H)];
@@ -746,7 +746,8 @@ function secondPages(doc: RecapDoc, resolved: ResolvedRecap, W: number, H: numbe
  * A Nest (`recap-nest.ts`): a page per picture in its order, the picture edge
  * to edge — the page is where the camera HOLDS it, the one before already
  * inside it; the painter draws the chain, never the cell alone. The title,
- * when shown, low over the first.
+ * when shown, low over the first. A Relay's pages are the same: a picture
+ * edge to edge each, its painter cutting them into tiles.
  */
 function nestPages(doc: RecapDoc, resolved: ResolvedRecap, W: number, H: number): RecapPage[] {
   const { bottom } = insets(doc.format, H);

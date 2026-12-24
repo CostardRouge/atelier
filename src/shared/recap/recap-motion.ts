@@ -15,6 +15,7 @@ import { beatGrid, onTheBeat } from './recap-beat';
 import { secondPlan } from './recap-second';
 import { nestPlan } from './recap-nest';
 import { PILE_SECONDS, pilePlan } from './recap-pile';
+import { relayPlan, relaySeconds, type RelayTurn } from './recap-relay';
 import type { ClipPlay } from './recap-clip-play';
 import { bandSeconds, type BandSpan } from './recap-bands';
 
@@ -40,6 +41,8 @@ export interface PagePlan {
   clips: Map<string, ClipWindow[]>;
   /** When everything is on. */
   allOn: number;
+  /** The page's still is its picture WHOLE, painted at `allOn` exactly, though the film may never show it so (a Relay, `recap-relay.ts`). */
+  whole?: boolean;
   /** A week's bands taking their turns (`recap-bands.ts`). */
   bands?: BandSpan;
 }
@@ -67,14 +70,17 @@ export interface FilmPlan {
   /** The opener's seconds before the first page (`recap-opener.ts`); every page is shifted by it. */
   lead?: number;
   opener?: OpenerPlan | null;
+  /** A Relay's passages from picture to picture, one a page, the last back to the first. */
+  relay?: RelayTurn[];
 }
 
 /**
  * The moment a page is shown at REST — the stage paused, a still, a poster:
  * everything on, `after` seconds later. A page whose pictures leave rests on
- * the instant the last one landed, before the first goes.
+ * the instant the last one landed, before the first goes; one kept whole, on
+ * that instant itself.
  */
-export const restAt = (plan: PagePlan | undefined, after = 0.05): number => (plan ? plan.allOn + (plan.leaves ? 0.001 : after) : after);
+export const restAt = (plan: PagePlan | undefined, after = 0.05): number => (plan ? plan.allOn + (plan.whole ? 0 : plan.leaves ? 0.001 : after) : after);
 
 export const HEADING_AT = 0.25;
 export const HEADING_DUR = 0.8;
@@ -247,6 +253,14 @@ function scalePlan(plan: FilmPlan, k: number): FilmPlan {
  */
 export function planFilm(doc: RecapDoc, layout: RecapLayout, clipLength: ClipLength = () => null, filled: Filled = () => true, opener: OpenerPlan | null = null): FilmPlan {
   const lead = opener ? Math.max(0, opener.seconds) : 0;
+  // A Relay's passages are planned at the length they will have, each on its beat: nothing is stretched or moved after.
+  if (doc.template === 'relay') {
+    const own = relaySeconds(doc.relay, layout);
+    const seconds = fittedSeconds(doc, lead, own);
+    const s = doc.sound;
+    const beats = doc.motion.onBeat && s?.beat ? beatGrid(s.beat, s.seconds, (lead + (seconds ?? own)) * 2 + s.beat.period * (12 + layout.pages.length)) : null;
+    return { ...relayPlan(doc.relay, layout, clipLength, lead, seconds, beats), lead, opener };
+  }
   const plan = planBody(doc, layout, clipLength, filled, lead);
   const led: FilmPlan = lead > 0 ? { ...shiftPlan(plan, lead), lead, opener } : { ...plan, lead: 0, opener: null };
   // A Pile has its own rhythm, and its last picture leaves just before the seam: nothing of it moves to a beat.
@@ -261,7 +275,7 @@ export function planFilm(doc: RecapDoc, layout: RecapLayout, clipLength: ClipLen
 /** The recap's own pages, `lead` seconds short of the author's length (the opener counts in it), or fitted to the sound's loops with the opener. */
 function planBody(doc: RecapDoc, layout: RecapLayout, clipLength: ClipLength, filled: Filled, lead: number): FilmPlan {
   // A Pile is timed in shares of its length: it is planned at the length it will have, never stretched after.
-  if (doc.template === 'pile') return pilePlan(doc.pile, layout, pileSeconds(doc, lead));
+  if (doc.template === 'pile') return pilePlan(doc.pile, layout, fittedSeconds(doc, lead, PILE_SECONDS) ?? PILE_SECONDS);
   const planPages = pagesPlanner(doc);
   const natural = planPages(doc, layout, clipLength, filled);
   if (doc.length !== null && doc.length > 0) {
@@ -296,15 +310,19 @@ function planBody(doc: RecapDoc, layout: RecapLayout, clipLength: ClipLength, fi
   return { pages, total };
 }
 
-/** How long a Pile lasts: the author's length, else the sound's whole loops, else the reel's — the opener set aside. */
-function pileSeconds(doc: RecapDoc, lead: number): number {
+/**
+ * The length a film timed as a whole is planned at (a Pile, a Relay), its
+ * opener set aside: the author's, else the sound's whole loops nearest to its
+ * `own` — null when neither says.
+ */
+function fittedSeconds(doc: RecapDoc, lead: number, own: number): number | null {
   if (doc.length !== null && doc.length > 0) return Math.max(1, doc.length - lead);
   const s = doc.sound;
-  if (!s?.fit || s.seconds < 0.5) return PILE_SECONDS;
-  const whole = PILE_SECONDS + lead;
+  if (!s?.fit || s.seconds < 0.5) return null;
+  const whole = own + lead;
   let fitted = Math.max(1, Math.round(whole / s.seconds)) * s.seconds;
   while (fitted < whole * 0.6) fitted += s.seconds;
-  return fitted <= whole * 2 ? fitted - lead : PILE_SECONDS;
+  return fitted <= whole * 2 ? fitted - lead : null;
 }
 
 const shiftSpan = (s: Span, d: number): Span => ({ at: s.at + d, dur: s.dur });

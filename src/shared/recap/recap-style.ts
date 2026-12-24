@@ -42,6 +42,8 @@ export interface RecapStyle {
   nest?: Omit<RecapDoc['nest'], 'hand'>;
   /** A Pile's path and rhythm — never its shuffle: each recap's pictures fall their own way. */
   pile?: Omit<RecapDoc['pile'], 'seed'>;
+  /** A Relay's grid and passages, those set by hand too: they belong to their place in the film, not to its pictures. */
+  relay?: RecapDoc['relay'];
 }
 
 export const styleKey = (template: RecapTemplate) => `style:${template}`;
@@ -75,6 +77,7 @@ export function styleOf(doc: RecapDoc): RecapStyle {
     places: doc.places,
     nest: nestStyle(doc.nest),
     pile: pileStyle(doc.pile),
+    relay: doc.relay,
   };
 }
 
@@ -132,6 +135,7 @@ export function withStyle(doc: RecapDoc, style: unknown, now: number = Date.now(
     ...(s.places !== undefined ? { places: s.places } : {}),
     ...(s.nest !== undefined ? { nest: { ...s.nest, hand: doc.nest.hand } } : {}),
     ...(s.pile !== undefined ? { pile: { ...s.pile, seed: doc.pile.seed } } : {}),
+    ...(s.relay !== undefined ? { relay: s.relay } : {}),
   };
   const read = readRecapDoc(merged, doc.sourceId, now);
   if (!read) return doc;

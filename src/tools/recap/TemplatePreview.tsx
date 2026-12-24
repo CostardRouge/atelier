@@ -43,14 +43,16 @@ export default function TemplatePreview({ template, anchor, height, playing = fa
     const end = model.film.pages[0]?.allOn ?? model.film.total;
     if (!playing || prefersReducedMotion()) {
       started.current = null;
-      draw(restAt(model.film.pages[0], 0.5));
+      // A Relay at rest is one picture: its card shows two of them passing, the spiral half way.
+      const passing = model.film.relay?.[3];
+      draw(passing ? (passing.at + passing.end) / 2 : restAt(model.film.pages[0], 0.5));
       return;
     }
     let raf = 0;
     started.current ??= performance.now();
     const t0 = started.current;
-    // A page whose pictures leave plays to its seam: half of it would cut the pile mid-way.
-    const loop = model.film.pages[0]?.leaves ? model.film.total : whole ? Math.max(end + 1.4, model.film.total) : end + 1.4;
+    // A page whose pictures leave plays to its seam, and so does a Relay: half of it would cut it mid-way.
+    const loop = model.film.pages[0]?.leaves || model.film.relay ? model.film.total : whole ? Math.max(end + 1.4, model.film.total) : end + 1.4;
     const tick = () => {
       const t = ((performance.now() - t0) / 1000) % loop;
       draw(t);

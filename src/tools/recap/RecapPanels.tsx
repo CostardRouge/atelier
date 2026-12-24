@@ -59,6 +59,7 @@ import PicturePlace from './PicturePlace';
 import type { PlaceFacts } from '../../shared/recap/recap-places';
 import LoopTrimmer from './LoopTrimmer';
 import { NestLayoutSection, type NestPairInHand } from './NestPanels';
+import { RelayLayoutSection } from './RelayPanels';
 import { PileLayoutSection } from './PilePanels';
 import { DEFAULT_FRAME, MAX_ROTATE, isDefaultFrame, rotateFrame, type Frame } from '../../shared/recap/recap-frame';
 import { EXIF_LABEL, EXIF_PARTS, type ExifPart } from '../../shared/recap/recap-cellwords';
@@ -573,7 +574,7 @@ export function LayoutSection({
           {isListTemplate(doc.template) && <CountRow doc={doc} change={change} />}
         </div>
       </InspectorSection>
-      {doc.template === 'nest' ? <NestLayoutSection doc={doc} change={change} hand={nestHand} /> : doc.template === 'pile' ? <PileLayoutSection doc={doc} change={change} /> : <CellsSections doc={doc} change={change} page={page} pages={pages} onPage={onPage} />}
+      {doc.template === 'nest' ? <NestLayoutSection doc={doc} change={change} hand={nestHand} /> : doc.template === 'pile' ? <PileLayoutSection doc={doc} change={change} /> : doc.template === 'relay' ? <RelayLayoutSection doc={doc} change={change} /> : <CellsSections doc={doc} change={change} page={page} pages={pages} onPage={onPage} />}
     </>
   );
 }
@@ -774,7 +775,7 @@ export function CountRow({ doc, change, label = 'Pictures' }: { doc: RecapDoc; c
  * was found when the sound was added; a sound kept before that is measured
  * when the switch is first turned on.
  */
-function OnBeatField({ doc, change }: { doc: RecapDoc; change: Change }) {
+export function OnBeatField({ doc, change, says = 'the pages change on a beat, the pictures enter on the beat, the film ends on a bar.' }: { doc: RecapDoc; change: Change; /** What lands on it, for this template. */ says?: string }) {
   const [busy, setBusy] = useState(false);
   const s = doc.sound;
   const on = doc.motion.onBeat;
@@ -789,7 +790,7 @@ function OnBeatField({ doc, change }: { doc: RecapDoc; change: Change }) {
     setBusy(false);
     change((d) => withRecap(d, { motion: { ...d.motion, onBeat: true }, ...(d.sound ? { sound: { ...d.sound, beat } } : {}) }));
   };
-  const note = !s ? 'Add a sound (Background › Sound) to cut on its beat.' : busy ? 'Listening for its beat…' : s.beat === null ? 'No steady beat in this sound: the film keeps its own time.' : s.beat ? `♩ ${bpmOf(s.beat)} — the pages change on a beat, the pictures enter on the beat, the film ends on a bar.` : null;
+  const note = !s ? 'Add a sound (Background › Sound) to cut on its beat.' : busy ? 'Listening for its beat…' : s.beat === null ? 'No steady beat in this sound: the film keeps its own time.' : s.beat ? `♩ ${bpmOf(s.beat)} — ${says}` : null;
   return (
     <div className="flex flex-col gap-1">
       <ToggleField checked={on && Boolean(s)} onChange={(v) => void turn(v)} label="Cuts on the beat">
