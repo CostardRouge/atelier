@@ -251,7 +251,15 @@ function Gallery({ passage, grid, at, pictures, still, version, onPick, ratio }:
     if (g) paintRelayTiles(g, { turns: scene.turns.get(kind)!, grid, picture: (i) => scene.two[i] }, t ?? 0.25 + len * 0.45, 1, coverPage, scene.held);
   };
   useEffect(() => {
-    for (const kind of RELAY_KINDS) if (!live.current.includes(kind) || prefersReducedMotion()) draw.current(kind, null);
+    // Those at rest are drawn two a frame, after the click that changed them has shown on the stage.
+    const still = RELAY_KINDS.filter((kind) => !live.current.includes(kind) || prefersReducedMotion());
+    let raf = 0;
+    const next = () => {
+      for (const kind of still.splice(0, 2)) draw.current(kind, null);
+      if (still.length) raf = requestAnimationFrame(next);
+    };
+    raf = requestAnimationFrame(next);
+    return () => cancelAnimationFrame(raf);
   }, [scene, height, hover]);
   useEffect(() => {
     if (prefersReducedMotion()) return;
