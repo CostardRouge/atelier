@@ -18,6 +18,7 @@
 
 import { framedDraw, type Frame } from './recap-frame';
 import type { Gamut } from '../colour/gamut';
+import { fileFps, type FilmRate } from './recap-rate';
 
 export type Quality = 'standard' | 'high' | 'max';
 export const QUALITIES: readonly Quality[] = ['standard', 'high', 'max'];
@@ -87,9 +88,9 @@ export function publishDelivery(d: RecapDelivery): RecapDelivery {
   return { ...d, fps: 30, quality: d.quality === 'max' ? 'high' : d.quality };
 }
 
-/** What `publishDelivery` lowered, in words — null when his setting already fits. */
-export function publishLowered(d: Pick<RecapDelivery, 'quality' | 'fps'>): string | null {
-  const bits = [d.quality === 'max' ? 'Maximum → High' : null, d.fps === 60 ? '60 → 30 fps' : null].filter(Boolean);
+/** What `publishDelivery` lowered, in words — null when his setting already fits. A film at 24 is written at 24 either way. */
+export function publishLowered(d: Pick<RecapDelivery, 'quality' | 'fps'>, film: FilmRate = 0): string | null {
+  const bits = [d.quality === 'max' ? 'Maximum → High' : null, fileFps(d.fps, { fps: film }) === 60 ? '60 → 30 fps' : null].filter(Boolean);
   return bits.length ? bits.join(', ') : null;
 }
 
@@ -98,13 +99,13 @@ export function publishLowered(d: Pick<RecapDelivery, 'quality' | 'fps'>): strin
  * figure scaled by the pixels, and by the frame rate to the power ¾ — twice
  * the frames do not need twice the bits, each differs less from the last.
  */
-export function deliveryBitrate(d: Pick<RecapDelivery, 'quality' | 'fps'>, w: number, h: number): number {
+export function deliveryBitrate(d: { quality: Quality; fps: number }, w: number, h: number): number {
   const pixels = (w * h) / (1080 * 1920);
   return Math.round(QUALITY_MBPS[d.quality] * 1e6 * pixels * Math.pow(d.fps / 30, 0.75));
 }
 
 /** The file's rough size in bytes: the video at its target and an audio track at ~160 kb/s. */
-export function deliverySize(d: Pick<RecapDelivery, 'quality' | 'fps'>, w: number, h: number, seconds: number, sound: boolean): number {
+export function deliverySize(d: { quality: Quality; fps: number }, w: number, h: number, seconds: number, sound: boolean): number {
   return Math.round(((deliveryBitrate(d, w, h) + (sound ? 160_000 : 0)) * seconds) / 8);
 }
 

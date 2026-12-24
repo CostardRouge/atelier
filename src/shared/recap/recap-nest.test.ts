@@ -30,6 +30,8 @@ import {
   type NestState,
 } from './recap-nest';
 import type { RecapLayout } from './recap-layout';
+import { DEFAULT_CLIP_PLAY } from './recap-clip-play';
+import { clipRate, clipTime } from './recap-motion';
 
 const W = 1080;
 const H = 1920;
@@ -183,12 +185,12 @@ describe('the time', () => {
   });
 
   it('plans a page per picture, the move after the hold; once, the last page only holds', () => {
-    const plan = nestPlan({ hold: 0.25, move: 0.85, loop: false }, layoutOf(3));
+    const plan = nestPlan({ hold: 0.25, move: 0.85, loop: false, direction: 'pull' }, layoutOf(3));
     expect(plan.pages.map((p) => p.start)).toEqual([0, 1.1, 2.2]);
     expect(plan.pages[0].cells.get('n:0')).toEqual({ at: 0.25, dur: 0.85 });
     expect(plan.pages[2].cells.get('n:2')).toEqual({ at: 2.2, dur: 0 });
     close(plan.total, 2.7);
-    const looped = nestPlan({ hold: 0.25, move: 0.85, loop: true }, layoutOf(3));
+    const looped = nestPlan({ hold: 0.25, move: 0.85, loop: true, direction: 'pull' }, layoutOf(3));
     close(looped.total, 3.3);
     const mid = nestAt(looped, layoutOf(3), 1.1 + 0.25 + 0.425);
     expect(mid.p).toBe(1);
@@ -199,9 +201,9 @@ describe('the time', () => {
   it('gives a clip its own time on screen and one window every page carries', () => {
     // The second of three pictures is a ten-second clip asked on screen for three seconds, whole.
     const length = Object.assign((slot: string) => (slot === 'n:1' ? 10 : null), {
-      play: (slot: string) => (slot === 'n:1' ? { mode: 'whole' as const, speed: 1, start: 0, frame: 0, onScreen: 3 } : null),
+      play: (slot: string) => (slot === 'n:1' ? { ...DEFAULT_CLIP_PLAY, mode: 'whole' as const, onScreen: 3 } : null),
     });
-    const plan = nestPlan({ hold: 0.25, move: 0.85, loop: true }, layoutOf(3), length);
+    const plan = nestPlan({ hold: 0.25, move: 0.85, loop: true, direction: 'pull' }, layoutOf(3), length);
     // Its page is three seconds: the Nest's move at its end, the rest held; the others keep the Nest's length.
     expect(plan.pages.map((p) => +p.start.toFixed(2))).toEqual([0, 1.1, 4.1]);
     close(plan.pages[1].length, 3);
@@ -211,11 +213,59 @@ describe('the time', () => {
     for (const page of plan.pages) expect(page.clips.get('n:1')).toEqual([{ from: 1.1, to: 4.1, fit: true, hold: true }]);
     expect(plan.pages[0].clips.has('n:0')).toBe(false);
     // Untouched, a clip takes the Nest's own time and plays from its start at 1×.
-    const plain = nestPlan({ hold: 0.25, move: 0.85, loop: true }, layoutOf(3), (slot) => (slot === 'n:1' ? 10 : null));
+    const plain = nestPlan({ hold: 0.25, move: 0.85, loop: true, direction: 'pull' }, layoutOf(3), (slot) => (slot === 'n:1' ? 10 : null));
     expect(plain.pages.map((p) => +p.start.toFixed(2))).toEqual([0, 1.1, 2.2]);
     expect(plain.pages[0].clips.get('n:1')).toEqual([{ from: 1.1, to: 2.2, offset: 0, rate: 1, hold: true }]);
+  });
+
+  const clipAt = (page: number, play: object, len = 10) => Object.assign((slot: string) => (slot === `n:${page}` ? len : null), { play: (slot: string) => (slot === `n:${page}` ? { ...DEFAULT_CLIP_PLAY, ...play } : null) });
+  const nest = { hold: 0.25, move: 0.75, loop: false, direction: 'pull' as 'pull' | 'dive' };
+  const passage = (n: typeof nest, page: number, play: object, pages = 4) => {
+    const w = nestPlan(n, layoutOf(pages), clipAt(page, play)).pages[0].clips.get(`n:${page}`)!;
+    return w.map((x) => [+x.from.toFixed(3), +x.to.toFixed(3)]);
+  };
+
+  it('moves a clip while it is uncovered, shrinking, and nested one level deep', () => {
+    expect(passage(nest, 1, {})).toEqual([[1, 2]]);
+    expect(passage(nest, 1, { revealed: true })).toEqual([[0.25, 2]]);
+    expect(passage(nest, 1, { shrinking: false })).toEqual([[1, 1.25]]);
+    expect(passage(nest, 1, { revealed: true, nested: true })).toEqual([[0.25, 3]]);
+    // The first picture of a Nest that does not loop is uncovered by nothing; the last is nested in nothing.
+    expect(passage(nest, 0, { revealed: true })).toEqual([[0, 1]]);
+    expect(passage(nest, 3, { nested: true })).toEqual([[3, 3.5]]);
+  });
+
+  it('diving in, a clip is nested before its page and grows into it', () => {
+    const dive = { ...nest, direction: 'dive' as 'pull' | 'dive' };
+    expect(passage(dive, 2, { nested: true })).toEqual([[0.25, 3]]);
+    expect(passage(dive, 1, { nested: true })).toEqual([[0, 2]]);
+  });
+
+  it('runs a clip across the seam of a loop without a jump', () => {
+    const loop = { ...nest, loop: true };
+    // Uncovered by the last picture's move, then on screen from the film's first second: laid at both ends.
+    expect(passage(loop, 0, { revealed: true })).toEqual([[3.25, 5], [-0.75, 1]]);
+    expect(passage(loop, 3, { nested: true })).toEqual([[3, 5], [-1, 1]]);
+    const w = nestPlan(loop, layoutOf(4), clipAt(0, { revealed: true })).pages[0].clips.get('n:0')!;
+    expect(clipTime(w, 10, 0)!).toBeCloseTo(clipTime(w, 10, 4 - 1e-6)!, 4);
+    // Between its two turns it holds the image it stopped on.
+    expect(clipTime(w, 10, 2)!).toBeCloseTo(1.75 - 1 / 30, 6);
+    expect(clipRate(w, 10, 2)).toBe(0);
+  });
+
+  it('loops a whole clip as an inset at the pace of its passage', () => {
+    // Ten seconds over its own second, then on inside the next picture: from its start again, no jump.
+    const w = nestPlan(nest, layoutOf(4), clipAt(1, { mode: 'whole', nested: true })).pages[0].clips.get('n:1')!;
+    expect(clipTime(w, 10, 1.5)!).toBeCloseTo(5, 6);
+    expect(clipTime(w, 10, 2.25)!).toBeCloseTo(2.5, 6);
+    // Diving in, it reaches its first image as it starts to grow.
+    const d = nestPlan({ ...nest, direction: 'dive' }, layoutOf(4), clipAt(2, { mode: 'whole', nested: true })).pages[0].clips.get('n:2')!;
+    expect(clipTime(d, 10, 1.25)!).toBeCloseTo(0, 6);
+  });
+
+  it('keeps a clip’s time to the move that shows it', () => {
     // A time on screen shorter than the move: the move takes it whole.
-    const short = nestPlan({ hold: 0.25, move: 0.85, loop: true }, layoutOf(3), Object.assign((slot: string) => (slot === 'n:1' ? 10 : null), { play: () => ({ mode: 'still' as const, speed: 1, start: 0, frame: 2, onScreen: 0.6 }) }));
+    const short = nestPlan({ hold: 0.25, move: 0.85, loop: true, direction: 'pull' }, layoutOf(3), Object.assign((slot: string) => (slot === 'n:1' ? 10 : null), { play: () => ({ ...DEFAULT_CLIP_PLAY, mode: 'still' as const, frame: 2, onScreen: 0.6 }) }));
     expect(short.pages[1].cells.get('n:1')).toEqual({ at: 1.1, dur: 0.6 });
   });
 });

@@ -41,6 +41,7 @@ import {
   type NestState,
   type Sim,
 } from './recap-nest';
+import { holdsSharp } from './recap-rate';
 import { edgeGeometry, edgeMorph, edgePolygon, fillEdgeMask, type EdgeGeometry, type EdgeSettings } from './recap-nest-edge';
 
 const GROUND = '#100f0d';
@@ -55,14 +56,15 @@ const BORDERS = { white: '#ffffff', black: '#111111', paper: '#f4f0e7' } as cons
  */
 const BLUR_FRAMES = { still: 4, file: 8 } as const;
 
-/** The playing stage's trail: the last frame laid, at which film time, on which canvas size. */
-let trail: { t: number; w: number; h: number } | null = null;
+/** The playing stage's trail: the last frame laid, at which film time and weight, on which canvas size. */
+let trail: { t: number; a: number; w: number; h: number } | null = null;
 
 /**
  * The motion blur while the stage plays, at the cost of one render: the frame is
  * laid over the frames before it at weight `a`, an exponential shutter whose mean
  * delay (`dt (1 − a) / a`) is a box shutter's (`shut / 2`) — so `a = 2dt / (2dt + shut)`.
- * A jump (a seek, a loop, a dropped second) or a still camera starts it again sharp.
+ * A jump (a seek, a loop, a dropped second) or a still camera starts it again sharp;
+ * the same moment painted again (a clip running faster than a held film) keeps its weight.
  */
 function playTrail(g: Ctx2D, base: Matrix, sc: Scene, st: NestState | null, t: number, shut: number, moving: boolean): void {
   const cw = g.canvas.width;
@@ -75,7 +77,7 @@ function playTrail(g: Ctx2D, base: Matrix, sc: Scene, st: NestState | null, t: n
     return;
   }
   const dt = trail && trail.w === cw && trail.h === ch ? t - trail.t : -1;
-  const a = dt > 0 && dt < 0.25 ? Math.min(1, (2 * dt) / (2 * dt + shut)) : 1;
+  const a = dt === 0 && trail ? trail.a : dt > 0 && dt < 0.25 ? Math.min(1, (2 * dt) / (2 * dt + shut)) : 1;
   tmp.g.setTransform(1, 0, 0, 1, 0, 0);
   tmp.g.globalAlpha = 1;
   render(tmp.g, base, sc, st);
@@ -83,7 +85,7 @@ function playTrail(g: Ctx2D, base: Matrix, sc: Scene, st: NestState | null, t: n
   acc.g.globalAlpha = a;
   acc.g.drawImage(tmp.canvas, 0, 0);
   acc.g.globalAlpha = 1;
-  trail = { t, w: cw, h: ch };
+  trail = { t, a, w: cw, h: ch };
   g.save();
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.globalAlpha = 1;
@@ -536,19 +538,20 @@ function clipFrames(resolved: ResolvedRecap, film: FilmPlan, src: PaintSources, 
 }
 
 /**
- * Paint a Nest at film time `t` on `g`, whose transform maps the 1080-wide
+ * Paint a Nest at film time `t` (its clips read at `clipT`, `recap-rate.ts`) on `g`, whose transform maps the 1080-wide
  * page to its pixels. Returns the page the camera is on, for the words.
  */
-export function paintNest(g: Ctx2D, doc: RecapDoc, resolved: ResolvedRecap, layout: RecapLayout, film: FilmPlan, src: PaintSources, t: number, stage: boolean, playing: boolean): number {
+export function paintNest(g: Ctx2D, doc: RecapDoc, resolved: ResolvedRecap, layout: RecapLayout, film: FilmPlan, src: PaintSources, t: number, stage: boolean, playing: boolean, clipT: number = t): number {
   const base = baseOf(g);
   const px = Math.hypot(base[0], base[1]);
   const sc = sceneOf(doc, layout, resolved, src, px);
   if (!sc) return 0;
   const n = sc.Q.length;
   const page = nestAt(film, layout, t).p;
-  sc.frames = clipFrames(resolved, film, src, page, t);
+  sc.frames = clipFrames(resolved, film, src, page, clipT);
   const st = stateAt(doc, layout, film, n, t);
-  const shut = doc.nest.blur / 100 / 30;
+  // Held images are sharp: no shutter at 15 a second and below.
+  const shut = holdsSharp(doc.motion.fps) ? 0 : doc.nest.blur / 100 / 30;
   const before = shut > 0 && st ? stateAt(doc, layout, film, n, t - shut) : null;
   const moving = Boolean(st && before && (st.k !== before.k || Math.abs(st.e - before.e) > 1e-4));
   if (stage && playing) {

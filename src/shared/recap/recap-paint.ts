@@ -48,6 +48,8 @@ export interface PaintSources {
 export interface PaintOptions {
   /** The film's time, seconds. */
   t: number;
+  /** The time its clips are read at, where they change at a rate of their own (`recap-rate.ts`); `t` when absent. */
+  clipT?: number;
   /** The page drawn. */
   page: number;
   aliases?: DeviceAliases;
@@ -573,7 +575,8 @@ function drawCell(
   const span = plan.cells.get(part.id);
   const look = cellLook(doc.motion.entrance, span, t);
   const windows = plan.clips.get(part.id);
-  const playing = pic?.kind === 'video' ? clipTime(windows, pic.duration ?? 0, t) : null;
+  // Drawn at the film's own moment, its clip is read at the clips'; drawn at another (a Sheet's slide already laid), at that one.
+  const playing = pic?.kind === 'video' ? clipTime(windows, pic.duration ?? 0, t === opts.t ? (opts.clipT ?? t) : t) : null;
   let box = part.box;
   if (doc.motion.videos === 'zoom' && windows?.length) {
     for (const w of windows) box = zoomedBox(box, W, H, w, t);
@@ -915,14 +918,14 @@ export function paintRecap(
   if (doc.template === 'nest') {
     // A Nest is its chain under the camera (`recap-nest-paint.ts`), then the words of the page it is on.
     // The stage's `pan` is the film playing: the motion blur waits for rest there (`recap-nest-paint.ts`).
-    const on = paintNest(g, doc, resolved, layout, film, src, t, Boolean(opts.editing), Boolean(opts.editing && opts.pan));
+    const on = paintNest(g, doc, resolved, layout, film, src, t, Boolean(opts.editing), Boolean(opts.editing && opts.pan), opts.clipT ?? t);
     const words = layout.pages[on];
     const wordsPlan = film.pages[on];
     if (words && wordsPlan) for (const p of words.parts) if (p.kind === 'text') drawText(g, doc, p, wordsPlan, t, false, true);
     g.restore();
     return;
   }
-  background(g, doc, resolved, page.width, page.height, t, src);
+  background(g, doc, resolved, page.width, page.height, opts.clipT ?? t, src);
   const light = isLightGround(doc);
   if (doc.template === 'sheets' && opts.pan && layout.pages.length > 1) {
     // The Reel of a Sheet: the camera between two slides, each drawn at its place and clipped to itself, so a picture

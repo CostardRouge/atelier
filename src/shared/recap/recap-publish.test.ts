@@ -102,7 +102,7 @@ describe('a recap’s post', () => {
   });
 
   it('says before sending what the file is and what is worth a look', () => {
-    const file = { size: '1080 × 1920', mbps: 16, lowered: 'Maximum → High', slides: 6 };
+    const file = { size: '1080 × 1920', fps: 30, mbps: 16, lowered: 'Maximum → High', slides: 6 };
     const fine = publishChecks({ kind: 'reel', file, going: [{ label: 'Instagram', sounds: true }], unread: 0 });
     expect(fine).toEqual([{ level: 'ok', short: 'safe file', text: 'Safe file · 1080 × 1920 · 30 fps · 16 Mb/s · AAC 128 kb/s (Maximum → High for publishing)' }]);
     const look = publishChecks({ kind: 'reel', file, going: [{ label: 'Instagram', sounds: true }, { label: 'YouTube', sounds: false }, { label: 'Bluesky', sounds: false }], unread: 2 });

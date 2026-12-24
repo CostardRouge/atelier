@@ -13,7 +13,7 @@ import type { Box, CellPart, RecapLayout, RecapPage } from './recap-layout';
 import type { OpenerPlan } from './recap-opener-plan';
 import { beatGrid, onTheBeat } from './recap-beat';
 import { secondPlan } from './recap-second';
-import { nestPlan } from './recap-nest';
+import { nestPlan, withNestClips } from './recap-nest';
 import type { ClipPlay } from './recap-clip-play';
 import { bandSeconds, type BandSpan } from './recap-bands';
 
@@ -241,9 +241,9 @@ export function planFilm(doc: RecapDoc, layout: RecapLayout, clipLength: ClipLen
   const led: FilmPlan = lead > 0 ? { ...shiftPlan(plan, lead), lead, opener } : { ...plan, lead: 0, opener: null };
   // On the beat (`recap-beat.ts`): the cuts and entrances land on the sound's beats, the end on a bar.
   const beat = doc.motion.onBeat ? doc.sound?.beat : null;
-  if (!beat || !doc.sound) return led;
-  const grid = beatGrid(beat, doc.sound.seconds, led.total + beat.period * 12 + 1);
-  return onTheBeat(led, grid, doc.length);
+  const timed = !beat || !doc.sound ? led : onTheBeat(led, beatGrid(beat, doc.sound.seconds, led.total + beat.period * 12 + 1), doc.length);
+  // A Nest's clip moves over its neighbours' pages too: its windows are read off the pages as they ended up.
+  return doc.template === 'nest' ? withNestClips(timed, doc.nest, layout, clipLength) : timed;
 }
 
 /** The recap's own pages, `lead` seconds short of the author's length (the opener counts in it), or fitted to the sound's loops with the opener. */
@@ -429,10 +429,13 @@ export function zoomedBox(box: Box, pageW: number, pageH: number, window: { from
 export function clipTime(windows: readonly ClipWindow[] | undefined, length: number, t: number): number | null {
   if (!windows?.length || length <= 0) return null;
   for (const w of windows) if (t >= w.from && t < w.to) return ownTime(w, length, t);
-  // A window that holds answers outside itself too: its first frame before, its last after.
-  const h = windows.find((w) => w.hold);
-  if (!h) return null;
-  if (t < h.from) return ownTime(h, length, h.from);
+  // A window that holds answers outside itself too: the last one over leaves its last frame, else the first one waits on its first.
+  let h: ClipWindow | null = null;
+  for (const w of windows) if (w.hold && t >= w.to && (!h || w.to > h.to)) h = w;
+  if (!h) {
+    for (const w of windows) if (w.hold && (!h || w.from < h.from)) h = w;
+    return h ? ownTime(h, length, h.from) : null;
+  }
   // Its end, never wrapped back to the start: a clip stretched to its window stops on its last frame.
   const span = h.to - h.from;
   const end = h.fit ? length : (h.offset ?? 0) + span * (h.rate ?? 1);

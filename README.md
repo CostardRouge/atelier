@@ -38,9 +38,13 @@ Today it ships fourteen tools, converging into a few editors:
   picture around it (the shape settles while the camera pulls back). A clip in a Nest plays:
   selected, its slide offers **This clip** — *Whole clip* (stretched into its
   time on screen, the speed said), *Excerpt* (a part dragged on its filmstrip,
-  at 0.5×, 1× or 2×) or *Still* (one frame) — and its own *On screen* time; it
-  waits on its first frame before its page and stops on its last after, silent
-  like every recap clip; *Sort
+  at 0.5×, 1× or 2×) or *Still* (one frame) — and its own *On screen* time.
+  *Plays while* says when it moves — as it is *Revealed*, *Held*, *Shrinking*, or
+  still running once *Nested* in the next picture, where it loops one level deep —
+  and it holds its first or last image the rest of the time, silent
+  like every recap clip. *Motion › Frame rate*, on every recap, brings the film down
+  to 24, 15, 10 or 5 images a second, and the clips to a rate of their own (the file
+  stays at 30 or 60, its images repeated; only a film at 24 is written at 24); *Sort
   by colour* proposes an order in which each picture is close in colour to its
   neighbour — yours beside it, a strength, nothing moved until *Apply*. The recap
   fills itself from your Winnow (or your files) — or takes exactly the pictures

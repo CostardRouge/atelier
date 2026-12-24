@@ -16,6 +16,23 @@ import {
 const pic = (key: string, day: string, extra: Partial<RecapPicture> = {}): RecapPicture => ({ key, origin: 'local', name: key, kind: 'photo', day, ...extra });
 
 describe('recap document', () => {
+  it('has a clip that joins a Nest play from its reveal, and leaves the ones it holds alone', () => {
+    const clip = (key: string) => pic(key, '2026-10-02', { kind: 'video', duration: 8 });
+    const old = readRecapDoc({ ...createRecapDoc('nest', 'local', { now: 1000 }), pictures: [clip('old.mp4')] }, 'local')!;
+    const nest = withPictures(old, [clip('old.mp4'), clip('new.mp4'), pic('a.jpg', '2026-10-02')]);
+    expect(nest.pictures.map((p) => p.play?.revealed)).toEqual([undefined, true, undefined]);
+    expect(readRecapDoc(JSON.parse(JSON.stringify(nest)), 'local')!.pictures[1].play).toEqual(nest.pictures[1].play);
+    expect(withPictures(createRecapDoc('month', 'local', { now: 1000 }), [clip('new.mp4')]).pictures[0].play).toBeUndefined();
+  });
+
+  it('moves at every frame unless its rates say so', () => {
+    const doc = createRecapDoc('nest', 'local', { now: 1000 });
+    expect(doc.motion).toMatchObject({ fps: 0, clipFps: 'same' });
+    const read = (motion: object) => readRecapDoc({ ...doc, motion: { ...doc.motion, ...motion } }, 'local')!.motion;
+    expect(read({ fps: 10, clipFps: 5 })).toMatchObject({ fps: 10, clipFps: 5 });
+    expect(read({ fps: 12, clipFps: '5' })).toMatchObject({ fps: 0, clipFps: 'same' });
+  });
+
   it('starts from its template’s recipe', () => {
     const doc = createRecapDoc('month', 'local', { anchor: '2026-10-14', now: 1000 });
     expect(doc.anchor).toBe('2026-10-01');
