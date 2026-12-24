@@ -12,6 +12,8 @@ Recap's template `relay` (2026-12-24, lab https://claude.ai/artifact/WRSi32v5n52
 
 **Clips**: every page carries every clip's windows (two or three pictures share a page), each from its passage in to its passage out. The first picture has TWO windows, start and end of the film, whose offsets make one run across the seam. The clip's own settings are Nest's (`NestClipSection timed={false}`): its time on screen is the transitions'.
 
+**A clip's length comes from its stored `duration`** on the painter's side (`clipTime(windows, pic.duration ?? 0, t)`), and 0 means a poster, silently. `clipMeta` read it after `video.load()` had emptied the element, so every clip added from a FILE was stored at 0 and never played, in any template; found here (2026-12-24). **How to apply**: read a media element's figures before releasing it.
+
 **Drawing**: every picture covers the page, so a tile is a copy from one place to the SAME place. Each picture is laid once at the canvas's size (`RelayPages`, four held per canvas), a frame copies runs of tiles. A copy is laid again when its drawable, its frame or its words change, always for a playing clip. Edges fall on whole device pixels, or a seam shows.
 
 **One transition looped alone**: `relayHand` in the editor, `relaySpan` for its bounds; the tick loops the span in place of the film. Left by another tab, the strip, the scrubber or a sequence. For a spiral, a circle or a diamond the stage's click aims (`onAim`) instead of selecting — only while it loops alone, or the pictures could not be selected any more from Motion.

@@ -927,9 +927,18 @@ export function withRecap(doc: RecapDoc, patch: Partial<RecapDoc>, now: number =
 /** Pictures added to the pool — the ones already there are kept as they are. */
 export function withPictures(doc: RecapDoc, added: readonly RecapPicture[], now: number = Date.now()): RecapDoc {
   const keys = new Set(doc.pictures.map((p) => p.key));
+  // A clip stored without its length (every one added from a file before 2026-12-24) takes it when it is added again.
+  const read = new Map(added.filter((p) => p.kind === 'video' && p.duration).map((p) => [p.key, p]));
+  let healed = false;
+  const kept = doc.pictures.map((p) => {
+    const again = p.kind === 'video' && !p.duration ? read.get(p.key) : undefined;
+    if (!again) return p;
+    healed = true;
+    return { ...p, duration: again.duration, width: again.width, height: again.height };
+  });
   const fresh = added.filter((p) => !keys.has(p.key) && (keys.add(p.key), true));
-  if (!fresh.length) return doc;
-  return withRecap(doc, { pictures: [...doc.pictures, ...fresh].slice(0, MAX_RECAP_PICTURES) }, now);
+  if (!fresh.length && !healed) return doc;
+  return withRecap(doc, { pictures: [...kept, ...fresh].slice(0, MAX_RECAP_PICTURES) }, now);
 }
 
 /**

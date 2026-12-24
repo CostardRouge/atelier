@@ -173,7 +173,11 @@ function clipMeta(file: Blob): Promise<{ duration: number; width: number; height
       v.load();
       fn();
     };
-    v.onloadedmetadata = () => done(() => resolve({ duration: Number.isFinite(v.duration) ? v.duration : 0, width: v.videoWidth, height: v.videoHeight }));
+    v.onloadedmetadata = () => {
+      // Read before `done`: its `load()` empties the element, and a length read after it is always none.
+      const meta = { duration: Number.isFinite(v.duration) ? v.duration : 0, width: v.videoWidth, height: v.videoHeight };
+      done(() => resolve(meta));
+    };
     v.onerror = () => done(() => reject(new Error('This browser cannot read this clip.')));
     v.src = url;
   });
