@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { RecapDoc } from '../../shared/recap/recap-doc';
 import type { CarouselSlide, RecapLayout } from '../../shared/recap/recap-layout';
-import type { FilmPlan } from '../../shared/recap/recap-motion';
+import { restAt, type FilmPlan } from '../../shared/recap/recap-motion';
 import { drawCover, paintRecap, type PaintSources } from '../../shared/recap/recap-paint';
 import { paintOpener } from '../../shared/recap/recap-opener-paint';
 import { openerRest } from '../../shared/recap/recap-opener-plan';
@@ -91,7 +91,7 @@ export default function SlideStrip({
       if (!g) return;
       g.setTransform(1, 0, 0, 1, 0, 0);
       if (s.kind === 'page') {
-        paintRecap(g, c.width, doc, resolved, layout, film, sources, { t: (film.pages[s.page]?.allOn ?? 0) + 0.05, page: s.page, aliases, clipSlides });
+        paintRecap(g, c.width, doc, resolved, layout, film, sources, { t: restAt(film.pages[s.page]), page: s.page, aliases, clipSlides });
       } else if (s.kind === 'opener') {
         // Its last frame, as the carousel's first slide shows it.
         if (film.opener) paintOpener(g, c.width, doc, layout, film.opener, sources, openerRest(film.opener));

@@ -205,6 +205,8 @@ export function rolesOf(template: string, highlights = false): TextRole[] {
   if (template === 'month') return [...base, 'weekdays', 'dayNumber', ...flow, 'cellWords'];
   if (template === 'week') return [...base, 'dayNumber', ...flow, 'labels', 'cellWords'];
   if (template === 'onThisDay') return [...base, 'labels', ...flow, 'cellWords'];
+  // A Pile's pictures carry no words.
+  if (template === 'pile') return base;
   if (template === 'single') return [...base, ...flow, 'cellWords'];
   return [...base, 'dayNumber', ...flow, 'cellWords'];
 }

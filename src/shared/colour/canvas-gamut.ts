@@ -28,3 +28,9 @@ export function context2dIn<C extends Canvas>(canvas: C, gamut: GamutChoice, set
 export function canvasKey(gamut: GamutChoice): string {
   return canvasColorSpace(gamut);
 }
+
+/** The space a 2D context draws in: a page kept beside a canvas takes it, or a wide picture is clipped on the way through. */
+export function spaceOf(g: object): PredefinedColorSpace {
+  const read = (g as { getContextAttributes?: () => { colorSpace?: PredefinedColorSpace } | null }).getContextAttributes;
+  return (typeof read === 'function' ? read.call(g)?.colorSpace : undefined) ?? 'srgb';
+}

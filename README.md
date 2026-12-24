@@ -30,7 +30,9 @@ Today it ships fourteen tools, converging into a few editors:
   like the others'.
 - **Recap** *(work in progress)* — turn your pictures into recaps to post: a
   month as a calendar of its days, the same day a year, a month and a week ago,
-  a week, a grid, a single picture, a photo dump over a carousel, or a **Nest**
+  a week, a grid, a single picture, a photo dump over a carousel, a **Pile**
+  — the pictures land one after the other over the title, along a path, then
+  leave it alone again, so the film loops — or a **Nest**
   — each picture landing inside the next as the camera pulls back (or dives
   in), on the spot whose colour matches, where you drag it — and turn it, from
   the knob above its outline or *Rotation* (the pull-back then spirals) — or by

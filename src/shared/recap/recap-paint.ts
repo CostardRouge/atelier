@@ -19,10 +19,12 @@ import { framedDraw, type Frame } from './recap-frame';
 import { sheetView, type SheetDecorItem } from './recap-sheet';
 import { pushIn } from './recap-second';
 import { paintNest } from './recap-nest-paint';
+import { paintPile } from './recap-pile-paint';
 import { bandsAt } from './recap-bands';
 import { DEFAULT_EXIF_PARTS, JOIN, arrangeBits, cellDate, exifBits, fitText } from './recap-cellwords';
 import { docOn, inFamily } from './recap-scope';
 import { DEFAULT_TEXT_STYLE, familyOf, italicOf, shippedWeight, textStyleOf, type TextRole } from './recap-text';
+import { spaceOf } from '../colour/canvas-gamut';
 import { glowLayersFor, halolight, warmDrift } from '../overlay/title-styles';
 
 export type Ctx2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -378,7 +380,7 @@ function background(g: Ctx2D, doc: RecapDoc, resolved: ResolvedRecap, W: number,
     const still = first ? src.still(first.key) : null;
     if (still) {
       const px = Math.round(bg.blur * (W / 1080));
-      const held = blurredOnce(still, W, H, px, bg.frame);
+      const held = blurredOnce(still, W, H, px, bg.frame, spaceOf(g));
       if (held) g.drawImage(held, 0, 0, W, H);
       else blurInto(g, still, W, H, px, bg.frame);
       drew = true;
@@ -406,28 +408,30 @@ function chosenBackground(doc: RecapDoc, resolved: ResolvedRecap): RecapPicture 
   return picture;
 }
 
-/** Draw `still` blurred over a `W`×`H` page, a little larger so the blur's soft edge falls outside it. */
+/** Draw `still` blurred over a `W`×`H` page, a little larger so the blur's soft edge falls outside it — exactly its frame when nothing is blurred (a Pile's ground). */
 function blurInto(g: Ctx2D, still: Drawable, W: number, H: number, px: number, frame: Frame | undefined): void {
   const f = g as Ctx2D & { filter?: string };
   const had = 'filter' in f ? f.filter : undefined;
   if (had !== undefined) f.filter = `blur(${px}px)`;
-  drawCover(g, still, { x: -W * 0.06, y: -H * 0.06, w: W * 1.12, h: H * 1.12 }, frame);
+  const m = px > 0 ? 0.06 : 0;
+  drawCover(g, still, { x: -W * m, y: -H * m, w: W * (1 + 2 * m), h: H * (1 + 2 * m) }, frame);
   if (had !== undefined) f.filter = had;
 }
 
 /** Each picture's blurred pages, the last few sizes asked (the stage, the strip, an export). */
 const blurred = new WeakMap<object, { key: string; page: OffscreenCanvas }[]>();
 const BLURRED_SIZES = 3;
-function blurredOnce(still: Drawable, W: number, H: number, px: number, frame: Frame | undefined): OffscreenCanvas | null {
+function blurredOnce(still: Drawable, W: number, H: number, px: number, frame: Frame | undefined, space: PredefinedColorSpace): OffscreenCanvas | null {
   if (typeof OffscreenCanvas === 'undefined' || !(W > 0) || !(H > 0)) return null;
   const owner = still.image as object;
-  const key = `${Math.round(W)}x${Math.round(H)}|${px}|${frame ? `${frame.x},${frame.y},${frame.zoom},${frame.rotate ?? 0}` : '-'}`;
+  const key = `${Math.round(W)}x${Math.round(H)}|${px}|${space}|${frame ? `${frame.x},${frame.y},${frame.zoom},${frame.rotate ?? 0}` : '-'}`;
   const list = blurred.get(owner) ?? [];
   const hit = list.find((e) => e.key === key);
   if (hit) return hit.page;
   const page = new OffscreenCanvas(Math.round(W), Math.round(H));
-  const pg = page.getContext('2d');
+  const pg = page.getContext('2d', { colorSpace: space });
   if (!pg) return null;
+  pg.imageSmoothingQuality = 'high';
   blurInto(pg, still, W, H, px, frame);
   list.push({ key, page });
   if (list.length > BLURRED_SIZES) list.shift();
@@ -874,7 +878,9 @@ function drawText(g: Ctx2D, doc: RecapDoc, part: TextPart, plan: PagePlan, t: nu
     g.fill();
     styled(g, drawn, role, value, pill.x + w / 2 + part.size * 0.35, pill.y + b.h / 2, part.size, { face, colour: ON_MEDIA, align: 'center', baseline: 'middle', weight: 500, upper: false });
   } else {
-    styled(g, drawn, role, value, x, y, part.size, {
+    // A title held to its width: smaller, never cut.
+    const scale = part.fit ? fitText(value, part.fit, measurer(g, drawn, role, part.size, { face, colour: ink, spacing: part.tracking, weight: 400 }), 0.1).scale : 1;
+    styled(g, drawn, role, value, x, y, part.size * scale, {
       face,
       colour: ink,
       align: part.align,
@@ -923,6 +929,11 @@ export function paintRecap(
     return;
   }
   background(g, doc, resolved, page.width, page.height, t, src);
+  if (doc.template === 'pile') {
+    drawPile(g, doc, resolved, page, plan, t, src, k);
+    g.restore();
+    return;
+  }
   const light = isLightGround(doc);
   if (doc.template === 'sheets' && opts.pan && layout.pages.length > 1) {
     // The Reel of a Sheet: the camera between two slides, each drawn at its place and clipped to itself, so a picture
@@ -934,6 +945,21 @@ export function paintRecap(
     if (v.frac > 0) drawPage(g, doc, resolved, layout, film, src, opts, v.page + 1, Math.max(t, film.pages[v.page + 1].allOn + 0.01), (1 - v.frac) * page.width, light);
   } else drawPage(g, doc, resolved, layout, film, src, opts, Math.min(opts.page, layout.pages.length - 1), t, 0, light);
   g.restore();
+}
+
+/** A Pile at `t` (`recap-pile-paint.ts`): its pictures, and its title under them all — or over. */
+function drawPile(g: Ctx2D, doc: RecapDoc, resolved: ResolvedRecap, page: RecapPage, plan: PagePlan, t: number, src: PaintSources, k: number): void {
+  const words = () => {
+    for (const p of page.parts) if (p.kind === 'text') drawText(g, doc, p, plan, t, false, true);
+  };
+  if (page.wordsUnder) words();
+  const slots = new Map(resolved.slots.map((s) => [s.id, s]));
+  const items = page.parts.flatMap((p) => {
+    const pic = p.kind === 'cell' ? slotPicture(slots.get(p.id)) : null;
+    return p.kind === 'cell' && pic ? [{ id: p.id, box: p.box, still: src.still(pic.key), frame: pic.frame }] : [];
+  });
+  paintPile(g, page, plan, items, doc.pile.entrance, t, k);
+  if (!page.wordsUnder) words();
 }
 
 /** One page's decor, cells and words, `dx` along — clipped to the page, so a slice of a Sheet draws its own half only. */

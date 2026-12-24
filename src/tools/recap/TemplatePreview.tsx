@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { FORMATS, type RecapTemplate } from '../../shared/recap/recap-doc';
 import { layoutRecap } from '../../shared/recap/recap-layout';
-import { filledOf, pageAt, planFilm } from '../../shared/recap/recap-motion';
+import { filledOf, pageAt, planFilm, restAt } from '../../shared/recap/recap-motion';
 import { paintRecap } from '../../shared/recap/recap-paint';
 import { resolveRecap } from '../../shared/recap/recap-slots';
 import { prefersReducedMotion } from '../../shared/ui/reduced-motion';
@@ -43,13 +43,14 @@ export default function TemplatePreview({ template, anchor, height, playing = fa
     const end = model.film.pages[0]?.allOn ?? model.film.total;
     if (!playing || prefersReducedMotion()) {
       started.current = null;
-      draw(end + 0.5);
+      draw(restAt(model.film.pages[0], 0.5));
       return;
     }
     let raf = 0;
     started.current ??= performance.now();
     const t0 = started.current;
-    const loop = whole ? Math.max(end + 1.4, model.film.total) : end + 1.4;
+    // A page whose pictures leave plays to its seam: half of it would cut the pile mid-way.
+    const loop = model.film.pages[0]?.leaves ? model.film.total : whole ? Math.max(end + 1.4, model.film.total) : end + 1.4;
     const tick = () => {
       const t = ((performance.now() - t0) / 1000) % loop;
       draw(t);

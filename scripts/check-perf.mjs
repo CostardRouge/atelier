@@ -958,6 +958,25 @@ const SCENARIOS = {
     await page.keyboard.press('Space');
     return { play };
   },
+  /** Recap, a Pile of forty-three pictures playing: up to forty-three of them on one page. */
+  async 'recap-pile'(page, cdp) {
+    const { id } = await seedRecap(page, 43, 'none', null, 'pile');
+    await page.goto(new URL(`#/recap/october-${id.slice(0, 8)}`, BASE).href);
+    // Its small copies are baked once, the first time it opens: a measure taken while they run measures them too.
+    await page.waitForTimeout(3500);
+    await page.evaluate(
+      () =>
+        new Promise((res) => {
+          const t0 = performance.now();
+          const tick = () => (performance.now() - (window.__perf.lastPut ?? 0) > 1500 || performance.now() - t0 > 30000 ? res() : setTimeout(tick, 100));
+          tick();
+        }),
+    );
+    // It rests on the whole pile: played from there, then round its seam.
+    const play = await measure(page, cdp, 'RecapEditor', 4000, () => page.keyboard.press('Space'));
+    await page.keyboard.press('Space');
+    return { play };
+  },
   /** Trips, a Reel whose opener is a Virée over the twelve places, playing. */
   async 'trips-viree'(page, cdp) {
     const { trip, postId } = await seedTrip(page, { hook: 'drive' });

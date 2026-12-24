@@ -19,10 +19,11 @@ import RuleSection from './RuleSection';
 import { CarouselSection, SheetSection } from './CarouselPanel';
 import { NestClipSection, NestMotionSection, NestSortSection } from './NestPanels';
 import PictureThumb from './PictureThumb';
+import { PileMotionSection } from './PilePanels';
 import { nestDominant, nestHandle } from '../../shared/recap/recap-nest-paint';
 import type { NestSpot } from '../../shared/recap/recap-nest';
-import { filledOf, naturalLength, pageAt, planFilm, type ClipLength } from '../../shared/recap/recap-motion';
-import { defileTicks, hasOpenerSlide, openerRest, planOpener } from '../../shared/recap/recap-opener-plan';
+import { filledOf, naturalLength, pageAt, planFilm, restAt, type ClipLength } from '../../shared/recap/recap-motion';
+import { filmClicks, hasOpenerSlide, openerRest, planOpener } from '../../shared/recap/recap-opener-plan';
 import { inOpener } from '../../shared/recap/recap-opener-paint';
 import { PlayClock } from '../../shared/media/play-clock';
 import { useClockSelect } from '../../shared/media/use-play-clock';
@@ -278,13 +279,13 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
   }, [resolved, clips.lengths]);
   const film = useMemo(() => planFilm(view, layout, clipLength, filledOf(resolved), opener), [view, layout, resolved, clipLength, opener]);
   const natural = useMemo(() => naturalLength(doc, layout, clipLength, filledOf(resolved), opener), [doc, layout, resolved, clipLength, opener]);
-  // A Défilé's ticks, played live with the stage and mixed into the Reel.
-  const ticks = useMemo(() => (opener?.kind === 'defile' && doc.opener.ticks ? defileTicks(opener) : []), [opener, doc.opener.ticks]);
+  // The film's clicks (a Défilé's, a Pile's), played live with the stage and mixed into the Reel.
+  const ticks = useMemo(() => filmClicks(view, film), [view, film]);
   const ticksRef = useRef(ticks);
   ticksRef.current = ticks;
   const [page, setPage] = useState(0);
   const pageCount = layout.pages.length;
-  const restT = (p: number) => (film.pages[p]?.allOn ?? 0) + 0.05;
+  const restT = (p: number) => restAt(film.pages[p]);
   // The playhead lives OUTSIDE React state (`performance.md`): the stage paints from the clock and the scrubber reads it,
   // so a playing film re-renders the editor only when its page or its opener changes — never per frame.
   const [clock] = useState(() => {
@@ -522,7 +523,7 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
       const g = c.getContext('2d');
       if (!g) return;
       // Through the clips' PEEK: the poster never seeks the stage's own elements (that made a paused background jump).
-      paintRecap(g, w, doc, resolved, layout, film, { still: pictures.still, ...clips.peek }, { t: (film.pages[0]?.allOn ?? 0) + 1, page: 0, aliases, clipSlides });
+      paintRecap(g, w, doc, resolved, layout, film, { still: pictures.still, ...clips.peek }, { t: restAt(film.pages[0], 1), page: 0, aliases, clipSlides });
       void c.convertToBlob({ type: 'image/jpeg', quality: 0.82 }).then((b) => putThumb(doc.id, b));
     }, 1500);
     return () => {
@@ -534,7 +535,13 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
   const select = useCallback((s: Selection) => {
     leaveOpener();
     // Playing, a picture clicked on the stage sends the film back to where it begins — the film plays on.
-    if (s?.kind === 'cell' && playingRef.current) goToPage(pageOfSlot(layoutRef.current, s.id));
+    if (s?.kind === 'cell' && playingRef.current) {
+      const p = pageOfSlot(layoutRef.current, s.id);
+      goToPage(p);
+      // On a Pile's one page, a picture begins when it lands.
+      const plan = filmRef.current.pages[p];
+      if (plan?.leaves) jumpTo.current = plan.cells.get(s.id)?.at ?? jumpTo.current;
+    }
     setSelection((cur) => (sameSelection(cur, s) && s?.kind === 'background' ? null : s));
     const to = tabOf(s);
     if (to) setTab(to);
@@ -1099,8 +1106,8 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
                 thumb={(pic) => <PictureThumb pic={pic} client={instance ? client : null} instance={instance} file={files.get(pic.key) ?? null} className="absolute inset-0 w-full h-full" />}
               />
             )}
-            {/* The slide on the stage: a carousel slide shows ITS pictures; the template's own page, its places, dragged to swap (a dump's and a sheet's ARE the carousel's tray). */}
-            {flowPage && shownPage ? (
+            {/* The slide on the stage: a carousel slide shows ITS pictures; the template's own page, its places, dragged to swap (a dump's, a sheet's and a pile's ARE the carousel's tray). */}
+            {flowPage && shownPage && doc.template !== 'pile' ? (
               <SlideTray
                 page={shownPage}
                 index={Math.min(page, pageCount - 1)}
@@ -1110,7 +1117,7 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
                 change={change}
                 thumbs={{ client: instance ? client : null, instance, files }}
               />
-            ) : doc.template !== 'dump' && doc.template !== 'sheets' && (
+            ) : doc.template !== 'dump' && doc.template !== 'sheets' && doc.template !== 'pile' && (
               <PlacesTray
                 doc={doc}
                 resolved={resolved}
@@ -1227,7 +1234,7 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
               files={files}
               onPlay={playOpener}
             />
-            {doc.template === 'nest' ? <NestMotionSection doc={doc} change={change} /> : <MotionSection doc={doc} change={change} />}
+            {doc.template === 'nest' ? <NestMotionSection doc={doc} change={change} /> : doc.template === 'pile' ? <PileMotionSection doc={doc} change={change} pictures={film.pages[0]?.cells.size ?? 0} seconds={film.total} /> : <MotionSection doc={doc} change={change} />}
           </>
         );
       case 'export':

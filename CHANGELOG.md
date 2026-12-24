@@ -9,7 +9,17 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 
 ## [Unreleased]
 
+### Added
+
+- Recap: a new template, **Pile**. Your pictures land one after the other over the title, in a snake down the page, the
+  last ones large in the middle, then leave in the same order until the title is alone again, so the video loops. You
+  pick the pictures and their order. *Layout* sets their size, how many end large, the path (Snake, Rows, Spiral,
+  Chance) and whether they pass over the title or under it; *Motion* sets the length, how much it slows down, how many
+  stay on screen, how they leave and arrive, and a click on each one.
+
 ### Changed
+
+- Recap: a *Blurred* background with its blur at 0 shows exactly its frame, no longer slightly closer.
 
 - The home page is an index of the tools by name: one line per editor, with your last documents beside it as pictures (projects, a trip's days, a roll, an atlas, the series' covers, mosaics, recaps), at every width and without hovering. The smaller tools sit on the line of the editor they go with. A line still opens the tool's gallery.
 - Flight Atlas, Storytelling, Mosaic and Recap show what you last made there on the home page, and Mosaic and Recap have a drawing until you have made something.

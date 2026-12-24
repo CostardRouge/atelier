@@ -24,7 +24,7 @@ import { withCaption, withCleared, withPick, withPicture, withPictures, withReca
 import { DEFAULT_FRAME, readFrame } from '../../shared/recap/recap-frame';
 import { slugOf } from '../../shared/recap/recap-file';
 import { carouselSlides, type RecapLayout } from '../../shared/recap/recap-layout';
-import type { FilmPlan } from '../../shared/recap/recap-motion';
+import { restAt, type FilmPlan } from '../../shared/recap/recap-motion';
 import { paintRecap, type PaintSources } from '../../shared/recap/recap-paint';
 import { resolveRecap, templateDays, type DeviceAliases, type ResolvedRecap } from '../../shared/recap/recap-slots';
 import { END_CARD_SECONDS } from '../../shared/signature/signature';
@@ -257,7 +257,7 @@ export function useRecapCommands(ctx: RecapCommandsContext): void {
         const canvas = new OffscreenCanvas(w, h);
         const g = canvas.getContext('2d');
         if (!g) throw new CommandError('failed', 'this browser draws no canvas');
-        paintRecap(g, w, doc(), c.current.resolved, c.current.layout, c.current.film, { still: c.current.sources.still }, { t: (c.current.film.pages[page]?.allOn ?? 0) + 0.01, page, aliases: c.current.aliases, clipSlides: c.current.clipSlides });
+        paintRecap(g, w, doc(), c.current.resolved, c.current.layout, c.current.film, { still: c.current.sources.still }, { t: restAt(c.current.film.pages[page], 0.01), page, aliases: c.current.aliases, clipSlides: c.current.clipSlides });
         return imageResult(await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.85 }), w, h, `page ${page + 1} of ${c.current.layout.pages.length}`);
       },
     },

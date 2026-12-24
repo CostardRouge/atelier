@@ -13,7 +13,7 @@ import { aacPrimingSeconds } from '../../shared/media/audio-encode';
 import { encodeFrames } from '../../shared/media/render-video';
 import { FORMATS, type RecapDoc } from '../../shared/recap/recap-doc';
 import type { RecapLayout } from '../../shared/recap/recap-layout';
-import { clipTime, loopTime, pageAt, type FilmPlan } from '../../shared/recap/recap-motion';
+import { clipTime, loopTime, pageAt, restAt, type FilmPlan } from '../../shared/recap/recap-motion';
 import { drawCover, paintSlideTitle, paintRecap, type Drawable, type PaintSources } from '../../shared/recap/recap-paint';
 import { paintFilm, paintOpener } from '../../shared/recap/recap-opener-paint';
 import { RECAP_SIGNS_AS, recapMark, recapSignedSlides } from '../../shared/recap/recap-signature';
@@ -21,7 +21,7 @@ import { END_CARD_SECONDS } from '../../shared/signature/signature';
 import { signatureFonts } from '../../shared/signature/signature-fonts';
 import { frameIsDark, paintEndCard, paintSignature } from '../../shared/signature/signature-paint';
 import { SIGNATURE_STYLE_PREF } from '../../shared/signature/signature-pref';
-import { defileTicks, openerRest } from '../../shared/recap/recap-opener-plan';
+import { filmClicks, openerRest } from '../../shared/recap/recap-opener-plan';
 import type { SoundEvent } from '../../shared/audio/sound-event';
 import type { DeviceAliases, ResolvedRecap } from '../../shared/recap/recap-slots';
 import { getClip, getSound, putClip } from './recap-store';
@@ -230,7 +230,7 @@ function filmClipKeys(input: ExportInput): string[] {
 async function soundBed(doc: RecapDoc, seconds: number, ticks: readonly SoundEvent[] = []): Promise<AudioBuffer | null> {
   const music = await musicBed(doc, seconds);
   if (!ticks.length) return music;
-  // The opener's ticks over the music, never under its fades: rendered apart, then added.
+  // The film's clicks over the music, never under its fades: rendered apart, then added.
   const lead = aacPrimingSeconds(BED_SAMPLE_RATE);
   const heard = await renderBed(ticks, seconds, { leadSeconds: lead });
   if (!heard) return music;
@@ -336,7 +336,7 @@ export async function exportFilm(input: ExportInput, onProgress: (p: FilmProgres
   let onePass: string | null = null;
   try {
     onProgress({ stage: 'sound', ratio: null });
-    const ticks = film.opener?.kind === 'defile' && doc.opener.ticks ? defileTicks(film.opener) : [];
+    const ticks = filmClicks(doc, film);
     // A trip opener's fonts and ground, before its first frame.
     if (film.opener && 'ready' in film.opener && film.opener.ready) await film.opener.ready().catch(() => undefined);
     // A signed film wears nothing over its pictures: it closes on the end card, silent, after its own ending.
@@ -431,7 +431,7 @@ export async function exportPages(input: ExportInput, signal: AbortSignal = new 
     const plan = film.pages[i];
     g.setTransform(1, 0, 0, 1, 0, 0);
     // Past every entrance and before any clip's turn: the page as it rests.
-    paintRecap(g, W, doc, input.resolved, layout, film, { still: stills.still }, { t: (plan?.allOn ?? 0) + 0.01, page: i, aliases: input.aliases, clipSlides: input.clipSlides });
+    paintRecap(g, W, doc, input.resolved, layout, film, { still: stills.still }, { t: restAt(plan, 0.01), page: i, aliases: input.aliases, clipSlides: input.clipSlides });
     // Each page where the mark was put on it: its own place when dragged there, the recap's corner otherwise.
     const mark = wear.has(i) ? recapMark(doc, style, layout.pages[i].key) : null;
     if (mark) {

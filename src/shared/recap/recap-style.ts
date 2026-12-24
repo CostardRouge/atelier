@@ -40,6 +40,8 @@ export interface RecapStyle {
   places?: RecapDoc['places'];
   /** A Nest's camera, insets and placement rule — never its spots placed by hand (those are this recap's pictures'). */
   nest?: Omit<RecapDoc['nest'], 'hand'>;
+  /** A Pile's path and rhythm — never its shuffle: each recap's pictures fall their own way. */
+  pile?: Omit<RecapDoc['pile'], 'seed'>;
 }
 
 export const styleKey = (template: RecapTemplate) => `style:${template}`;
@@ -72,7 +74,14 @@ export function styleOf(doc: RecapDoc): RecapStyle {
     opener: openerStyle(doc.opener),
     places: doc.places,
     nest: nestStyle(doc.nest),
+    pile: pileStyle(doc.pile),
   };
+}
+
+function pileStyle(p: RecapDoc['pile']): RecapStyle['pile'] {
+  const { seed: _s, ...rest } = p;
+  void _s;
+  return rest;
 }
 
 function nestStyle(n: RecapDoc['nest']): RecapStyle['nest'] {
@@ -122,6 +131,7 @@ export function withStyle(doc: RecapDoc, style: unknown, now: number = Date.now(
     opener: { ...doc.opener, ...(s.opener ?? {}), options: withLookOptions(doc.opener.options, s.opener?.options), picture: doc.opener.picture, title: doc.opener.title, trip: doc.opener.trip },
     ...(s.places !== undefined ? { places: s.places } : {}),
     ...(s.nest !== undefined ? { nest: { ...s.nest, hand: doc.nest.hand } } : {}),
+    ...(s.pile !== undefined ? { pile: { ...s.pile, seed: doc.pile.seed } } : {}),
   };
   const read = readRecapDoc(merged, doc.sourceId, now);
   if (!read) return doc;

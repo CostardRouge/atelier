@@ -17,6 +17,8 @@ import { isTripOpener, type RecapOpener, type TripOpenerKind } from './recap-ope
 import type { HookBasemapWant, HookPicture } from '../roadtrip/hooks/hook-variant';
 import { byTime, deviceLabel, fillText, templateDays, type DeviceAliases, type ResolvedRecap } from './recap-slots';
 import { rankByRules } from './recap-carousel';
+import type { FilmPlan } from './recap-motion';
+import { pileClicks } from './recap-pile';
 
 /** One picture the Défilé lands on. */
 export interface DefileStop {
@@ -197,6 +199,13 @@ export function defileTicks(plan: DefilePlan, volume = 0.6): SoundEvent[] {
   return plan.stops.map((s, i) =>
     i === n - 1 ? { at: s.at, voice: kit.seat, gain: 0.8 * volume, rate: 1 } : { at: s.at, voice: kit.tick, gain: Math.max(0.35, 0.85 - i * 0.04) * volume, rate: 1 },
   );
+}
+
+/** Every click the FILM plays over its sound: a Défilé's landings, then a Pile's pictures — what the stage and the Reel both cue. */
+export function filmClicks(doc: RecapDoc, film: Pick<FilmPlan, 'opener' | 'pages'>): SoundEvent[] {
+  const opener = film.opener?.kind === 'defile' && doc.opener.ticks ? defileTicks(film.opener) : [];
+  const pile = doc.template === 'pile' && doc.pile.clicks ? pileClicks(film) : [];
+  return [...opener, ...pile];
 }
 
 /** The camera line of a badge: the device's own name for it, and the focal length. */

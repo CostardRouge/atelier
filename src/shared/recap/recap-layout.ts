@@ -13,6 +13,7 @@
 
 import { isoWeek, monthLead, shortDate, weekdayHeaders } from './recap-days';
 import { FORMATS, MAX_SLIDES, type RecapDoc } from './recap-doc';
+import { pileBoxes } from './recap-pile';
 import { rankOwn } from './recap-rule';
 import { fillText, ownSlots, type RecapSlot, type ResolvedRecap } from './recap-slots';
 import { SLIDE_LAYOUT_COUNT, type SlideLayout } from './recap-carousel';
@@ -50,6 +51,8 @@ export interface TextPart {
   /** Letter spacing in ems — the trend's spaced capitals. */
   tracking: number;
   upper: boolean;
+  /** Drawn smaller, whole, when it is wider than this (pixels) — a title that never leaves the page. */
+  fit?: number;
 }
 
 export interface CellPart {
@@ -85,6 +88,8 @@ export interface RecapPage {
   parts: Part[];
   /** True on a page whose pictures cover the page (a week's bands, a single picture). */
   bleed: boolean;
+  /** Its pictures lie OVER its words (a Pile's title): painted after them, and taken first by a click. */
+  wordsUnder?: boolean;
   /** A slice of the Sheets: what it draws behind its pictures, in the page's own pixels (`recap-sheet.ts`). */
   sheet?: { index: number; decor: SheetDecorItem[] };
   /** A calendar's runs of days in one place (`places.runs`), each a stretch of one row of cells — drawn under them. */
@@ -675,6 +680,8 @@ export function layoutRecap(doc: RecapDoc, resolved: ResolvedRecap, today: strin
     pages = secondPages(doc, resolved, W, H);
   } else if (doc.template === 'nest') {
     pages = nestPages(doc, resolved, W, H);
+  } else if (doc.template === 'pile') {
+    pages = [pilePage(doc, resolved, W, H)];
   } else if (doc.template === 'dump') {
     // Only the places that HAVE a picture: a count the pool cannot fill is never laid as empty slides (his report of
     // 2026-12-12 — forty asked, ten found, sixteen slides). An empty dump keeps its cover's place.
@@ -756,6 +763,37 @@ function nestPages(doc: RecapDoc, resolved: ResolvedRecap, W: number, H: number)
     bleed: true,
     parts: [{ kind: 'cell' as const, id: s.id, box: { x: 0, y: 0, w: W, h: H }, col: 0, row: 0, index: i, number: String(i + 1), words: 'bottom' as const }, ...(i === 0 ? title : [])],
   }));
+}
+
+/** A Pile's title, in fractions of the page's width: the small line and the big one under it, and the width they keep to. */
+const PILE_TITLE = { small: 0.116, big: 0.214, fit: 0.84 };
+
+/**
+ * A Pile (`recap-pile.ts`): ONE page, every picture on it where it lands, in
+ * the order it lands; the title in its middle, its small line above the big
+ * one, over a picture kept sharp.
+ */
+function pilePage(doc: RecapDoc, resolved: ResolvedRecap, W: number, H: number): RecapPage {
+  const shown = resolved.slots.filter((s) => s.picture);
+  const boxes = pileBoxes(doc.pile, shown.map((s) => (s.picture!.width && s.picture!.height ? s.picture!.width / s.picture!.height : 1)), W, H);
+  const cells: Part[] = shown.map((s, i) => ({ kind: 'cell', id: s.id, box: boxes[i], col: i, row: 0, index: i, number: String(i + 1), words: 'inside' }));
+  const dx = doc.headingOffset.x * W;
+  const dy = doc.headingOffset.y * W;
+  const line = (role: 'heading' | 'subheading', words: string, share: number, baseline: number): TextPart => {
+    const size = Math.round(W * share * textStyleOf(doc.texts, role).size);
+    const h = Math.round(size * 1.15);
+    // The painter writes a text on its box's 80 %.
+    return { kind: 'text', role, id: role, box: { x: Math.round((W * (1 - PILE_TITLE.fit)) / 2) + dx, y: Math.round(baseline - h * 0.8) + dy, w: Math.round(W * PILE_TITLE.fit), h }, text: fillText(words, resolved.vars), size, align: 'center', face: 'display', tracking: 0, upper: false, fit: W * PILE_TITLE.fit };
+  };
+  const big = W * PILE_TITLE.big * textStyleOf(doc.texts, 'heading').size;
+  const small = doc.subheading.show && Boolean(doc.subheading.text.trim());
+  const cta = ctaPart(doc, resolved, W, H - insets(doc.format, H).bottom - Math.round(W * 0.06));
+  const words: Part[] = [
+    ...(small ? [line('subheading', doc.subheading.text, PILE_TITLE.small, H * 0.45)] : []),
+    ...(doc.heading.show ? [line('heading', doc.heading.text, PILE_TITLE.big, small ? H * 0.45 + big * 0.865 : H / 2 + big * 0.3)] : []),
+    ...(cta ? [cta] : []),
+  ];
+  return { key: 'first', width: W, height: H, bleed: true, wordsUnder: doc.pile.words === 'over', parts: [...cells, ...words] };
 }
 
 /** A text part: role, id, box, words — the rest a Wrapped's defaults. */
@@ -880,17 +918,26 @@ export type Hit = { kind: 'text'; role: TextRole; id: string } | { kind: 'cell';
 
 const inside = (b: Box, x: number, y: number) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
 
-/** Text first — it sits over the pictures — then the cells, else the background. */
-export function hitTest(page: RecapPage, x: number, y: number): Hit {
+/**
+ * Text first — it sits over the pictures — then the cells, else the
+ * background; the pictures first where they lie over the words. `shows` says
+ * which cells are there at the moment of the click (a Pile's come and go).
+ */
+export function hitTest(page: RecapPage, x: number, y: number, shows: (id: string) => boolean = () => true): Hit {
+  const cell = (): Hit | null => {
+    for (let i = page.parts.length - 1; i >= 0; i--) {
+      const p = page.parts[i];
+      if (p.kind === 'cell' && inside(p.box, x, y) && shows(p.id)) return { kind: 'cell', id: p.id };
+    }
+    return null;
+  };
+  const over = page.wordsUnder ? cell() : null;
+  if (over) return over;
   for (let i = page.parts.length - 1; i >= 0; i--) {
     const p = page.parts[i];
     if (p.kind === 'text' && inside(p.box, x, y)) return { kind: 'text', role: p.role, id: p.id };
   }
-  for (let i = page.parts.length - 1; i >= 0; i--) {
-    const p = page.parts[i];
-    if (p.kind === 'cell' && inside(p.box, x, y)) return { kind: 'cell', id: p.id };
-  }
-  return { kind: 'background' };
+  return cell() ?? { kind: 'background' };
 }
 
 /** The page a slot is drawn on (a dump spreads its slots over pages); 0 when it is on none. */

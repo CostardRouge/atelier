@@ -6,6 +6,7 @@ import { DEFAULT_FRAME, MAX_ZOOM, panFrame, rotateFrame, sourceRect, zoomFrame, 
 import type { Drawable, PaintSources } from '../../shared/recap/recap-paint';
 import { paintFilm } from '../../shared/recap/recap-opener-paint';
 import type { DeviceAliases, ResolvedRecap } from '../../shared/recap/recap-slots';
+import { pileShows } from '../../shared/recap/recap-pile';
 import SignatureOverlay from '../../shared/signature/SignatureOverlay';
 import type { SignPlace } from '../../shared/signature/signature';
 import type { SignaturePaint } from '../../shared/signature/signature-paint';
@@ -150,7 +151,12 @@ export default function RecapStage(props: Props) {
     const r = canvas.current!.getBoundingClientRect();
     return { x: (e.clientX - r.left) / scale, y: (e.clientY - r.top) / scale };
   };
-  const hitAt = (e: { clientX: number; clientY: number }): Hit => (pageBox ? hitTest(pageBox, toPage(e).x, toPage(e).y) : { kind: 'background' });
+  // A Pile's pictures come and go: a click is about the one on top at this moment.
+  const showsNow = (id: string) => {
+    const plan = film.pages[Math.min(page, film.pages.length - 1)];
+    return !plan || pileShows(plan, id, clock.t);
+  };
+  const hitAt = (e: { clientX: number; clientY: number }): Hit => (pageBox ? hitTest(pageBox, toPage(e).x, toPage(e).y, showsNow) : { kind: 'background' });
 
   const onPointerDown = (e: ReactPointerEvent) => {
     if (!canvas.current || e.button > 0) return;
