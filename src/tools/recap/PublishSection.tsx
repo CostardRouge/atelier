@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { FORMATS, withRecap, type RecapDoc } from '../../shared/recap/recap-doc';
+import { fileFps } from '../../shared/recap/recap-rate';
 import { deliveryBitrate, publishDelivery, publishLowered } from '../../shared/recap/recap-delivery';
 import { defaultKind, musicFor, networkCaption, networkTitle, publicationGroups, publishChecks, withPublications, type PublishCheck, type PublishKind } from '../../shared/recap/recap-publish';
 import { placeWords } from '../../shared/recap/recap-places';
@@ -231,6 +232,9 @@ export function usePublish({
       return `${sendSummary(result, `${where} (${what})`)}${place && instagram && result.sent.length ? ` Once it is out, add the location in Instagram: ${place}.` : ''}`;
     });
 
+  // The file as it is sent: capped for the networks, at 24 when the film is.
+  const capped = publishDelivery(doc.delivery);
+  const sent = { ...capped, fps: fileFps(capped.fps, doc.motion) };
   const verbs: PublishVerbs = {
     ready: true,
     summary: `${KIND_LABEL[kind]} · ${going.length === 1 ? going[0].channel.name : `${going.length} accounts`} · words ${doc.publish.approved ? 'approved' : 'not approved yet'}`,
@@ -241,7 +245,7 @@ export function usePublish({
     checks: going.length
       ? publishChecks({
           kind,
-          file: { size: `${W} × ${H}`, mbps: Math.round(deliveryBitrate(publishDelivery(doc.delivery), W, H) / 1e6), lowered: publishLowered(doc.delivery), slides },
+          file: { size: `${W} × ${H}`, fps: sent.fps, mbps: Math.round(deliveryBitrate(sent, W, H) / 1e6), lowered: publishLowered(doc.delivery, doc.motion.fps), slides },
           going: going.map((o) => ({ label: networkOf(o.channel.identifier)!.label, sounds: Boolean(doc.sound) || Boolean(musicFor(doc.publish, o.channel.identifier, kind)) })),
           unread: unread.length,
         })

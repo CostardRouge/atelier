@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { RecapDoc } from '../../shared/recap/recap-doc';
 import { clipRate, clipTime, loopTime, pageAt, type FilmPlan } from '../../shared/recap/recap-motion';
 import type { Drawable, PaintSources } from '../../shared/recap/recap-paint';
+import { clipsRateOf } from '../../shared/recap/recap-rate';
 import type { WinnowClient } from '../../shared/sources/winnow/client';
 import { clipOf } from './recap-media';
 
@@ -9,7 +10,12 @@ interface Held {
   video: HTMLVideoElement;
   url: string;
   ready: boolean;
+  /** The image held while the element runs on, where clips change a few times a second (`recap-rate.ts`). */
+  shot?: { at: number; canvas: HTMLCanvasElement };
 }
+
+/** A held image's longest side: a stage never shows more. */
+const SHOT_MAX = 1920;
 
 export interface ClipsState {
   sources: Pick<PaintSources, 'clip' | 'background' | 'backgroundLength'>;
@@ -39,7 +45,9 @@ const DRIFT = 0.25;
  * elements kept in step with the film's clock: a clip plays in its window
  * (`recap-motion.ts`'s turns), holds its frame outside it, and the background
  * loops between its in and out points at its speed. Paused, a clip asked for a
- * time is SEEKED there, and the stage repaints when the frame lands. Muted
+ * time is SEEKED there, and the stage repaints when the frame lands. Clips at
+ * a rate of their own (10 a second, 5…) still RUN: their frame is copied once
+ * per held image and shown until the next — a seek per image would stutter. Muted
  * always: a recap's sound is its own bed.
  */
 export function useRecapClips(doc: RecapDoc, keys: readonly string[], ctx: { files: ReadonlyMap<string, File>; client: WinnowClient | null; instance: string | null }): ClipsState {
@@ -120,9 +128,33 @@ export function useRecapClips(doc: RecapDoc, keys: readonly string[], ctx: { fil
     [],
   );
 
+  const docRef = useRef(doc);
+  docRef.current = doc;
+  /** The image held for `seconds`: the one already taken, else the running element's frame now. Null while it is paused (seeked instead) or landing a seek. */
+  const shotOf = (h: Held, seconds: number): HTMLCanvasElement | null => {
+    const v = h.video;
+    if (h.shot && Math.abs(h.shot.at - seconds) < 1e-4) return h.shot.canvas;
+    if (v.paused || v.seeking || v.readyState < 2) return null;
+    const k = Math.min(1, SHOT_MAX / Math.max(v.videoWidth, v.videoHeight));
+    const canvas = h.shot?.canvas ?? document.createElement('canvas');
+    const w = Math.max(1, Math.round(v.videoWidth * k));
+    const hh = Math.max(1, Math.round(v.videoHeight * k));
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== hh) canvas.height = hh;
+    const g = canvas.getContext('2d');
+    if (!g) return null;
+    g.drawImage(v, 0, 0, w, hh);
+    h.shot = { at: seconds, canvas };
+    return canvas;
+  };
+
   const frameOf = (key: string, seconds: number, seek: boolean): Drawable | null => {
     const h = held.current.get(key);
     if (!h || !h.ready || !h.video.videoWidth) return null;
+    if (seek && clipsRateOf(docRef.current.motion) > 0) {
+      const held = shotOf(h, seconds);
+      if (held) return { image: held, width: held.width, height: held.height };
+    }
     if (seek && h.video.paused && Math.abs(h.video.currentTime - seconds) > 0.04) h.video.currentTime = seconds;
     return { image: h.video, width: h.video.videoWidth, height: h.video.videoHeight };
   };
@@ -147,8 +179,6 @@ export function useRecapClips(doc: RecapDoc, keys: readonly string[], ctx: { fil
     [bgKey, bgLength, version],
   );
 
-  const docRef = useRef(doc);
-  docRef.current = doc;
   const keep = (h: Held | undefined, want: number | null, rate = 1) => {
     if (!h?.ready) return;
     const v = h.video;

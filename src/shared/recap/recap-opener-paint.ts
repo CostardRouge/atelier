@@ -17,6 +17,7 @@ import { paintTape } from '../roadtrip/hooks/scrub-paint';
 import type { RecapDoc, RecapPicture } from './recap-doc';
 import { insets, type RecapLayout } from './recap-layout';
 import type { FilmPlan } from './recap-motion';
+import { filmMoment } from './recap-rate';
 import { badgeLook, type BadgePlan, type DefilePlan, type OpenerPlan } from './recap-opener-plan';
 import { FACES, MONO, ON_MEDIA, drawCover, paintRecap, sizeIn, styled, type Ctx2D, type PaintOptions, type PaintSources } from './recap-paint';
 import { shortDate } from './recap-days';
@@ -32,11 +33,15 @@ export const inOpener = (film: FilmPlan, t: number) => Boolean(film.opener) && t
 
 /**
  * The film at `opts.t`: the opener while it runs, else the recap's page — what
- * every painter of the MOVING film calls (the stage, the Reel).
+ * every painter of the MOVING film calls (the stage, the Reel). The recap's
+ * pages are drawn at their own rate (`recap-rate.ts`), the opener at every frame.
  */
 export function paintFilm(g: Ctx2D, width: number, doc: RecapDoc, resolved: ResolvedRecap, layout: RecapLayout, film: FilmPlan, src: PaintSources, opts: PaintOptions): void {
   if (film.opener && inOpener(film, opts.t)) paintOpener(g, width, doc, layout, film.opener, src, opts.t);
-  else paintRecap(g, width, doc, resolved, layout, film, src, opts);
+  else {
+    const m = filmMoment(film, doc.motion, opts.t);
+    paintRecap(g, width, doc, resolved, layout, film, src, { ...opts, t: m.t, clipT: m.clip });
+  }
 }
 
 /** The opener's frame at its own time `t`, at the context's width (the page's shape). */

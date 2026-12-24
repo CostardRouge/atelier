@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { withPicture, withRecap, type RecapDoc, type RecapPicture } from '../../shared/recap/recap-doc';
-import { CLIP_SPEEDS, ON_SCREEN_RANGE, clipPlayOf, describeClipPlay, excerptSpan, storedClipPlay, type ClipPlay, type ClipPlayMode } from '../../shared/recap/recap-clip-play';
+import { CLIP_SPEEDS, ON_SCREEN_RANGE, clipMoments, clipPlayOf, describeClipPlay, excerptSpan, storedClipPlay, toggledMoment, type ClipMoment, type ClipPlay, type ClipPlayMode } from '../../shared/recap/recap-clip-play';
 import LoopTrimmer from './LoopTrimmer';
 import { DEFAULT_COLOUR_ORDER, colourOrder, describeColourOrder, labCss, meanGap } from '../../shared/recap/recap-colour-order';
 import { withFlowOrder } from '../../shared/recap/recap-selection';
@@ -12,6 +12,8 @@ import { DEFAULT_NEST, NEST_RANGES, clampSpot, turnFits, wrapTurn, type NestSpot
 import { InspectorSection, SliderRow, ToggleField } from '../../shared/ui/Inspector';
 import Segmented from '../../shared/ui/Segmented';
 import Button from '../../shared/ui/Button';
+import { PRESS_LOOK } from '../../shared/ui/press';
+import { holdsSharp } from '../../shared/recap/recap-rate';
 import type { Change } from './RecapPanels';
 
 /**
@@ -206,6 +208,7 @@ export function NestLayoutSection({ doc, change, hand }: { doc: RecapDoc; change
 
 export function NestMotionSection({ doc, change }: { doc: RecapDoc; change: Change }) {
   const n = doc.nest;
+  const sharp = holdsSharp(doc.motion.fps);
   const set = useSet(change);
   return (
     <>
@@ -245,7 +248,7 @@ export function NestMotionSection({ doc, change }: { doc: RecapDoc; change: Chan
       <InspectorSection id="recap-nest-look" title="Softness">
         <div className="flex flex-col gap-1">
           <SliderRow label="Soften the magnified picture" value={n.defocus} min={R.defocus[0]} max={R.defocus[1]} step={0.5} reset={DEFAULT_NEST.defocus} format={(v) => (v ? `${v} px` : 'off')} onChange={(defocus) => set({ defocus })} />
-          <SliderRow label="Motion blur" value={n.blur} min={R.blur[0]} max={R.blur[1]} step={1} reset={DEFAULT_NEST.blur} format={(v) => (v ? `${v} %` : 'off')} onChange={(blur) => set({ blur })} />
+          <SliderRow label="Motion blur" value={n.blur} min={R.blur[0]} max={R.blur[1]} step={1} reset={DEFAULT_NEST.blur} format={(v) => (v && !sharp ? `${v} %` : 'off')} disabled={sharp} hint={sharp ? `Held images stay sharp at ${doc.motion.fps} a second.` : undefined} onChange={(blur) => set({ blur })} />
         </div>
       </InspectorSection>
     </>
@@ -365,16 +368,78 @@ export function NestSortSection({
   );
 }
 
+/** What each moment shows, the clip in vermilion: 27 × 48, a frame inside a frame. */
+const FULL = [1, 1, 25, 46] as const;
+const MOMENT_ART: Record<ClipMoment, { label: string; dive: string; back: readonly number[] | null; clip: readonly number[]; over?: readonly number[] }> = {
+  revealed: { label: 'Revealed', dive: 'Growing', back: null, clip: FULL, over: [5, 8, 17, 31] },
+  held: { label: 'Held', dive: 'Held', back: null, clip: FULL },
+  shrinking: { label: 'Shrinking', dive: 'Leaving', back: FULL, clip: [7, 7, 16, 29] },
+  nested: { label: 'Nested', dive: 'Nested', back: FULL, clip: [13, 10, 8, 14] },
+};
+const PULL_ORDER: readonly ClipMoment[] = ['revealed', 'held', 'shrinking', 'nested'];
+/** Diving in, a picture is the inset first, then grows to the frame, then leaves around the next. */
+const DIVE_ORDER: readonly ClipMoment[] = ['nested', 'revealed', 'held', 'shrinking'];
+
+function MomentGlyph({ moment, dive }: { moment: ClipMoment; dive: boolean }) {
+  // Growing into the frame is drawn as shrinking is, and leaving around the next as being uncovered is.
+  const art = MOMENT_ART[dive && moment === 'revealed' ? 'shrinking' : dive && moment === 'shrinking' ? 'revealed' : moment];
+  const box = ([x, y, w, h]: readonly number[], cls: string) => <rect x={x} y={y} width={w} height={h} rx="1.5" strokeWidth="1.5" className={cls} />;
+  const paper = 'fill-paper-2 stroke-muted';
+  return (
+    <svg viewBox="0 0 27 48" className="w-[1.35rem] h-[2.4rem]" aria-hidden="true">
+      {art.back && box(art.back, paper)}
+      {box(art.clip, 'fill-line-strong stroke-muted group-aria-pressed:fill-accent group-aria-pressed:stroke-accent-ink')}
+      {art.over && box(art.over, paper)}
+    </svg>
+  );
+}
+
+/** What the last moment lit comes to, in a line. */
+function momentsSaid(now: Record<ClipMoment, boolean>, dive: boolean): string {
+  if (dive) return now.nested ? 'It loops while it is the inset, one level deep.' : now.revealed ? 'It waits on its first image until it grows.' : 'It waits on its first image until its page.';
+  if (now.nested) return 'It loops inside the next picture, one level deep.';
+  return now.shrinking ? 'It stops on its last image once it has landed.' : 'It stops as it starts to shrink.';
+}
+
+/** *Plays while* (lab 4): the moments of its passage a clip moves in. *Held* is always one. */
+function PlaysWhile({ play, dive, onPlay }: { play: ClipPlay; dive: boolean; onPlay: (next: ClipPlay) => void }) {
+  const now = clipMoments(play, dive);
+  return (
+    <div className="flex flex-col gap-1.5 mt-1">
+      <span className={legend}>Plays while</span>
+      <div role="group" aria-label="The clip plays while it is" className="grid grid-cols-4 gap-1.5">
+        {(dive ? DIVE_ORDER : PULL_ORDER).map((m) => (
+          <button
+            key={m}
+            type="button"
+            aria-pressed={now[m]}
+            disabled={m === 'held'}
+            title={m === 'held' ? 'A clip always plays on its own page' : undefined}
+            onClick={() => onPlay(toggledMoment(play, m, dive))}
+            className={`group flex flex-col items-center gap-1.5 pt-2 pb-1.5 px-0.5 rounded-control border text-2xs leading-tight text-muted border-line-strong bg-paper cursor-pointer disabled:cursor-default transition-[background-color,border-color,color,translate] duration-150 ease-paper ${PRESS_LOOK} hover:border-ink-soft aria-pressed:bg-accent-wash aria-pressed:border-accent aria-pressed:text-ink aria-pressed:font-semibold focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent`}
+          >
+            <MomentGlyph moment={m} dive={dive} />
+            {dive ? MOMENT_ART[m].dive : MOMENT_ART[m].label}
+          </button>
+        ))}
+      </div>
+      <p className="m-0 text-xs text-muted">{momentsSaid(now, dive)}</p>
+    </div>
+  );
+}
+
 /**
  * *This clip* (lab 2, part 1): how the clip of the slide in hand spends its time on screen
  * (`recap-clip-play.ts`). ONE choice of three replaces a play/pause switch, a speed and a length set apart; the
- * line under it says what the choice comes to. *On screen* is the clip's own passage — the Nest's until touched.
+ * line under it says what the choice comes to. *Plays while* (lab 4) is when it moves on its way through the Nest. *On screen* is the clip's own passage — the Nest's until touched.
  */
-export function NestClipSection({ pic, length, base, change }: { pic: RecapPicture; length: number; /** The Nest's own time on screen for a picture: its hold and its move. */ base: number; change: Change }) {
+export function NestClipSection({ pic, length, base, passage, dive, change }: { pic: RecapPicture; length: number; /** The Nest's own time on screen for a picture: its hold and its move. */ base: number; /** How long it moves in all, and the part of it spent as an inset. */ passage: { moves: number; nested: number }; dive: boolean; change: Change }) {
   const play = clipPlayOf(pic.play);
   const onScreen = play.onScreen ?? base;
   const set = (patch: Partial<ClipPlay>) => change((d) => withPicture(d, pic.key, { play: storedClipPlay({ ...play, ...patch }) }));
-  const span = excerptSpan(play, onScreen, length);
+  const span = excerptSpan(play, passage.moves, length);
+  /** What its neighbours' pages add to its own. */
+  const around = passage.moves - onScreen;
   const known = length > 0;
   const seconds = (v: number) => `${v.toFixed(1)} s`;
   return (
@@ -404,9 +469,9 @@ export function NestClipSection({ pic, length, base, change }: { pic: RecapPictu
                 bg={{ loopIn: span.from, loopOut: span.to }}
                 noun="plays"
                 onLoop={(loop) => {
-                  // The band's place is where the excerpt starts; its length, the clip's time on screen at this speed.
+                  // The band's place is where the excerpt starts; its length, all the time it moves at this speed.
                   const out = loop.loopOut ?? length;
-                  const on = Math.min(ON_SCREEN_RANGE[1], Math.max(ON_SCREEN_RANGE[0], (out - loop.loopIn) / play.speed));
+                  const on = Math.min(ON_SCREEN_RANGE[1], Math.max(ON_SCREEN_RANGE[0], (out - loop.loopIn) / play.speed - around));
                   set({ start: Math.round(loop.loopIn * 10) / 10, ...(Math.abs(on - onScreen) > 0.05 ? { onScreen: Math.round(on * 10) / 10 } : {}) });
                 }}
               />
@@ -415,8 +480,9 @@ export function NestClipSection({ pic, length, base, change }: { pic: RecapPictu
           </>
         )}
         {play.mode === 'still' && <SliderRow label="Frame at" value={Math.min(play.frame, Math.max(0, length))} min={0} max={Math.max(0, Math.round(length * 10) / 10)} step={0.1} reset={0} format={seconds} onChange={(frame) => set({ frame })} disabled={!known} />}
+        {play.mode !== 'still' && <PlaysWhile play={play} dive={dive} onPlay={(next) => change((d) => withPicture(d, pic.key, { play: storedClipPlay(next) }))} />}
         <p className="m-0 rounded-control bg-accent-wash px-2.5 py-1.5 font-mono text-2xs tabular-nums text-ink" role="status">
-          {describeClipPlay(play, onScreen, length)}
+          {describeClipPlay(play, passage.moves, length, passage.nested)}
         </p>
         <SliderRow
           label="On screen"

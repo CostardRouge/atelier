@@ -18,9 +18,12 @@
  * (hold + move, 1.1 s by default), where a ten-second clip is gone before it
  * is seen. Null keeps the Nest's.
  *
- * Before its passage a clip holds the frame it will start on, and after it
- * the frame it stopped on — it is the inset inside the next picture by then
- * (his call 3: one clip plays at a time).
+ * WHEN it moves is a second choice (lab 4, 2026-12-24): always while it is
+ * held on its page, and by hand while it is `revealed` by the move before,
+ * while the camera leaves it (`shrinking`) and while it is `nested` in the
+ * next picture, one level deep. Around that a clip holds a frame: the one it
+ * will start on before, the one it stopped on after. A clip stored without
+ * these three plays as it always did: held and shrinking.
  *
  * Pure and DOM-free.
  */
@@ -39,14 +42,25 @@ export interface ClipPlay {
   frame: number;
   /** Its own time on screen, seconds; null for the template's. */
   onScreen: number | null;
+  /** It already moves while the move before its page uncovers it. */
+  revealed: boolean;
+  /** It goes on while the camera leaves it. */
+  shrinking: boolean;
+  /** It loops while it is the inset of its neighbour. */
+  nested: boolean;
 }
+
+/** The moments of a clip's passage, in a pull-back's order. */
+export type ClipMoment = 'revealed' | 'held' | 'shrinking' | 'nested';
 
 export const CLIP_PLAY_MODES: readonly ClipPlayMode[] = ['whole', 'excerpt', 'still'];
 export const CLIP_SPEEDS: readonly number[] = [0.5, 1, 2];
 /** A clip's own time on screen, seconds. */
 export const ON_SCREEN_RANGE = [0.5, 15] as const;
 
-export const DEFAULT_CLIP_PLAY: Readonly<ClipPlay> = Object.freeze({ mode: 'excerpt', speed: 1, start: 0, frame: 0, onScreen: null });
+export const DEFAULT_CLIP_PLAY: Readonly<ClipPlay> = Object.freeze({ mode: 'excerpt', speed: 1, start: 0, frame: 0, onScreen: null, revealed: false, shrinking: true, nested: false });
+/** What a clip ADDED to a Nest starts with (lab 4, call 3). */
+export const ADDED_CLIP_PLAY: Readonly<ClipPlay> = Object.freeze({ ...DEFAULT_CLIP_PLAY, revealed: true });
 
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
@@ -58,7 +72,7 @@ export function clipPlayOf(own: Partial<ClipPlay> | null | undefined): ClipPlay 
 
 export function isDefaultClipPlay(p: ClipPlay): boolean {
   const d = DEFAULT_CLIP_PLAY;
-  return p.mode === d.mode && p.speed === d.speed && p.start === d.start && p.frame === d.frame && p.onScreen === d.onScreen;
+  return (Object.keys(d) as (keyof ClipPlay)[]).every((k) => p[k] === d[k]);
 }
 
 /** A stored value read back; undefined for nothing usable, or for the opening settings (stored as nothing). */
@@ -71,6 +85,9 @@ export function readClipPlay(raw: unknown): ClipPlay | undefined {
     start: finite(r.start) ? clamp(r.start, 0, 36000) : 0,
     frame: finite(r.frame) ? clamp(r.frame, 0, 36000) : 0,
     onScreen: finite(r.onScreen) ? clamp(r.onScreen, ON_SCREEN_RANGE[0], ON_SCREEN_RANGE[1]) : null,
+    revealed: typeof r.revealed === 'boolean' ? r.revealed : DEFAULT_CLIP_PLAY.revealed,
+    shrinking: typeof r.shrinking === 'boolean' ? r.shrinking : DEFAULT_CLIP_PLAY.shrinking,
+    nested: typeof r.nested === 'boolean' ? r.nested : DEFAULT_CLIP_PLAY.nested,
   };
   return isDefaultClipPlay(play) ? undefined : play;
 }
@@ -78,6 +95,27 @@ export function readClipPlay(raw: unknown): ClipPlay | undefined {
 /** What a picture stores for `play`: nothing for the opening settings. */
 export function storedClipPlay(play: ClipPlay): ClipPlay | undefined {
   return isDefaultClipPlay(play) ? undefined : { ...play };
+}
+
+/**
+ * The moments a clip moves in. Nested touches one other moment, and a clip
+ * never stops between the two: the camera leaving it when pulling back, the
+ * reveal when diving in (there a picture is the inset BEFORE its page).
+ */
+export function clipMoments(play: Pick<ClipPlay, 'revealed' | 'shrinking' | 'nested'>, dive = false): Record<ClipMoment, boolean> {
+  return { revealed: play.revealed || (dive && play.nested), held: true, shrinking: play.shrinking || (!dive && play.nested), nested: play.nested };
+}
+
+/** One moment turned on or off, the one it leans on with it. */
+export function toggledMoment(play: ClipPlay, moment: ClipMoment, dive = false): ClipPlay {
+  if (moment === 'held') return play;
+  const now = clipMoments(play, dive);
+  const on = !now[moment];
+  const next = { ...play, revealed: now.revealed, shrinking: now.shrinking, nested: now.nested, [moment]: on };
+  const lean = dive ? 'revealed' : 'shrinking';
+  if (moment === 'nested' && on) next[lean] = true;
+  if (moment === lean && !on) next.nested = false;
+  return next;
 }
 
 /** The part of the clip an excerpt plays: its start kept inside the clip, its length, and whether it comes round. */
@@ -99,13 +137,29 @@ export function clipWindow(play: ClipPlay, from: number, to: number, length: num
   return { from, to, offset: excerptSpan(play, to - from, length).from, rate: play.speed, hold: true };
 }
 
+/**
+ * The window of a clip that goes on into its neighbour's inset: `core` (its
+ * passage without the inset) sets the pace of a whole clip, and what is before
+ * or after it loops at that same pace, never a jump between the two.
+ */
+export function loopingWindow(play: ClipPlay, from: number, to: number, core: { from: number; to: number }, length: number): ClipWindow {
+  if (play.mode !== 'whole' || !(length > 0)) return clipWindow(play, from, to, length);
+  const rate = length / Math.max(0.05, core.to - core.from);
+  const back = ((core.from - from) * rate) % length;
+  return { from, to, offset: back > 1e-9 ? length - back : 0, rate, hold: true };
+}
+
 const seconds = (s: number) => `${s.toFixed(1)} s`;
 const times = (x: number) => `${x >= 10 ? Math.round(x) : Math.round(x * 10) / 10}×`;
 
-/** What the choice comes to: «10.0 s in 3.0 s · 3.3×», «2.0 → 5.0 s · 1×», «paused at 4.0 s». */
-export function describeClipPlay(play: ClipPlay, onScreen: number, length: number): string {
+/**
+ * What the choice comes to: «10.0 s in 3.0 s · 3.3×», «2.0 → 5.0 s · 1×»,
+ * «paused at 4.0 s». `onScreen` is how long it moves, `nested` the part of it
+ * spent as an inset — a whole clip is stretched over the rest and comes round there.
+ */
+export function describeClipPlay(play: ClipPlay, onScreen: number, length: number, nested = 0): string {
   if (!(length > 0)) return 'its length is not known yet';
-  if (play.mode === 'whole') return `${seconds(length)} in ${seconds(onScreen)} · ${times(length / Math.max(0.05, onScreen))}`;
+  if (play.mode === 'whole') return `${seconds(length)} in ${seconds(onScreen - nested)} · ${times(length / Math.max(0.05, onScreen - nested))}${nested > 0 ? ' · loops' : ''}`;
   if (play.mode === 'still') return `paused at ${seconds(clamp(play.frame, 0, length))}`;
   const span = excerptSpan(play, onScreen, length);
   return `${span.from.toFixed(1)} → ${seconds(span.to)} · ${times(play.speed)}${span.loops ? ' · loops' : ''}`;

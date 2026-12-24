@@ -17,10 +17,14 @@ import { tripPlaceFacts } from '../../shared/recap/recap-places';
 import { tripOf } from '../../shared/recap/recap-opener-trip';
 import RuleSection from './RuleSection';
 import { CarouselSection, SheetSection } from './CarouselPanel';
+import FrameRateSection from './FrameRateSection';
 import { NestClipSection, NestMotionSection, NestSortSection } from './NestPanels';
 import PictureThumb from './PictureThumb';
 import { nestDominant, nestHandle } from '../../shared/recap/recap-nest-paint';
 import type { NestSpot } from '../../shared/recap/recap-nest';
+import { restTime } from '../../shared/recap/recap-rate';
+import { clipPlayOf } from '../../shared/recap/recap-clip-play';
+import { nestPassage, nestPlan } from '../../shared/recap/recap-nest';
 import { filledOf, naturalLength, pageAt, planFilm, type ClipLength } from '../../shared/recap/recap-motion';
 import { defileTicks, hasOpenerSlide, openerRest, planOpener } from '../../shared/recap/recap-opener-plan';
 import { inOpener } from '../../shared/recap/recap-opener-paint';
@@ -277,6 +281,13 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
     );
   }, [resolved, clips.lengths]);
   const film = useMemo(() => planFilm(view, layout, clipLength, filledOf(resolved), opener), [view, layout, resolved, clipLength, opener]);
+  /** How long a Nest's clip moves, and the part of it spent as an inset — at the Nest's own pace, whatever length the film was given. */
+  const clipPassage = (slotId: string): { moves: number; nested: number } => {
+    const j = layout.pages.findIndex((p) => p.parts.some((x) => x.kind === 'cell' && x.id === slotId));
+    if (j < 0) return { moves: 0, nested: 0 };
+    const p = nestPassage(nestPlan(doc.nest, layout, clipLength).pages, layout, doc.nest, j, clipPlayOf(clipLength.play?.(slotId)));
+    return { moves: p.to - p.from, nested: p.to - p.from - (p.core.to - p.core.from) };
+  };
   const natural = useMemo(() => naturalLength(doc, layout, clipLength, filledOf(resolved), opener), [doc, layout, resolved, clipLength, opener]);
   // A Défilé's ticks, played live with the stage and mixed into the Reel.
   const ticks = useMemo(() => (opener?.kind === 'defile' && doc.opener.ticks ? defileTicks(opener) : []), [opener, doc.opener.ticks]);
@@ -284,7 +295,7 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
   ticksRef.current = ticks;
   const [page, setPage] = useState(0);
   const pageCount = layout.pages.length;
-  const restT = (p: number) => (film.pages[p]?.allOn ?? 0) + 0.05;
+  const restT = (p: number) => restTime(film, doc.motion, p);
   // The playhead lives OUTSIDE React state (`performance.md`): the stage paints from the clock and the scrubber reads it,
   // so a playing film re-renders the editor only when its page or its opener changes — never per frame.
   const [clock] = useState(() => {
@@ -1121,7 +1132,7 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
               />
             )}
             {doc.template === 'nest' && slot?.picture?.kind === 'video' && (
-              <NestClipSection pic={slot.picture} length={clips.lengths.get(slot.picture.key) ?? slot.picture.duration ?? 0} base={doc.nest.hold + doc.nest.move} change={change} />
+              <NestClipSection pic={slot.picture} length={clips.lengths.get(slot.picture.key) ?? slot.picture.duration ?? 0} base={doc.nest.hold + doc.nest.move} passage={clipPassage(slot.id)} dive={doc.nest.direction === 'dive'} change={change} />
             )}
             {slot ? (
               <SlotSection
@@ -1228,6 +1239,7 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
               onPlay={playOpener}
             />
             {doc.template === 'nest' ? <NestMotionSection doc={doc} change={change} /> : <MotionSection doc={doc} change={change} />}
+            <FrameRateSection doc={doc} change={change} />
           </>
         );
       case 'export':

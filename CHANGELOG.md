@@ -9,6 +9,15 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 
 ## [Unreleased]
 
+### Added
+
+- Recap: *Motion › Frame rate*, for every recap — the film at 24, 15, 10 or 5 images a second for a jerky, hand-made
+  feel, and the clips at a rate of their own (a smooth camera over jerky clips, or the reverse). The opener and the end
+  card stay smooth; the file stays at 30 or 60 with its images repeated, and a film at 24 is written at 24.
+- Recap: a clip in a Nest keeps moving where you say — *This clip › Plays while*: as it is revealed, held, shrinking, or
+  nested in the next picture, where it loops. A clip you add now moves from its reveal until it has landed; the Nests
+  you already made play as before.
+
 ### Changed
 
 - The home page is an index of the tools by name: one line per editor, with your last documents beside it as pictures (projects, a trip's days, a roll, an atlas, the series' covers, mosaics, recaps), at every width and without hovering. The smaller tools sit on the line of the editor they go with. A line still opens the tool's gallery.

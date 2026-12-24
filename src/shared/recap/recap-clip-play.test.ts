@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CLIP_PLAY, clipPlayOf, clipWindow, describeClipPlay, excerptSpan, readClipPlay, storedClipPlay } from './recap-clip-play';
+import { ADDED_CLIP_PLAY, DEFAULT_CLIP_PLAY, clipMoments, clipPlayOf, clipWindow, describeClipPlay, excerptSpan, readClipPlay, storedClipPlay, toggledMoment } from './recap-clip-play';
 import { clipRate, clipTime } from './recap-motion';
 
 const TEN = 10;
@@ -10,7 +10,7 @@ describe('how a clip spends its time on screen', () => {
     expect(storedClipPlay(clipPlayOf(null))).toBeUndefined();
     expect(storedClipPlay({ ...DEFAULT_CLIP_PLAY, onScreen: 3 })).toEqual({ ...DEFAULT_CLIP_PLAY, onScreen: 3 });
     expect(readClipPlay({ mode: 'excerpt', speed: 1, start: 0, frame: 0, onScreen: null })).toBeUndefined();
-    expect(readClipPlay({ mode: 'whole', speed: 7, start: -3, onScreen: 99 })).toEqual({ mode: 'whole', speed: 1, start: 0, frame: 0, onScreen: 15 });
+    expect(readClipPlay({ mode: 'whole', speed: 7, start: -3, onScreen: 99 })).toEqual({ ...DEFAULT_CLIP_PLAY, mode: 'whole', onScreen: 15 });
     expect(readClipPlay('whole')).toBeUndefined();
   });
 
@@ -57,6 +57,20 @@ describe('how a clip spends its time on screen', () => {
     for (const t of [0, 20, 21.7, 22.99, 50]) expect(clipTime(w, TEN, t)).toBeCloseTo(t >= 23 ? 4 - 1 / 30 : 4, 6);
     expect(clipRate(w, TEN, 21)).toBe(0);
     expect(describeClipPlay(play, 3, TEN)).toBe('paused at 4.0 s');
+  });
+
+  it('moves in the moments asked, held always, nested with the one it leans on', () => {
+    // Stored before the moments existed: held and shrinking, as it always played.
+    expect(clipMoments(clipPlayOf({ mode: 'whole' }))).toEqual({ revealed: false, held: true, shrinking: true, nested: false });
+    expect(storedClipPlay({ ...ADDED_CLIP_PLAY })).toEqual({ ...DEFAULT_CLIP_PLAY, revealed: true });
+    const nested = toggledMoment({ ...DEFAULT_CLIP_PLAY, shrinking: false }, 'nested');
+    expect(nested).toMatchObject({ shrinking: true, nested: true, revealed: false });
+    expect(toggledMoment(nested, 'shrinking')).toMatchObject({ shrinking: false, nested: false });
+    expect(toggledMoment(nested, 'held')).toBe(nested);
+    // Diving in, a picture is the inset before its page: nested leans on the reveal.
+    expect(toggledMoment(DEFAULT_CLIP_PLAY, 'nested', true)).toMatchObject({ revealed: true, nested: true });
+    expect(readClipPlay({ mode: 'excerpt', nested: 'yes', revealed: true })).toEqual(ADDED_CLIP_PLAY);
+    expect(describeClipPlay({ ...DEFAULT_CLIP_PLAY, mode: 'whole' }, 5, TEN, 1)).toBe('10.0 s in 4.0 s · 2.5× · loops');
   });
 
   it('says when the clip’s length is not known', () => {

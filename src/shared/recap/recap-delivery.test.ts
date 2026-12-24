@@ -37,6 +37,8 @@ describe('a film that is published', () => {
     expect(publishDelivery(max)).toEqual({ ...max, quality: 'high', fps: 30 });
     expect(deliveryBitrate(publishDelivery(max), 1080, 1920)).toBe(16e6);
     expect(publishLowered(max)).toBe('Maximum → High, 60 → 30 fps');
+    // A film at 24 is written at 24 whatever the delivery says: nothing to lower.
+    expect(publishLowered(max, 24)).toBe('Maximum → High');
     const std = readDelivery({ quality: 'standard' });
     expect(publishDelivery(std)).toEqual(std);
     expect(publishLowered(std)).toBeNull();

@@ -18,7 +18,8 @@
 import { developOrNull, type DevelopSettings } from '../develop/develop';
 import { readMaterial, type RawMaterial } from '../develop/raw-choice';
 import { readSensorCurve, type SensorCurve } from '../develop/sensor-curve';
-import { readClipPlay, type ClipPlay } from './recap-clip-play';
+import { ADDED_CLIP_PLAY, readClipPlay, type ClipPlay } from './recap-clip-play';
+import { CLIPS_RATES, FILM_RATES, type ClipsRate, type FilmRate } from './recap-rate';
 import { gradeOrNull, type SavedGrade } from '../lut/saved-grade';
 import { DEFAULT_TEXT_STYLE, readTextStyle, readTextStyles, type TextRole, type TextStyle } from './recap-text';
 import { readFrame, type Frame } from './recap-frame';
@@ -262,6 +263,9 @@ export interface RecapMotion {
   bands: BandMotion;
   bandHold: number;
   bandPan: boolean;
+  /** Images a second the film moves at (0 = every frame), and its clips (`recap-rate.ts`). */
+  fps: FilmRate;
+  clipFps: ClipsRate;
 }
 
 export interface RecapSound {
@@ -384,6 +388,8 @@ export const DEFAULT_MOTION: RecapMotion = {
   bands: 'none',
   bandHold: 0.9,
   bandPan: false,
+  fps: 0,
+  clipFps: 'same',
 };
 
 export const DEFAULT_BACKGROUND: RecapBackground = {
@@ -542,8 +548,7 @@ const str = (v: unknown): string | null => (typeof v === 'string' ? v : null);
 const num = (v: unknown, min: number, max: number, fallback: number): number =>
   typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback;
 const bool = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback);
-const oneOf = <T extends string>(v: unknown, all: readonly T[], fallback: T): T =>
-  typeof v === 'string' && (all as readonly string[]).includes(v) ? (v as T) : fallback;
+const oneOf = <T extends string | number>(v: unknown, all: readonly T[], fallback: T): T => ((all as readonly unknown[]).includes(v) ? (v as T) : fallback);
 const time = (v: unknown, fallback: number) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : fallback);
 const HEX = /^#[0-9a-f]{6}$/i;
 
@@ -728,6 +733,8 @@ export function sanitizeMotion(raw: unknown, base: RecapMotion = DEFAULT_MOTION)
     bands: oneOf(r.bands, BAND_MOTIONS, base.bands),
     bandHold: num(r.bandHold, BAND_HOLD.min, BAND_HOLD.max, base.bandHold),
     bandPan: bool(r.bandPan, base.bandPan),
+    fps: oneOf(r.fps, FILM_RATES, base.fps),
+    clipFps: oneOf(r.clipFps, CLIPS_RATES, base.clipFps),
   };
 }
 
@@ -873,10 +880,16 @@ export function withRecap(doc: RecapDoc, patch: Partial<RecapDoc>, now: number =
   return next;
 }
 
-/** Pictures added to the pool — the ones already there are kept as they are. */
+/**
+ * Pictures added to the pool — the ones already there are kept as they are. A
+ * clip that joins a Nest plays from the moment it is revealed (lab 4, call 3):
+ * written on it as it arrives, so the clips a Nest already holds never change.
+ */
 export function withPictures(doc: RecapDoc, added: readonly RecapPicture[], now: number = Date.now()): RecapDoc {
   const keys = new Set(doc.pictures.map((p) => p.key));
-  const fresh = added.filter((p) => !keys.has(p.key) && (keys.add(p.key), true));
+  const fresh = added
+    .filter((p) => !keys.has(p.key) && (keys.add(p.key), true))
+    .map((p) => (doc.template === 'nest' && p.kind === 'video' && !p.play ? { ...p, play: { ...ADDED_CLIP_PLAY } } : p));
   if (!fresh.length) return doc;
   return withRecap(doc, { pictures: [...doc.pictures, ...fresh].slice(0, MAX_RECAP_PICTURES) }, now);
 }
