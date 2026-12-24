@@ -53,7 +53,7 @@ const JOBS = [
 for (const job of JOBS) {
   const svg = readFileSync(join(ICONS_DIR, job.src));
   let pipeline = sharp(svg, { density: 384 }).resize(job.size, job.size);
-  if (job.flatten) pipeline = pipeline.flatten({ background: '#f4f0e7' });
+  if (job.flatten) pipeline = pipeline.flatten({ background: '#1b1813' });
   await pipeline.png().toFile(join(ICONS_DIR, job.out));
   console.log(`✓ ${job.out} (${job.size}×${job.size}) — ${job.why}`);
 }

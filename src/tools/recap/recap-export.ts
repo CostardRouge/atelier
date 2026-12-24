@@ -13,6 +13,7 @@ import { aacPrimingSeconds } from '../../shared/media/audio-encode';
 import { encodeFrames } from '../../shared/media/render-video';
 import { FORMATS, type RecapDoc } from '../../shared/recap/recap-doc';
 import type { RecapLayout } from '../../shared/recap/recap-layout';
+import { clipsRateOf, fileFps, filmMoment, tick } from '../../shared/recap/recap-rate';
 import { clipTime, loopTime, pageAt, restAt, type FilmPlan } from '../../shared/recap/recap-motion';
 import { drawCover, paintSlideTitle, paintRecap, type Drawable, type PaintSources } from '../../shared/recap/recap-paint';
 import { paintFilm, paintOpener } from '../../shared/recap/recap-opener-paint';
@@ -350,12 +351,15 @@ export async function exportFilm(input: ExportInput, onProgress: (p: FilmProgres
     canvas.width = W;
     canvas.height = H;
     const g = canvas.getContext('2d')!;
+    const fps = fileFps(d.fps, doc.motion);
+    // The image on the canvas (`recap-rate.ts`): held, it is encoded again without being painted again.
+    let drawn = '';
     const blob = await encodeFrames({
       width: W,
       height: H,
       seconds: film.total + card,
-      fps: d.fps,
-      bitrate: deliveryBitrate(d, W, H),
+      fps,
+      bitrate: deliveryBitrate({ quality: d.quality, fps }, W, H),
       passes: d.passes,
       onPasses: (_used, reason) => {
         onePass = reason;
@@ -366,12 +370,17 @@ export async function exportFilm(input: ExportInput, onProgress: (p: FilmProgres
       },
       draw: async (t) => {
         if (card && t >= film.total) {
+          drawn = '';
           // Its ground follows the film: the canvas still holds the last frame when the card begins.
           cardDark ??= frameIsDark(g, W, H);
           g.setTransform(1, 0, 0, 1, 0, 0);
           paintEndCard(g, W, H, t - film.total, { words: style.words, tool: RECAP_SIGNS_AS, dark: cardDark });
           return canvas;
         }
+        const at = filmMoment(film, doc.motion, t);
+        const image = `${at.t}|${at.clip}`;
+        if (image === drawn) return canvas;
+        drawn = image;
         const page = pageAt(film, t);
         const plan = film.pages[page];
         const waits: Promise<void>[] = [];
@@ -379,10 +388,10 @@ export async function exportFilm(input: ExportInput, onProgress: (p: FilmProgres
           const key = slotKey.get(slot);
           const c = key ? clips.get(key) : undefined;
           if (!c) continue;
-          const at = clipTime(windows, c.length, t);
-          if (at !== null) waits.push(seek(c, at));
+          const own = clipTime(windows, c.length, at.clip);
+          if (own !== null) waits.push(seek(c, own));
         }
-        if (bg) waits.push(seek(bg, loopTime(bgLoop, bg.length, t)));
+        if (bg) waits.push(seek(bg, loopTime(bgLoop, bg.length, at.clip)));
         await Promise.all(waits);
         g.setTransform(1, 0, 0, 1, 0, 0);
         paintFilm(g, W, doc, input.resolved, input.layout, film, sources, { t, page, aliases: input.aliases, clipSlides: input.clipSlides, pan: true });
@@ -484,15 +493,18 @@ export async function exportClipSlide(input: ExportInput, key: string, onProgres
     const g = canvas.getContext('2d')!;
     const seconds = Math.max(0.5, Math.min(CLIP_SLIDE_MAX, c.length));
     const d = input.doc.delivery;
+    // A clip on its own slide changes at the clips' rate, as it does in the film.
+    const rate = clipsRateOf(input.doc.motion);
+    const fps = fileFps(d.fps, { fps: rate });
     return await encodeFrames({
       width: W,
       height: H,
       seconds,
-      fps: d.fps,
-      bitrate: deliveryBitrate(d, W, H),
+      fps,
+      bitrate: deliveryBitrate({ quality: d.quality, fps }, W, H),
       passes: d.passes,
       draw: async (t) => {
-        await seek(c, t);
+        await seek(c, tick(t, rate));
         g.imageSmoothingEnabled = true;
         g.imageSmoothingQuality = 'high';
         g.fillStyle = '#141210';
@@ -564,7 +576,7 @@ export async function renderPostFiles(
   onProgress: (p: FilmProgress) => void,
   signal: AbortSignal,
 ): Promise<File[]> {
-  // What is PUBLISHED is capped at what every network takes (`publishDelivery`): 30 fps, High at most.
+  // What is PUBLISHED is capped at what every network takes (`publishDelivery`): 30 fps (24 for a film at 24), High at most.
   const safe: ExportInput = { ...input, doc: { ...input.doc, delivery: publishDelivery(input.doc.delivery) } };
   if (kind === 'carousel') return renderCarouselFiles(safe, order, base, onProgress, signal);
   const r = await exportFilm(safe, onProgress, signal);

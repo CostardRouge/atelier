@@ -5,6 +5,7 @@ import type { FilmPlan } from '../../shared/recap/recap-motion';
 import { DEFAULT_FRAME, MAX_ZOOM, panFrame, rotateFrame, sourceRect, zoomFrame, zoomFrameAbout, type Frame } from '../../shared/recap/recap-frame';
 import type { Drawable, PaintSources } from '../../shared/recap/recap-paint';
 import { paintFilm } from '../../shared/recap/recap-opener-paint';
+import { filmMoment } from '../../shared/recap/recap-rate';
 import type { DeviceAliases, ResolvedRecap } from '../../shared/recap/recap-slots';
 import { pileShows } from '../../shared/recap/recap-pile';
 import SignatureOverlay from '../../shared/signature/SignatureOverlay';
@@ -125,9 +126,16 @@ export default function RecapStage(props: Props) {
   const [nestLive, setNestLive] = useState<{ key: string; spot: NestSpot } | null>(null);
   const painted = nestLive && !pan ? { ...doc, nest: { ...doc.nest, hand: { ...doc.nest.hand, [nestLive.key]: nestLive.spot } } } : doc;
   const stageCanvas = useCallback(() => canvas.current, []);
+  /** The held image the playing stage last drew (`recap-rate.ts`): at 10 a second, fifty of its sixty frames draw nothing. */
+  const drawn = useRef('');
+  const heldImage = (t: number) => {
+    const m = filmMoment(film, doc.motion, t);
+    return `${m.t}|${m.clip}`;
+  };
   const paint = (t: number) => {
     const c = canvas.current;
     if (!c || !size.w) return;
+    drawn.current = heldImage(t);
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const w = Math.round(size.w * dpr);
     const h = Math.round(size.h * dpr);
@@ -143,7 +151,9 @@ export default function RecapStage(props: Props) {
   useEffect(() => {
     paint(clock.t);
   }, [painted, resolved, layout, film, sources, page, version, size, aliases, clipSlides, pan, clock, gamut]);
-  useClockPaint(clock, paint);
+  useClockPaint(clock, (t) => {
+    if (!pan || heldImage(t) !== drawn.current) paint(t);
+  });
 
   // ---- pointer: select, drag a picture onto another cell, drag the heading ----
   const drag = useRef<{ hit: Hit; x: number; y: number; moved: boolean; pointer: number } | null>(null);

@@ -20,6 +20,7 @@ import {
   type RelayPassage,
 } from './recap-relay';
 import { paintRecap, type Ctx2D } from './recap-paint';
+import { filmMoment, restTime } from './recap-rate';
 import { resolveRecap } from './recap-slots';
 import { styleOf, withStyle } from './recap-style';
 
@@ -267,5 +268,15 @@ describe('a page at rest', () => {
     }) as unknown as Ctx2D;
     paintRecap(g, 270, doc, resolved, layout, film, { still: (key) => ({ image: key as unknown as CanvasImageSource, width: 1500, height: 1000 }) }, { t: restAt(film.pages[2]), page: 2 });
     expect(drawn).toEqual(['p:2']);
+  });
+
+  it('keeps that instant when the film holds its images', () => {
+    const { film } = planOf(relayOf(4));
+    const rates = { fps: 5, clipFps: 'same' } as const;
+    film.pages.forEach((x, i) => {
+      expect(restTime(film, rates, i)).toBe(x.allOn);
+      expect(filmMoment(film, rates, x.allOn).t).toBe(x.allOn);
+    });
+    expect(filmMoment(film, rates, film.pages[1].start + 0.33).t).toBeCloseTo(film.pages[1].start + 0.2, 6);
   });
 });

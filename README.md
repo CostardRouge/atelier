@@ -43,9 +43,13 @@ Today it ships fourteen tools, converging into a few editors:
   picture around it (the shape settles while the camera pulls back). A clip in a Nest plays:
   selected, its slide offers **This clip** — *Whole clip* (stretched into its
   time on screen, the speed said), *Excerpt* (a part dragged on its filmstrip,
-  at 0.5×, 1× or 2×) or *Still* (one frame) — and its own *On screen* time; it
-  waits on its first frame before its page and stops on its last after, silent
-  like every recap clip; *Sort
+  at 0.5×, 1× or 2×) or *Still* (one frame) — and its own *On screen* time.
+  *Plays while* says when it moves — as it is *Revealed*, *Held*, *Shrinking*, or
+  still running once *Nested* in the next picture, where it loops one level deep —
+  and it holds its first or last image the rest of the time, silent
+  like every recap clip. *Motion › Frame rate*, on every recap, brings the film down
+  to 24, 15, 10 or 5 images a second, and the clips to a rate of their own (the file
+  stays at 30 or 60, its images repeated; only a film at 24 is written at 24); *Sort
   by colour* proposes an order in which each picture is close in colour to its
   neighbour — yours beside it, a strength, nothing moved until *Apply*. The recap
   fills itself from your Winnow (or your files) — or takes exactly the pictures
@@ -4545,15 +4549,19 @@ Deployed via GitHub Pages at [`atelier.steeve.website`](https://atelier.steeve.w
 
 ### Icons and the home screen
 
-Add Atelier to a phone's home screen and you get the mark — the ink frame with
-its vermilion dot — not a screenshot of whatever page you were on. That takes a
+Add Atelier to a phone's home screen and you get the mark — a paper frame
+on ink with its vermilion dot — not a screenshot of whatever page you were on. That takes a
 real PNG: iOS reads `apple-touch-icon` and nothing else, in Safari and in
 Chrome for iOS alike, since both are WebKit. Android's launcher reads the
 manifest's 192/512 pair, plus a maskable pair so its own shape mask never clips
-the drawing.
+the drawing. Both phones get the light frame on a dark tile, where the browser
+tab keeps ink on paper: iOS darkens a light icon by itself when its icon style
+is Dark, and an ink frame disappeared into it. An icon already on a home screen
+keeps the old drawing until it is removed and added again — export the
+documents kept in the app first, iOS may delete them with it.
 
 The three SVG sources live in `public/icons/` (rounded tile, full-bleed Apple
-square, inverted maskable); `node scripts/gen-icons.mjs` rasterises the seven
+square and maskable, both inverted); `node scripts/gen-icons.mjs` rasterises the seven
 PNGs beside them, and the output is committed — a static host cannot make them
 on the fly. Change the mark in the sources, re-run it, commit both halves.
 Tapping that icon opens Atelier **as its own app** — no address bar, and the

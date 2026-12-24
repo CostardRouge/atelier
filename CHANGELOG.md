@@ -22,6 +22,12 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
   Circle, Diamond, Snake, Blinds, Checker, Noise), where it starts, how long it lasts, whether the next one waits for it
   or chases it, and how a tile arrives. Three ready sequences, *Apply to all*, *Surprise me*, and transitions on the
   beat of your sound. *Layout* sets the columns and the grid's black lines. Clips play while they pass.
+- Recap: *Motion › Frame rate*, for every recap — the film at 24, 15, 10 or 5 images a second for a jerky, hand-made
+  feel, and the clips at a rate of their own (a smooth camera over jerky clips, or the reverse). The opener and the end
+  card stay smooth; the file stays at 30 or 60 with its images repeated, and a film at 24 is written at 24.
+- Recap: a clip in a Nest keeps moving where you say — *This clip › Plays while*: as it is revealed, held, shrinking, or
+  nested in the next picture, where it loops. A clip you add now moves from its reveal until it has landed; the Nests
+  you already made play as before.
 
 ### Changed
 
@@ -34,6 +40,9 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 
 - Recap: a clip added from a file on this device plays. Its length was read as zero, so it showed its first picture only
   (add the file again in a recap made before).
+- The app's icon on an iPhone or iPad stays readable with iOS's Dark icons: a light frame on a dark tile, as on
+  Android. An icon already installed changes only once you remove it and add it again; export the documents you keep
+  in that app first, as iOS may delete them with it.
 
 ## [1.19.0] - 2026-12-21 — Malachite
 

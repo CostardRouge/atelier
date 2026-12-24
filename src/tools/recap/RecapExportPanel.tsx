@@ -24,6 +24,7 @@ import { createPortal } from 'react-dom';
 import type { PublishCheck, PublishKind } from '../../shared/recap/recap-publish';
 import { hasOpenerSlide } from '../../shared/recap/recap-opener-plan';
 import { carouselSlides } from '../../shared/recap/recap-layout';
+import { fileFps } from '../../shared/recap/recap-rate';
 import { QUALITIES, QUALITY_LABEL, deliveryBitrate, deliverySize, sizeText, type Quality, type RecapDelivery } from '../../shared/recap/recap-delivery';
 import { supportsQuantizer } from '../../shared/media/two-pass';
 import type { GamutChoice } from '../../shared/colour/gamut';
@@ -76,12 +77,15 @@ function useTwoPassSupport(): boolean | null {
  */
 function QualitySection({ doc, change, seconds, originals }: { doc: RecapDoc; change: Change; seconds: number; originals: boolean }) {
   const d = doc.delivery;
+  // A film at 24 (Motion › Frame rate) is written at 24: the choice waits.
+  const fps = fileFps(d.fps, doc.motion);
+  const at24 = fps === 24 ? 'This film moves at 24 a second (Motion › Frame rate), and so does its file' : false;
   const twoPass = useTwoPassSupport();
   const set = (patch: Partial<RecapDelivery>) => change((x) => withRecap(x, { delivery: { ...x.delivery, ...patch } }));
   const { width: W, height: H } = FORMATS[doc.format];
-  const mbps = (q: Quality) => (deliveryBitrate({ quality: q, fps: d.fps }, W, H) / 1e6).toFixed(0);
+  const mbps = (q: Quality) => (deliveryBitrate({ quality: q, fps }, W, H) / 1e6).toFixed(0);
   return (
-    <InspectorSection id="recap-quality" title="Quality" defaultOpen={false} summary={`${QUALITY_LABEL[d.quality]} · ${d.fps} fps · ${d.passes === 2 ? '2 passes' : '1 pass'}${originals && d.media === 'original' ? ' · originals' : ''}`}>
+    <InspectorSection id="recap-quality" title="Quality" defaultOpen={false} summary={`${QUALITY_LABEL[d.quality]} · ${fps} fps · ${d.passes === 2 ? '2 passes' : '1 pass'}${originals && d.media === 'original' ? ' · originals' : ''}`}>
       <div className="flex flex-col gap-2">
         <Segmented<Quality>
           size="sm"
@@ -98,8 +102,8 @@ function QualitySection({ doc, change, seconds, originals }: { doc: RecapDoc; ch
           value={String(d.fps)}
           onChange={(v) => set({ fps: v === '60' ? 60 : 30 })}
           options={[
-            { id: '30', label: '30 fps', title: 'What the socials play' },
-            { id: '60', label: '60 fps', title: 'Smoother entrances and pans — twice the frames to paint' },
+            { id: '30', label: '30 fps', title: 'What the socials play', disabled: at24 },
+            { id: '60', label: '60 fps', title: 'Smoother entrances and pans — twice the frames to paint', disabled: at24 },
           ]}
         />
         <Segmented
@@ -143,7 +147,7 @@ function QualitySection({ doc, change, seconds, originals }: { doc: RecapDoc; ch
           </ToggleField>
         )}
         <p className="m-0 font-mono text-2xs text-muted tabular-nums">
-          ≈ {(deliveryBitrate(d, W, H) / 1e6).toFixed(1)} Mb/s · about {sizeText(deliverySize(d, W, H, seconds, Boolean(doc.sound)))}
+          ≈ {(deliveryBitrate({ quality: d.quality, fps }, W, H) / 1e6).toFixed(1)} Mb/s · about {sizeText(deliverySize({ quality: d.quality, fps }, W, H, seconds, Boolean(doc.sound)))}
           {d.passes === 2 && twoPass === false ? ' · one pass here' : ''}
         </p>
       </div>
@@ -406,7 +410,7 @@ export default function RecapExportPanel({
       const r = await exportFilm(input(), report(task), signal);
       downloadBlob(r.blob, `${base}.mp4`);
       const bits = [r.silent ? `exported without sound: ${r.silent}` : doc.sound ? 'exported with its sound' : 'exported, silent: no sound was added'];
-      bits.push(`${sizeText(r.blob.size)}, ${doc.delivery.fps} fps`);
+      bits.push(`${sizeText(r.blob.size)}, ${fileFps(doc.delivery.fps, doc.motion)} fps`);
       if (r.onePass) bits.push(`one pass: ${r.onePass}`);
       if (r.prints) bits.push(`${r.prints} picture${r.prints === 1 ? '' : 's'} from ${r.prints === 1 ? 'its' : 'their'} print, the original out of reach`);
       if (r.converted) bits.push(`${r.converted} original${r.converted === 1 ? '' : 's'} converted by ffmpeg`);
@@ -497,8 +501,9 @@ export default function RecapExportPanel({
     if (again) setChoice((cur) => ({ ...cur, mode: 'publish' }));
   }, [again]);
   const pages = layout.pages.length;
+  const fps = fileFps(doc.delivery.fps, doc.motion);
   const SAVE: Record<SaveKind, { label: string; hint: string; run: () => void }> = {
-    video: { label: `Export video · ${filmSeconds.toFixed(1)} s`, hint: `${W} × ${H} · ${doc.delivery.fps} fps · about ${sizeText(deliverySize(doc.delivery, W, H, filmSeconds, Boolean(doc.sound)))}${doc.signature.on ? ` · end card +${END_CARD_SECONDS} s` : ''}`, run: () => void exportVideo() },
+    video: { label: `Export video · ${filmSeconds.toFixed(1)} s`, hint: `${W} × ${H} · ${fps} fps · about ${sizeText(deliverySize({ quality: doc.delivery.quality, fps }, W, H, filmSeconds, Boolean(doc.sound)))}${doc.signature.on ? ` · end card +${END_CARD_SECONDS} s` : ''}`, run: () => void exportVideo() },
     stills: { label: pages > 1 ? `Export ${pages} stills` : 'Export the still', hint: `${pages} PNG · ${W} × ${H}, each page as it rests`, run: () => void exportStills() },
     carousel: { label: `Export the carousel · ${slides}`, hint: `${slides} slides in the strip's order${clips.length ? `, ${clips.length} as video` : ''}, numbered`, run: () => void exportCarousel() },
   };
