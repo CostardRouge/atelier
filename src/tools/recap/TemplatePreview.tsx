@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { FORMATS, type RecapTemplate } from '../../shared/recap/recap-doc';
 import { layoutRecap } from '../../shared/recap/recap-layout';
-import { filledOf, pageAt, planFilm } from '../../shared/recap/recap-motion';
+import { filledOf, pageAt, planFilm, restAt } from '../../shared/recap/recap-motion';
 import { paintRecap } from '../../shared/recap/recap-paint';
 import { resolveRecap } from '../../shared/recap/recap-slots';
 import { prefersReducedMotion } from '../../shared/ui/reduced-motion';
@@ -39,17 +39,20 @@ export default function TemplatePreview({ template, anchor, height, playing = fa
     const g = canvas.getContext('2d');
     if (!g) return;
     const src = sampleSources();
-    const draw = (t: number) => paintRecap(g, canvas.width, model.doc, model.resolved, model.layout, model.film, src, { t, page: whole ? pageAt(model.film, t) : 0 });
+    const draw = (t: number) => paintRecap(g, canvas.width, model.doc, model.resolved, model.layout, model.film, src, { t, page: whole || model.film.peek ? pageAt(model.film, t) : 0 });
     const end = model.film.pages[0]?.allOn ?? model.film.total;
     if (!playing || prefersReducedMotion()) {
       started.current = null;
-      draw(end + 0.5);
+      // A Relay at rest is one picture: its card shows two of them passing, the spiral half way.
+      const passing = model.film.relay?.[3];
+      draw(passing ? (passing.at + passing.end) / 2 : restAt(model.film.pages[0], 0.5));
       return;
     }
     let raf = 0;
     started.current ??= performance.now();
     const t0 = started.current;
-    const loop = whole ? Math.max(end + 1.4, model.film.total) : end + 1.4;
+    // A page whose pictures leave plays to its seam, and so do a Relay and a Peek: half of it would cut it mid-way.
+    const loop = model.film.pages[0]?.leaves || model.film.relay || model.film.peek ? model.film.total : whole ? Math.max(end + 1.4, model.film.total) : end + 1.4;
     const tick = () => {
       const t = ((performance.now() - t0) / 1000) % loop;
       draw(t);

@@ -21,13 +21,16 @@ import { readSensorCurve, type SensorCurve } from '../develop/sensor-curve';
 import { ADDED_CLIP_PLAY, readClipPlay, type ClipPlay } from './recap-clip-play';
 import { CLIPS_RATES, FILM_RATES, type ClipsRate, type FilmRate } from './recap-rate';
 import { gradeOrNull, type SavedGrade } from '../lut/saved-grade';
-import { DEFAULT_TEXT_STYLE, readTextStyle, readTextStyles, type TextRole, type TextStyle } from './recap-text';
+import { DEFAULT_TEXT_STYLE, presetStyle, readTextStyle, readTextStyles, type TextRole, type TextStyle } from './recap-text';
 import { readFrame, type Frame } from './recap-frame';
 import { readDelivery, type RecapDelivery } from './recap-delivery';
 import { defaultCarousel, readCarousel, type RecapCarousel } from './recap-carousel';
 import { readOpener, type RecapOpener } from './recap-opener';
 import { readPlaces, type RecapPlaces } from './recap-places';
 import { readNest, type RecapNest } from './recap-nest';
+import { readPile, type RecapPile } from './recap-pile';
+import { readRelay, type RecapRelay } from './recap-relay';
+import { readPeek, type PeekMade, type RecapPeek } from './recap-peek';
 import { readPublish, type RecapPublish } from './recap-publish';
 import { readBeat, type RecapBeat } from './recap-beat';
 import { BAND_HOLD, BAND_MOTIONS, type BandMotion } from './recap-bands';
@@ -49,12 +52,12 @@ export const MAX_SLIDES = 20;
 export const MIN_LENGTH = 3;
 export const MAX_LENGTH = 90;
 
-export type RecapTemplate = 'month' | 'onThisDay' | 'week' | 'grid' | 'single' | 'dump' | 'sheets' | 'wrapped' | 'second' | 'nest';
-export const TEMPLATES: readonly RecapTemplate[] = ['month', 'onThisDay', 'week', 'grid', 'single', 'dump', 'sheets', 'wrapped', 'second', 'nest'];
+export type RecapTemplate = 'month' | 'onThisDay' | 'week' | 'grid' | 'single' | 'dump' | 'sheets' | 'wrapped' | 'second' | 'nest' | 'pile' | 'relay' | 'peek';
+export const TEMPLATES: readonly RecapTemplate[] = ['month', 'onThisDay', 'week', 'grid', 'single', 'dump', 'sheets', 'wrapped', 'second', 'nest', 'pile', 'relay', 'peek'];
 /** The templates about a PERIOD (two clicks: its first day, its last), not a month, a week or a day. */
-export const PERIOD_TEMPLATES: readonly RecapTemplate[] = ['grid', 'single', 'dump', 'sheets', 'wrapped', 'second', 'nest'];
-/** The templates that ARE a list of pictures — a dump's slides, a sheet's length, a nest's chain: their carousel is their pictures. */
-export const LIST_TEMPLATES: readonly RecapTemplate[] = ['dump', 'sheets', 'nest'];
+export const PERIOD_TEMPLATES: readonly RecapTemplate[] = ['grid', 'single', 'dump', 'sheets', 'wrapped', 'second', 'nest', 'pile', 'relay', 'peek'];
+/** The templates that ARE a list of pictures — a dump's slides, a sheet's length, a nest's chain, a pile, a relay, a peek: their carousel is their pictures. */
+export const LIST_TEMPLATES: readonly RecapTemplate[] = ['dump', 'sheets', 'nest', 'pile', 'relay', 'peek'];
 export const isListTemplate = (template: RecapTemplate) => LIST_TEMPLATES.includes(template);
 
 export type RecapFormat = 'story' | 'portrait' | 'square';
@@ -344,6 +347,12 @@ export interface RecapDoc {
   places: RecapPlaces;
   /** A Nest's camera, insets and placement (`recap-nest.ts`); kept, unused, by every other template. */
   nest: RecapNest;
+  /** A Pile's path, rhythm and title (`recap-pile.ts`); kept, unused, by every other template. */
+  pile: RecapPile;
+  /** A Relay's grid and its passages from picture to picture (`recap-relay.ts`); kept, unused, by every other template. */
+  relay: RecapRelay;
+  /** A Peek's tiles, grid and what it is made for (`recap-peek.ts`); kept, unused, by every other template. */
+  peek: RecapPeek;
   /** Whether its exports are signed «Made with Atelier · Recap», in which corner, on which slides (`shared/signature/`). */
   signature: DocSignature;
   /** Its post: the caption, its approval, what was sent to Postiz (`recap-publish.ts`). */
@@ -417,6 +426,12 @@ interface Recipe {
   count?: number;
   /** `hand`: its carousel starts empty and chosen by hand in the Winnow picker (Nest). */
   selection?: 'hand';
+  /** Its ground's treatment, over the defaults. */
+  ground?: Partial<RecapBackground>;
+  /** The style its title starts in: a preset of `TEXT_PRESETS`. */
+  titleStyle?: string;
+  /** Whether its clips follow as slides of their own (yes otherwise). */
+  clipSlides?: boolean;
   /** Its title starts hidden (a Nest is pictures only, as the trend plays it). */
   titleOff?: boolean;
 }
@@ -537,6 +552,53 @@ export const RECIPES: Record<RecapTemplate, Recipe> = {
     font: 'sans',
     count: 8,
     // The lab's recommendation (2026-12-10): the pictures chosen and ordered by hand, which lands in which is the point.
+    selection: 'hand',
+    titleOff: true,
+  },
+  pile: {
+    label: 'Pile',
+    rule: 'Pictures pile up over the title, then leave it alone again',
+    format: 'story',
+    heading: '{period}',
+    subheading: 'me & my',
+    // The title stands over a sharp picture: the blurred ground, its blur and veil at rest.
+    background: 'blur',
+    ground: { blur: 0, veil: 0 },
+    cells: { number: false, videoBadge: false, gap: 0, radius: 0, shadow: 0 },
+    motion: { title: 'none', entrance: 'none', order: 'inOrder', stagger: 0, videos: 'poster' },
+    font: 'serif',
+    titleStyle: 'or-cine',
+    clipSlides: false,
+    count: 40,
+    selection: 'hand',
+  },
+  relay: {
+    label: 'Relay',
+    rule: 'Each picture hands the page to the next, tile by tile',
+    format: 'portrait',
+    heading: '{period}',
+    subheading: '',
+    background: 'ink',
+    cells: { number: false, gap: 0, radius: 0, shadow: 0 },
+    motion: { title: 'none', entrance: 'none', order: 'inOrder', stagger: 0 },
+    font: 'sans',
+    count: 8,
+    selection: 'hand',
+    titleOff: true,
+  },
+  peek: {
+    label: 'Peek',
+    rule: 'The next picture already blinks through a grid at the edge',
+    format: 'portrait',
+    heading: '{period}',
+    subheading: '',
+    background: 'ink',
+    cells: { number: false, gap: 0, radius: 0, shadow: 0 },
+    motion: { title: 'none', entrance: 'none', order: 'inOrder', stagger: 0 },
+    font: 'sans',
+    // Each picture's slide is a video already: its clip needs none of its own.
+    clipSlides: false,
+    count: 8,
     selection: 'hand',
     titleOff: true,
   },
@@ -769,6 +831,12 @@ export function normalizeAnchor(template: RecapTemplate, anchor: IsoDate, weekSt
   return anchor;
 }
 
+/** The heading and its small line in one preset — what a template's title starts in. */
+function titleStyles(id: string | undefined): Partial<Record<TextRole, TextStyle>> | undefined {
+  const style = id ? presetStyle(id) : null;
+  return style ? { heading: style, subheading: { ...style } } : undefined;
+}
+
 export function readRecapDoc(raw: unknown, sourceIdFallback: string, now: number = Date.now()): RecapDoc | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const r = raw as Record<string, unknown>;
@@ -817,21 +885,24 @@ export function readRecapDoc(raw: unknown, sourceIdFallback: string, now: number
     subheading: readText(r.subheading, { text: recipe.subheading, show: Boolean(recipe.subheading) }),
     cta: readText(r.cta, { text: '{videos} inside — swipe', show: false }),
     font: oneOf(r.font, ['sans', 'serif', 'mono'] as const, recipe.font),
-    texts: readTextStyles(r.texts),
+    texts: readTextStyles(r.texts ?? titleStyles(recipe.titleStyle)),
     headingOffset: { x: num(off.x, -0.5, 0.5, 0), y: num(off.y, -0.5, 0.5, 0) },
-    background: sanitizeBackground(r.background ?? { ...DEFAULT_BACKGROUND, kind: recipe.background }),
+    background: sanitizeBackground(r.background ?? { ...DEFAULT_BACKGROUND, kind: recipe.background, ...recipe.ground }),
     cells,
     motion: sanitizeMotion(r.motion, { ...DEFAULT_MOTION, ...recipe.motion }),
     sound: readSound(r.sound),
     look: gradeOrNull(r.look),
     raw: readMaterial(r.raw) ?? null,
-    clipSlides: bool(r.clipSlides, true),
+    clipSlides: bool(r.clipSlides, recipe.clipSlides ?? true),
     length: typeof r.length === 'number' && Number.isFinite(r.length) ? Math.min(MAX_LENGTH, Math.max(MIN_LENGTH, Math.round(r.length * 10) / 10)) : null,
     delivery: readDelivery(r.delivery),
     carousel: readCarousel(r.carousel, template),
     opener: readOpener(r.opener),
     places: readPlaces(r.places),
     nest: readNest(r.nest),
+    pile: readPile(r.pile),
+    relay: readRelay(r.relay),
+    peek: readPeek(r.peek),
     signature: readDocSignature(r.signature),
     publish: readPublish(r.publish),
     createdAt,
@@ -880,6 +951,12 @@ export function withRecap(doc: RecapDoc, patch: Partial<RecapDoc>, now: number =
   return next;
 }
 
+/** A Peek made for the other one: its shape follows, unless it is one that suits both. */
+export function withPeekMade(doc: RecapDoc, made: PeekMade, now: number = Date.now()): RecapDoc {
+  const format = made === 'reel' ? 'story' : doc.format === 'story' ? 'portrait' : doc.format;
+  return withRecap(doc, { peek: { ...doc.peek, made }, format }, now);
+}
+
 /**
  * Pictures added to the pool — the ones already there are kept as they are. A
  * clip that joins a Nest plays from the moment it is revealed (lab 4, call 3):
@@ -887,11 +964,20 @@ export function withRecap(doc: RecapDoc, patch: Partial<RecapDoc>, now: number =
  */
 export function withPictures(doc: RecapDoc, added: readonly RecapPicture[], now: number = Date.now()): RecapDoc {
   const keys = new Set(doc.pictures.map((p) => p.key));
+  // A clip stored without its length (every one added from a file before 2026-12-24) takes it when it is added again.
+  const read = new Map(added.filter((p) => p.kind === 'video' && p.duration).map((p) => [p.key, p]));
+  let healed = false;
+  const kept = doc.pictures.map((p) => {
+    const again = p.kind === 'video' && !p.duration ? read.get(p.key) : undefined;
+    if (!again) return p;
+    healed = true;
+    return { ...p, duration: again.duration, width: again.width, height: again.height };
+  });
   const fresh = added
     .filter((p) => !keys.has(p.key) && (keys.add(p.key), true))
     .map((p) => (doc.template === 'nest' && p.kind === 'video' && !p.play ? { ...p, play: { ...ADDED_CLIP_PLAY } } : p));
-  if (!fresh.length) return doc;
-  return withRecap(doc, { pictures: [...doc.pictures, ...fresh].slice(0, MAX_RECAP_PICTURES) }, now);
+  if (!fresh.length && !healed) return doc;
+  return withRecap(doc, { pictures: [...kept, ...fresh].slice(0, MAX_RECAP_PICTURES) }, now);
 }
 
 /**

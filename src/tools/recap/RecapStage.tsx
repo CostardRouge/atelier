@@ -7,6 +7,7 @@ import type { Drawable, PaintSources } from '../../shared/recap/recap-paint';
 import { paintFilm } from '../../shared/recap/recap-opener-paint';
 import { filmMoment } from '../../shared/recap/recap-rate';
 import type { DeviceAliases, ResolvedRecap } from '../../shared/recap/recap-slots';
+import { pileShows } from '../../shared/recap/recap-pile';
 import SignatureOverlay from '../../shared/signature/SignatureOverlay';
 import type { SignPlace } from '../../shared/signature/signature';
 import type { SignaturePaint } from '../../shared/signature/signature-paint';
@@ -72,6 +73,8 @@ interface Props {
   onPlaceMark?: (at: SignPlace) => void;
   /** A Nest placed by hand, the film at rest: the pair's spot written where it was let go. */
   onNestSpot?: (key: string, spot: NestSpot) => void;
+  /** A Relay's transition in hand opens around one tile: a click on the page is where, in fractions of it — it selects nothing. */
+  onAim?: (x: number, y: number) => void;
 }
 
 const DRAG_PX = 6;
@@ -160,7 +163,12 @@ export default function RecapStage(props: Props) {
     const r = canvas.current!.getBoundingClientRect();
     return { x: (e.clientX - r.left) / scale, y: (e.clientY - r.top) / scale };
   };
-  const hitAt = (e: { clientX: number; clientY: number }): Hit => (pageBox ? hitTest(pageBox, toPage(e).x, toPage(e).y) : { kind: 'background' });
+  // A Pile's pictures come and go: a click is about the one on top at this moment.
+  const showsNow = (id: string) => {
+    const plan = film.pages[Math.min(page, film.pages.length - 1)];
+    return !plan || pileShows(plan, id, clock.t);
+  };
+  const hitAt = (e: { clientX: number; clientY: number }): Hit => (pageBox ? hitTest(pageBox, toPage(e).x, toPage(e).y, showsNow) : { kind: 'background' });
 
   const onPointerDown = (e: ReactPointerEvent) => {
     if (!canvas.current || e.button > 0) return;
@@ -188,6 +196,11 @@ export default function RecapStage(props: Props) {
     setGhost(null);
     if (!d || d.pointer !== e.pointerId) return;
     if (!d.moved) {
+      if (props.onAim && pageBox) {
+        const at = toPage(e);
+        props.onAim(Math.min(1, Math.max(0, at.x / pageBox.width)), Math.min(1, Math.max(0, at.y / pageBox.height)));
+        return;
+      }
       const h = d.hit;
       onSelect(h.kind === 'cell' ? { kind: 'cell', id: h.id } : h.kind === 'text' ? { kind: 'text', id: h.id } : { kind: 'background' });
       return;
@@ -370,7 +383,7 @@ export default function RecapStage(props: Props) {
           }}
           role="img"
           aria-label={`${doc.title}, page ${page + 1} of ${layout.pages.length}`}
-          className={`block w-full h-full touch-none select-none shadow-paper ${framing ? 'cursor-move' : 'cursor-pointer'}`}
+          className={`block w-full h-full touch-none select-none shadow-paper ${framing ? 'cursor-move' : props.onAim ? 'cursor-crosshair' : 'cursor-pointer'}`}
           onPointerDown={framing ? undefined : onPointerDown}
           onPointerMove={framing ? undefined : onPointerMove}
           onPointerUp={framing ? undefined : onPointerUp}
@@ -379,7 +392,7 @@ export default function RecapStage(props: Props) {
             setGhost(null);
           }}
           onDoubleClick={(e) => {
-            if (framing) return;
+            if (framing || props.onAim) return;
             const h = hitAt(e);
             if (h.kind === 'cell' && resolved.slots.find((s) => s.id === h.id)?.picture) onFraming({ kind: 'cell', id: h.id });
             else if (h.kind === 'background' && (doc.background.kind === 'video' || doc.background.kind === 'blur')) onFraming({ kind: 'background' });

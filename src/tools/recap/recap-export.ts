@@ -12,9 +12,10 @@ import { decodeSoundFile, type SoundClip } from '../../shared/audio/sound-clip';
 import { aacPrimingSeconds } from '../../shared/media/audio-encode';
 import { encodeFrames } from '../../shared/media/render-video';
 import { FORMATS, type RecapDoc } from '../../shared/recap/recap-doc';
-import type { RecapLayout } from '../../shared/recap/recap-layout';
+import type { CarouselSlide, RecapLayout } from '../../shared/recap/recap-layout';
+import { slideIsVideo } from '../../shared/recap/recap-peek';
 import { clipsRateOf, fileFps, filmMoment, tick } from '../../shared/recap/recap-rate';
-import { clipTime, loopTime, pageAt, type FilmPlan } from '../../shared/recap/recap-motion';
+import { clipTime, loopTime, pageAt, restAt, type FilmPlan } from '../../shared/recap/recap-motion';
 import { drawCover, paintSlideTitle, paintRecap, type Drawable, type PaintSources } from '../../shared/recap/recap-paint';
 import { paintFilm, paintOpener } from '../../shared/recap/recap-opener-paint';
 import { RECAP_SIGNS_AS, recapMark, recapSignedSlides } from '../../shared/recap/recap-signature';
@@ -22,7 +23,7 @@ import { END_CARD_SECONDS } from '../../shared/signature/signature';
 import { signatureFonts } from '../../shared/signature/signature-fonts';
 import { frameIsDark, paintEndCard, paintSignature } from '../../shared/signature/signature-paint';
 import { SIGNATURE_STYLE_PREF } from '../../shared/signature/signature-pref';
-import { defileTicks, openerRest } from '../../shared/recap/recap-opener-plan';
+import { filmClicks, openerRest } from '../../shared/recap/recap-opener-plan';
 import type { SoundEvent } from '../../shared/audio/sound-event';
 import type { DeviceAliases, ResolvedRecap } from '../../shared/recap/recap-slots';
 import { getClip, getSound, putClip } from './recap-store';
@@ -37,6 +38,8 @@ export interface ExportInput {
   resolved: ResolvedRecap;
   layout: RecapLayout;
   film: FilmPlan;
+  /** The plan whose pages are the carousel's slides, where it is not the film's own: a Peek's loops (`recap-peek.ts`). */
+  slides?: FilmPlan;
   /** The stage's stills (prints, developed and graded) — reused as they are. */
   stills: PaintSources['still'];
   aliases: DeviceAliases;
@@ -220,8 +223,8 @@ const frame = (c: ExportClip): Drawable => ({ image: c.video, width: c.video.vid
 
 /** The keys of the clips a film plays: the cells' clips and the looping background. */
 function filmClipKeys(input: ExportInput): string[] {
-  // A Nest plays its clips by their own settings (`recap-clip-play.ts`), whatever the other templates' `videos` says.
-  const plays = input.doc.template === 'nest' || input.doc.motion.videos !== 'poster';
+  // A Nest, a Relay and a Peek play their clips by their own settings (`recap-clip-play.ts`), whatever the other templates' `videos` says.
+  const plays = ['nest', 'relay', 'peek'].includes(input.doc.template) || input.doc.motion.videos !== 'poster';
   const keys = input.resolved.slots.flatMap((s) => (s.picture?.kind === 'video' && plays ? [s.picture.key] : []));
   if (input.doc.background.kind === 'video' && input.doc.background.video) keys.push(input.doc.background.video);
   return [...new Set(keys)];
@@ -231,7 +234,7 @@ function filmClipKeys(input: ExportInput): string[] {
 async function soundBed(doc: RecapDoc, seconds: number, ticks: readonly SoundEvent[] = []): Promise<AudioBuffer | null> {
   const music = await musicBed(doc, seconds);
   if (!ticks.length) return music;
-  // The opener's ticks over the music, never under its fades: rendered apart, then added.
+  // The film's clicks over the music, never under its fades: rendered apart, then added.
   const lead = aacPrimingSeconds(BED_SAMPLE_RATE);
   const heard = await renderBed(ticks, seconds, { leadSeconds: lead });
   if (!heard) return music;
@@ -337,7 +340,7 @@ export async function exportFilm(input: ExportInput, onProgress: (p: FilmProgres
   let onePass: string | null = null;
   try {
     onProgress({ stage: 'sound', ratio: null });
-    const ticks = film.opener?.kind === 'defile' && doc.opener.ticks ? defileTicks(film.opener) : [];
+    const ticks = filmClicks(doc, film);
     // A trip opener's fonts and ground, before its first frame.
     if (film.opener && 'ready' in film.opener && film.opener.ready) await film.opener.ready().catch(() => undefined);
     // A signed film wears nothing over its pictures: it closes on the end card, silent, after its own ending.
@@ -408,7 +411,7 @@ export async function exportFilm(input: ExportInput, onProgress: (p: FilmProgres
 }
 
 /** Where a carousel's signature falls, slide by slide in its order: the pages that wear it, and whether slide `i` does. */
-export function carouselMarks(doc: RecapDoc, order: readonly ({ kind: 'page'; page: number } | { kind: 'opener' } | { kind: 'clip'; slot: string; key?: string })[],
+function carouselMarks(doc: RecapDoc, order: readonly ({ kind: 'page'; page: number } | { kind: 'opener' } | { kind: 'clip'; slot: string; key?: string })[],
 ): { pages: Set<number>; at: (i: number) => boolean } {
   const signed = recapSignedSlides(doc, order.length);
   const pages = new Set<number>();
@@ -421,9 +424,12 @@ export function carouselMarks(doc: RecapDoc, order: readonly ({ kind: 'page'; pa
 /**
  * Each page, everything on, as a PNG — the post's stills or a carousel's slides. The pages in `marked` wear the
  * recap's signature; left out, the recap's own rule over its pages decides (the stills' delivery).
+ * `only` leaves the other pages out: their place in the answer stays empty.
  */
-export async function exportPages(input: ExportInput, signal: AbortSignal = new AbortController().signal, marked?: ReadonlySet<number>): Promise<Blob[]> {
-  const { doc, film, layout } = input;
+export async function exportPages(input: ExportInput, signal: AbortSignal = new AbortController().signal, marked?: ReadonlySet<number>, only?: ReadonlySet<number>): Promise<(Blob | null)[]> {
+  const { doc, layout } = input;
+  const film = input.slides ?? input.film;
+  if (only && !only.size) return [];
   const style = SIGNATURE_STYLE_PREF.get();
   const wear = marked ?? recapSignedSlides(doc, layout.pages.length);
   if (doc.signature.on) await signatureFonts();
@@ -435,12 +441,16 @@ export async function exportPages(input: ExportInput, signal: AbortSignal = new 
   canvas.width = W;
   canvas.height = H;
   const g = context2dIn(canvas, gamut)!;
-  const out: Blob[] = [];
+  const out: (Blob | null)[] = [];
   for (let i = 0; i < layout.pages.length; i++) {
+    if (only && !only.has(i)) {
+      out.push(null);
+      continue;
+    }
     const plan = film.pages[i];
     g.setTransform(1, 0, 0, 1, 0, 0);
     // Past every entrance and before any clip's turn: the page as it rests.
-    paintRecap(g, W, doc, input.resolved, layout, film, { still: stills.still }, { t: (plan?.allOn ?? 0) + 0.01, page: i, aliases: input.aliases, clipSlides: input.clipSlides });
+    paintRecap(g, W, doc, input.resolved, layout, film, { still: stills.still }, { t: restAt(plan, 0.01), page: i, aliases: input.aliases, clipSlides: input.clipSlides });
     // Each page where the mark was put on it: its own place when dragged there, the recap's corner otherwise.
     const mark = wear.has(i) ? recapMark(doc, style, layout.pages[i].key) : null;
     if (mark) {
@@ -448,13 +458,13 @@ export async function exportPages(input: ExportInput, signal: AbortSignal = new 
       paintSignature(g, W, H, mark);
     }
     const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/png'));
-    if (blob) out.push(blob);
+    out.push(blob);
   }
   return out;
 }
 
 /** The opener's last frame as a PNG — the carousel's first slide when it is one. */
-export async function exportOpenerSlide(input: ExportInput, signal: AbortSignal = new AbortController().signal, signed = false): Promise<Blob | null> {
+async function exportOpenerSlide(input: ExportInput, signal: AbortSignal = new AbortController().signal, signed = false): Promise<Blob | null> {
   const plan = input.film.opener;
   if (!plan) return null;
   const gamut = stillsGamut(input.doc.delivery);
@@ -479,7 +489,7 @@ export async function exportOpenerSlide(input: ExportInput, signal: AbortSignal 
 export const CLIP_SLIDE_MAX = 30;
 
 /** One clip as a slide of its own, covering the format — the slide a cell's `▶ n` points at. */
-export async function exportClipSlide(input: ExportInput, key: string, onProgress: (ratio: number | null) => void, signal: AbortSignal, place?: { n: number; of: number }, signed = false, slideKey?: string): Promise<Blob | null> {
+async function exportClipSlide(input: ExportInput, key: string, onProgress: (ratio: number | null) => void, signal: AbortSignal, place?: { n: number; of: number }, signed = false, slideKey?: string): Promise<Blob | null> {
   const { clip: c } = await openForExport(input, key, signal, onProgress);
   if (!c) return null;
   // A clip that is the carousel's signed slide wears the mark over its frames: a slide is a slide.
@@ -523,6 +533,114 @@ export async function exportClipSlide(input: ExportInput, key: string, onProgres
   }
 }
 
+/** One page of the carousel as a silent loop — a Peek's slide, its tiles and the clips they show (`recap-peek.ts`): its last frame meets its first. */
+async function exportPageSlide(input: ExportInput, page: number, stills: PaintSources['still'], onProgress: (ratio: number | null) => void, signal: AbortSignal, signed: boolean): Promise<Blob> {
+  const { doc, layout, resolved } = input;
+  const film = input.slides ?? input.film;
+  const plan = film.pages[page];
+  const { width: W, height: H } = FORMATS[doc.format];
+  const mark = signed ? recapMark(doc, SIGNATURE_STYLE_PREF.get(), layout.pages[page].key) : null;
+  if (mark) await signatureFonts();
+  const clips = new Map<string, ExportClip>();
+  const windows = new Map([...plan.clips].flatMap(([slot, w]) => {
+    const key = resolved.slots.find((s) => s.id === slot)?.picture?.key;
+    return key ? [[key, w] as const] : [];
+  }));
+  try {
+    for (const key of windows.keys()) {
+      const { clip } = await openForExport(input, key, signal, onProgress);
+      if (clip) clips.set(key, clip);
+    }
+    const sources: PaintSources = {
+      still: stills,
+      clip: (key) => {
+        const c = clips.get(key);
+        return c ? frame(c) : null;
+      },
+    };
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const g = canvas.getContext('2d')!;
+    const d = doc.delivery;
+    const fps = fileFps(d.fps, doc.motion);
+    let drawn = '';
+    return await encodeFrames({
+      width: W,
+      height: H,
+      seconds: plan.length,
+      fps,
+      bitrate: deliveryBitrate({ quality: d.quality, fps }, W, H),
+      passes: d.passes,
+      draw: async (own) => {
+        const t = plan.start + own;
+        const at = filmMoment(film, doc.motion, t);
+        const image = `${at.t}|${at.clip}`;
+        if (image === drawn) return canvas;
+        drawn = image;
+        await Promise.all(
+          [...clips].map(([key, c]) => {
+            const to = clipTime(windows.get(key), c.length, at.clip);
+            return to === null ? null : seek(c, to);
+          }),
+        );
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        paintFilm(g, W, doc, resolved, layout, film, sources, { t, page, aliases: input.aliases, clipSlides: input.clipSlides, pan: true });
+        if (mark) {
+          g.setTransform(1, 0, 0, 1, 0, 0);
+          paintSignature(g, W, H, mark);
+        }
+        return canvas;
+      },
+      onProgress: (p) => onProgress(p.ratio),
+      signal,
+    });
+  } finally {
+    for (const c of clips.values()) closeClip(c);
+  }
+}
+
+/** A slide as it was written: a PNG, or an MP4 for one that moves. */
+export interface CarouselFile {
+  /** Its place in the carousel, from 0. */
+  at: number;
+  blob: Blob;
+  ext: 'png' | 'mp4';
+}
+
+/**
+ * The carousel slide by slide, in its order: a page as a PNG — as a looping
+ * MP4 when it moves (`slideIsVideo`) —, the opener's still, a clip as its own
+ * MP4. The ONE writer behind the Export tab, a post and an agent.
+ */
+export async function exportCarouselSlides(
+  input: ExportInput,
+  order: readonly CarouselSlide[],
+  onSlide: (file: CarouselFile) => void | Promise<void>,
+  onProgress: (at: number, ratio: number | null, encoding: boolean) => void,
+  signal: AbortSignal,
+): Promise<void> {
+  const marks = carouselMarks(input.doc, order);
+  const moves = (s: CarouselSlide) => slideIsVideo(s, input.layout, input.resolved, input.slides ?? input.film);
+  const still = new Set(order.flatMap((s) => (s.kind === 'page' && !moves(s) ? [s.page] : [])));
+  const pages = await exportPages(input, signal, marks.pages, still);
+  // A film is Rec.709, a slide that moves with it: its pictures from the sRGB prints, read once for them all.
+  const prints = order.some((s) => s.kind === 'page' && moves(s)) ? (await originalStills(input, signal, null)).still : input.stills;
+  for (const [i, s] of order.entries()) {
+    if (signal.aborted) throw new DOMException('Export cancelled', 'AbortError');
+    onProgress(i, null, false);
+    const encoding = (ratio: number | null) => onProgress(i, ratio, true);
+    let blob: Blob | null;
+    if (s.kind === 'opener') blob = await exportOpenerSlide(input, signal, marks.at(i));
+    else if (s.kind === 'page') blob = moves(s) ? await exportPageSlide(input, s.page, prints, encoding, signal, marks.at(i)) : (pages[s.page] ?? null);
+    else {
+      const key = input.resolved.slots.find((x) => x.id === s.slot)?.picture?.key;
+      blob = key ? await exportClipSlide(input, key, encoding, signal, { n: i + 1, of: order.length }, marks.at(i), s.key) : null;
+    }
+    if (blob) await onSlide({ at: i, blob, ext: moves(s) ? 'mp4' : 'png' });
+  }
+}
+
 /** A PNG page as the JPEG Instagram's API takes for a picture. */
 async function asJpeg(png: Blob): Promise<Blob> {
   const bitmap = await createImageBitmap(png);
@@ -537,33 +655,19 @@ async function asJpeg(png: Blob): Promise<Blob> {
   }
 }
 
-/** The slides a carousel post sends, in its order: a page or the opener as a JPEG, a clip as its own MP4. */
-export async function renderCarouselFiles(
-  input: ExportInput,
-  order: readonly ({ kind: 'page'; page: number } | { kind: 'opener' } | { kind: 'clip'; slot: string; key?: string })[],
-  base: string,
-  onProgress: (p: FilmProgress) => void,
-  signal: AbortSignal,
-): Promise<File[]> {
-  const marks = carouselMarks(input.doc, order);
-  const pages = await exportPages(input, signal, marks.pages);
+/** The slides a carousel post sends, in its order: a still as a JPEG, one that moves as its MP4. */
+async function renderCarouselFiles(input: ExportInput, order: readonly CarouselSlide[], base: string, onProgress: (p: FilmProgress) => void, signal: AbortSignal): Promise<File[]> {
   const out: File[] = [];
-  const pad = (n: number) => String(n).padStart(2, '0');
-  for (const [i, s] of order.entries()) {
-    if (signal.aborted) throw new DOMException('Cancelled', 'AbortError');
-    onProgress({ stage: 'pictures', ratio: i / Math.max(1, order.length), done: i, of: order.length });
-    if (s.kind === 'page') {
-      const png = pages[s.page];
-      if (png) out.push(new File([await asJpeg(png)], `${base}-${pad(i + 1)}.jpg`, { type: 'image/jpeg' }));
-    } else if (s.kind === 'opener') {
-      const png = await exportOpenerSlide(input, signal, marks.at(i));
-      if (png) out.push(new File([await asJpeg(png)], `${base}-${pad(i + 1)}.jpg`, { type: 'image/jpeg' }));
-    } else {
-      const key = input.resolved.slots.find((x) => x.id === s.slot)?.picture?.key;
-      const blob = key ? await exportClipSlide(input, key, (ratio) => onProgress({ stage: 'encoding', ratio }), signal, { n: i + 1, of: order.length }, marks.at(i), s.key) : null;
-      if (blob) out.push(new File([blob], `${base}-${pad(i + 1)}.mp4`, { type: 'video/mp4' }));
-    }
-  }
+  await exportCarouselSlides(
+    input,
+    order,
+    async ({ at, blob, ext }) => {
+      const name = `${base}-${String(at + 1).padStart(2, '0')}`;
+      out.push(ext === 'mp4' ? new File([blob], `${name}.mp4`, { type: 'video/mp4' }) : new File([await asJpeg(blob)], `${name}.jpg`, { type: 'image/jpeg' }));
+    },
+    (at, ratio, encoding) => onProgress(encoding ? { stage: 'encoding', ratio: ratio === null ? null : (at + ratio) / order.length } : { stage: 'pictures', ratio: at / Math.max(1, order.length), done: at, of: order.length }),
+    signal,
+  );
   return out;
 }
 
@@ -571,7 +675,7 @@ export async function renderCarouselFiles(
 export async function renderPostFiles(
   input: ExportInput,
   kind: 'reel' | 'carousel' | 'story',
-  order: Parameters<typeof renderCarouselFiles>[1],
+  order: readonly CarouselSlide[],
   base: string,
   onProgress: (p: FilmProgress) => void,
   signal: AbortSignal,

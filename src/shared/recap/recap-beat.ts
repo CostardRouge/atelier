@@ -62,7 +62,7 @@ export function beatGrid(beat: RecapBeat, loop: number, until: number): number[]
 }
 
 /** The first of `grid` at or after `t` (a hair early counts), else `t`. */
-function upTo(grid: readonly number[], t: number): number {
+export function upTo(grid: readonly number[], t: number): number {
   for (const g of grid) if (g >= t - 0.02) return g;
   return t;
 }

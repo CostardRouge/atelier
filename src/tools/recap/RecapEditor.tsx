@@ -20,15 +20,21 @@ import { CarouselSection, SheetSection } from './CarouselPanel';
 import FrameRateSection from './FrameRateSection';
 import { NestClipSection, NestMotionSection, NestSortSection } from './NestPanels';
 import PictureThumb from './PictureThumb';
+import { PileMotionSection } from './PilePanels';
+import { PeekMotionSection } from './PeekPanels';
+import type { PeekMade } from '../../shared/recap/recap-peek';
+import { RelayPassageSection, RelayTrackSection } from './RelayPanels';
+import { relayAims, relayGrid, relayPassages, relaySpan, withPassage } from '../../shared/recap/recap-relay';
 import { nestDominant, nestHandle } from '../../shared/recap/recap-nest-paint';
 import type { NestSpot } from '../../shared/recap/recap-nest';
 import { restTime } from '../../shared/recap/recap-rate';
 import { clipPlayOf } from '../../shared/recap/recap-clip-play';
 import { nestPassage, nestPlan } from '../../shared/recap/recap-nest';
-import { filledOf, naturalLength, pageAt, planFilm, type ClipLength } from '../../shared/recap/recap-motion';
-import { defileTicks, hasOpenerSlide, openerRest, planOpener } from '../../shared/recap/recap-opener-plan';
+import { filledOf, naturalLength, pageAt, planFilm, restAt, type ClipLength } from '../../shared/recap/recap-motion';
+import { filmClicks, hasOpenerSlide, openerRest, planOpener } from '../../shared/recap/recap-opener-plan';
 import { inOpener } from '../../shared/recap/recap-opener-paint';
 import { PlayClock } from '../../shared/media/play-clock';
+import { prefersReducedMotion } from '../../shared/ui/reduced-motion';
 import { useClockSelect } from '../../shared/media/use-play-clock';
 import FilmScrubber from './FilmScrubber';
 import { PAINT_FONTS, paintRecap, type Drawable, type PaintSources } from '../../shared/recap/recap-paint';
@@ -288,9 +294,15 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
     const p = nestPassage(nestPlan(doc.nest, layout, clipLength).pages, layout, doc.nest, j, clipPlayOf(clipLength.play?.(slotId)));
     return { moves: p.to - p.from, nested: p.to - p.from - (p.core.to - p.core.from) };
   };
-  const natural = useMemo(() => naturalLength(doc, layout, clipLength, filledOf(resolved), opener), [doc, layout, resolved, clipLength, opener]);
-  // A Défilé's ticks, played live with the stage and mixed into the Reel.
-  const ticks = useMemo(() => (opener?.kind === 'defile' && doc.opener.ticks ? defileTicks(opener) : []), [opener, doc.opener.ticks]);
+  // A Peek writes both its films whatever the stage plays (`recap-peek.ts`): the reel is its video, its loops the carousel's slides.
+  const films = useMemo(() => {
+    if (view.template !== 'peek') return { film };
+    const as = (made: PeekMade) => (film.peek?.made === made ? film : planFilm({ ...view, peek: { ...view.peek, made } }, layout, clipLength, filledOf(resolved), opener));
+    return { film: as('reel'), slides: as('carousel') };
+  }, [film, view, layout, resolved, clipLength, opener]);
+  const natural = useMemo(() => naturalLength(doc.template === 'peek' ? { ...doc, peek: { ...doc.peek, made: 'reel' } } : doc, layout, clipLength, filledOf(resolved), opener), [doc, layout, resolved, clipLength, opener]);
+  // The film's clicks (a Défilé's, a Pile's), played live with the stage and mixed into the Reel.
+  const ticks = useMemo(() => filmClicks(view, film), [view, film]);
   const ticksRef = useRef(ticks);
   ticksRef.current = ticks;
   const [page, setPage] = useState(0);
@@ -315,7 +327,7 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
   }, [page, pageCount]);
   // Paused, the stage shows the page with everything on: an edit is seen at once.
   useEffect(() => {
-    if (playing) return;
+    if (playing || soloRef.current) return;
     // Its still (`openerRest`: the last frame, a Virée's just before its map fades), on the film's clock — a set length scales the opener.
     if (peekOpener.current && film.lead && film.opener) setT(Math.max(0, Math.min(film.lead - 0.02, (openerRest(film.opener) / film.opener.seconds) * film.lead)));
     else if (!scrubbed.current) setT(restT(Math.min(page, pageCount - 1)));
@@ -351,11 +363,58 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
   /** A moment the next Play starts from (the opener's button, a library track), or the running film jumps to. */
   const playFrom = useRef<number | null>(null);
   const jumpTo = useRef<number | null>(null);
+  // ---- a Relay's transition in hand (`RelayPanels.tsx`): the stage loops it alone ----
+  const [relayHand, setRelayHand] = useState<{ at: number; solo: boolean }>({ at: 0, solo: false });
+  const relayPics = useMemo(() => (doc.template === 'relay' ? layout.pages.flatMap((p) => p.parts.flatMap((c) => (c.kind === 'cell' ? (resolved.slots.find((s) => s.id === c.id)?.picture ?? []) : []))) : []), [doc.template, layout, resolved]);
+  const relayPs = useMemo(() => relayPassages(doc.relay, relayPics.length), [doc.relay, relayPics.length]);
+  const relayAt = Math.max(0, Math.min(relayHand.at, relayPs.length - 1));
+  const solo = useMemo(() => (relayHand.solo && tab === 'motion' && doc.template === 'relay' ? relaySpan(film, relayPs, relayAt) : null), [relayHand.solo, tab, doc.template, film, relayPs, relayAt]);
+  const soloRef = useRef(solo);
+  soloRef.current = solo;
+  /** The transition in hand starts over at the next frame. */
+  const soloAgain = useRef(false);
+  const leaveSolo = useCallback(() => setRelayHand((h) => (h.solo ? { ...h, solo: false } : h)), []);
+  useEffect(() => {
+    if (tab !== 'motion') leaveSolo();
+  }, [tab, leaveSolo]);
+  const showPassage = useCallback((at: number) => {
+    setRelayHand({ at, solo: true });
+    soloAgain.current = true;
+    peekOpener.current = false;
+    scrubbed.current = false;
+    // Without motion, the transition is held half way: what it does is seen.
+    setPlaying(!prefersReducedMotion());
+  }, []);
+  // Paused on it, the stage stays where it was in the transition — or shows it half way.
+  useEffect(() => {
+    if (playing || !solo) return;
+    const turn = film.relay?.[relayAt];
+    if (turn && (soloAgain.current || clock.t < solo[0] || clock.t > solo[1])) setT((turn.at + turn.end) / 2);
+    soloAgain.current = false;
+  }, [playing, solo, film, relayAt, clock, setT]);
+  const aimPassage = useCallback(
+    (x: number, y: number) => {
+      const page = layoutRef.current.pages[0];
+      const { C, R } = relayGrid(doc.relay.cols, page.width, page.height);
+      // The tile under the pointer, as the pattern reads it: a fraction from the first tile to the last.
+      const tile = (f: number, n: number) => Math.min(1, Math.floor(f * n) / (n - 1));
+      change((d) => {
+        const p = relayPassages(d.relay, relayPics.length)[relayAt];
+        return p ? withRecap(d, { relay: withPassage(d.relay, relayAt, p, { from: [tile(x, C), tile(y, R)] }) }) : d;
+      });
+      showPassage(relayAt);
+    },
+    [change, doc.relay.cols, relayPics.length, relayAt, showPassage],
+  );
+  /** How long a Relay's or a Peek's clip is on the page: from the first tile of it to the last. */
+  const tiledClipSeconds = (slotId: string) => Math.max(0.1, (film.pages[pageOfSlot(layout, slotId)]?.clips.get(slotId) ?? []).reduce((s, w) => s + w.to - w.from, 0));
+  const relayStill = useCallback((key: string) => pictures.small(key) ?? pictures.still(key), [pictures.small, pictures.still]);
   /**
    * Show a page. Paused, the stage rests on it and Play starts there; playing, the film JUMPS to where the page
    * begins and keeps playing (his ask: a click on a picture while it plays is a seek, as in a video editor).
    */
   const goToPage = useCallback((p: number) => {
+    leaveSolo();
     scrubbed.current = false;
     peekOpener.current = false;
     if (playingRef.current) jumpTo.current = startOf(p);
@@ -363,7 +422,11 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
   }, []);
   const clipsRef = useRef(clips);
   clipsRef.current = clips;
+  const wasPlaying = useRef(false);
   useEffect(() => {
+    // An edit while it plays runs this again: a transition looped alone then goes on where it was.
+    const goesOn = wasPlaying.current;
+    wasPlaying.current = playing;
     if (!playing) {
       clipsRef.current.halt();
       soundRef.current.halt();
@@ -376,10 +439,20 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
     // Play starts where the stage is: the moment scrubbed to, else the beginning of the page shown (the first page from
     // the film's first second) — his ask: a slide clicked, then Play, plays from that slide, not from the start.
     let now = playFrom.current ?? (scrubbed.current && clock.t < filmRef.current.total - 0.05 ? clock.t : startOf(pageNow.current));
+    const alone = soloRef.current;
+    if (alone && playFrom.current === null) now = goesOn && clock.t >= alone[0] && clock.t < alone[1] ? clock.t : alone[0];
     playFrom.current = null;
     jumpTo.current = null;
     scrubbed.current = false;
     soundRef.current.cue(ticksRef.current, now);
+    // A Peek's carousel: the slide in hand goes round alone, as it will in the post.
+    let slide = pageAt(filmRef.current, now);
+    const spanAt = (t: number): readonly [number, number] => {
+      if (soloRef.current) return soloRef.current;
+      const f = filmRef.current;
+      const p = f.peek?.made === 'carousel' && !inOpener(f, t) ? f.pages[Math.min(slide, f.pages.length - 1)] : null;
+      return p ? [p.start, p.start + p.length - 1e-6] : [0, f.total];
+    };
     const tick = () => {
       const at = performance.now();
       now += (at - last) / 1000;
@@ -388,12 +461,16 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
       if (jumpTo.current !== null) {
         now = Math.max(0, Math.min(jumpTo.current, filmRef.current.total - 0.05));
         jumpTo.current = null;
+        slide = pageAt(filmRef.current, now);
         soundRef.current.cue(ticksRef.current, now);
       }
-      if (now >= filmRef.current.total) {
-        now = 0;
-        soundRef.current.cue(ticksRef.current, 0);
+      // The film goes round — or the one transition, the one slide in hand does.
+      const [begin, end] = spanAt(now);
+      if (now >= end || now < begin || (soloAgain.current && soloRef.current)) {
+        now = begin;
+        soundRef.current.cue(ticksRef.current, now);
       }
+      soloAgain.current = false;
       clock.seek(now);
       // The page only when it turns: the editor re-renders a few times a film, not sixty times a second.
       const p = pageAt(filmRef.current, now);
@@ -408,6 +485,7 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
   const togglePlay = useCallback(() => setPlaying((p) => !p), []);
   /** The film from its first second: the opener, then the recap. */
   const playOpener = useCallback(() => {
+    leaveSolo();
     setPlaying(false);
     window.setTimeout(() => {
       playFrom.current = 0;
@@ -533,7 +611,7 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
       const g = c.getContext('2d');
       if (!g) return;
       // Through the clips' PEEK: the poster never seeks the stage's own elements (that made a paused background jump).
-      paintRecap(g, w, doc, resolved, layout, film, { still: pictures.still, ...clips.peek }, { t: (film.pages[0]?.allOn ?? 0) + 1, page: 0, aliases, clipSlides });
+      paintRecap(g, w, doc, resolved, layout, film, { still: pictures.still, ...clips.peek }, { t: restAt(film.pages[0], 1), page: 0, aliases, clipSlides });
       void c.convertToBlob({ type: 'image/jpeg', quality: 0.82 }).then((b) => putThumb(doc.id, b));
     }, 1500);
     return () => {
@@ -545,7 +623,13 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
   const select = useCallback((s: Selection) => {
     leaveOpener();
     // Playing, a picture clicked on the stage sends the film back to where it begins — the film plays on.
-    if (s?.kind === 'cell' && playingRef.current) goToPage(pageOfSlot(layoutRef.current, s.id));
+    if (s?.kind === 'cell' && playingRef.current) {
+      const p = pageOfSlot(layoutRef.current, s.id);
+      goToPage(p);
+      // On a Pile's one page, a picture begins when it lands.
+      const plan = filmRef.current.pages[p];
+      if (plan?.leaves) jumpTo.current = plan.cells.get(s.id)?.at ?? jumpTo.current;
+    }
     setSelection((cur) => (sameSelection(cur, s) && s?.kind === 'background' ? null : s));
     const to = tabOf(s);
     if (to) setTab(to);
@@ -743,6 +827,7 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
     resolved,
     layout,
     film,
+    films,
     sources,
     // Made further down, with the export's other doors: read when an agent exports, never during a render.
     stillsIn: (gamut, signal) => stillsInRef.current(gamut, signal),
@@ -1110,8 +1195,8 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
                 thumb={(pic) => <PictureThumb pic={pic} client={instance ? client : null} instance={instance} file={files.get(pic.key) ?? null} className="absolute inset-0 w-full h-full" />}
               />
             )}
-            {/* The slide on the stage: a carousel slide shows ITS pictures; the template's own page, its places, dragged to swap (a dump's and a sheet's ARE the carousel's tray). */}
-            {flowPage && shownPage ? (
+            {/* The slide on the stage: a carousel slide shows ITS pictures; the template's own page, its places, dragged to swap (a dump's, a sheet's and a pile's ARE the carousel's tray). */}
+            {flowPage && shownPage && doc.template !== 'pile' ? (
               <SlideTray
                 page={shownPage}
                 index={Math.min(page, pageCount - 1)}
@@ -1121,7 +1206,7 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
                 change={change}
                 thumbs={{ client: instance ? client : null, instance, files }}
               />
-            ) : doc.template !== 'dump' && doc.template !== 'sheets' && (
+            ) : doc.template !== 'dump' && doc.template !== 'sheets' && doc.template !== 'pile' && (
               <PlacesTray
                 doc={doc}
                 resolved={resolved}
@@ -1133,6 +1218,17 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
             )}
             {doc.template === 'nest' && slot?.picture?.kind === 'video' && (
               <NestClipSection pic={slot.picture} length={clips.lengths.get(slot.picture.key) ?? slot.picture.duration ?? 0} base={doc.nest.hold + doc.nest.move} passage={clipPassage(slot.id)} dive={doc.nest.direction === 'dive'} change={change} />
+            )}
+            {(doc.template === 'relay' || doc.template === 'peek') && slot?.picture?.kind === 'video' && (
+              <NestClipSection
+                pic={slot.picture}
+                length={clips.lengths.get(slot.picture.key) ?? slot.picture.duration ?? 0}
+                base={tiledClipSeconds(slot.id)}
+                passage={{ moves: tiledClipSeconds(slot.id), nested: 0 }}
+                dive={false}
+                change={change}
+                timed={false}
+              />
             )}
             {slot ? (
               <SlotSection
@@ -1238,7 +1334,23 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
               files={files}
               onPlay={playOpener}
             />
-            {doc.template === 'nest' ? <NestMotionSection doc={doc} change={change} /> : <MotionSection doc={doc} change={change} />}
+            {doc.template === 'relay' ? (
+              <>
+                <RelayTrackSection
+                  doc={doc}
+                  change={change}
+                  pictures={relayPics}
+                  hand={{ at: relayAt, solo: Boolean(solo) }}
+                  onShow={showPassage}
+                  onSolo={(on) => (on ? showPassage(relayAt) : leaveSolo())}
+                  film={film}
+                  clock={clock}
+                  playing={playing}
+                  thumb={(pic) => <PictureThumb pic={pic} client={instance ? client : null} instance={instance} file={files.get(pic.key) ?? null} className="absolute inset-0 w-full h-full" />}
+                />
+                <RelayPassageSection doc={doc} change={change} pictures={relayPics} hand={{ at: relayAt, solo: Boolean(solo) }} onShow={showPassage} still={relayStill} version={pictures.version} />
+              </>
+            ) : doc.template === 'nest' ? <NestMotionSection doc={doc} change={change} /> : doc.template === 'peek' ? <PeekMotionSection doc={doc} change={change} /> : doc.template === 'pile' ? <PileMotionSection doc={doc} change={change} pictures={film.pages[0]?.cells.size ?? 0} seconds={film.total} /> : <MotionSection doc={doc} change={change} />}
             <FrameRateSection doc={doc} change={change} />
           </>
         );
@@ -1257,6 +1369,7 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
         clock={clock}
         total={film.total}
         onScrub={(v) => {
+          leaveSolo();
           setPlaying(false);
           scrubbed.current = true;
           peekOpener.current = false;
@@ -1369,6 +1482,7 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
       onDropOut={dropOnSlide}
       pan={playing}
       onNestSpot={placeNest}
+      onAim={solo && relayPs[relayAt] && relayAims(relayPs[relayAt].kind) ? aimPassage : undefined}
     />
   );
 
@@ -1496,7 +1610,7 @@ export default function RecapEditor({ doc, change, saveState, onBack, headerExtr
           {panel(tab)}
           {exportSeen.current && (
             <RecapExportPanel
-              ctx={{ doc, film, layout, resolved, sources, aliases, clipSlides, files, original: fetchOriginal, stillOriginal, stillsIn, originals, listen: listenWithFilm }}
+              ctx={{ doc, ...films, layout, resolved, sources, aliases, clipSlides, files, original: fetchOriginal, stillOriginal, stillsIn, originals, listen: listenWithFilm }}
               natural={natural}
               change={change}
               visible={tab === 'export'}

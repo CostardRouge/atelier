@@ -43,7 +43,14 @@ export interface FilmMoment {
   clip: number;
 }
 
-type Timed = { pages: readonly Pick<FilmPlan['pages'][number], 'start' | 'length' | 'allOn'>[]; lead?: number };
+type Timed = { pages: readonly Pick<FilmPlan['pages'][number], 'start' | 'length' | 'allOn' | 'leaves' | 'whole'>[]; lead?: number };
+
+/**
+ * The ONE instant some pages have a still at: a Pile's, all on and none gone
+ * yet; a Relay's, its picture whole. Never moved to a held image, which may be
+ * a moment too soon or too late. Null for the others.
+ */
+export const stillAt = (p: Pick<FilmPlan['pages'][number], 'allOn' | 'leaves' | 'whole'>): number | null => (p.whole ? p.allOn : p.leaves ? p.allOn + 0.001 : null);
 
 function pageStart(film: Timed, t: number): number {
   let start = film.pages[0]?.start ?? 0;
@@ -54,7 +61,7 @@ function pageStart(film: Timed, t: number): number {
 /** What the film shows at `t`: held images counted from the page's first one; the opener untouched. */
 export function filmMoment(film: Timed, m: MotionRates, t: number): FilmMoment {
   const clips = clipsRateOf(m);
-  if ((!m.fps && !clips) || t < (film.lead ?? 0)) return { t, clip: t };
+  if ((!m.fps && !clips) || t < (film.lead ?? 0) || film.pages.some((p) => stillAt(p) === t)) return { t, clip: t };
   const start = pageStart(film, t);
   if (t < start) return { t, clip: t };
   return { t: start + tick(t - start, m.fps), clip: start + tick(t - start, clips) };
@@ -66,6 +73,8 @@ export function filmMoment(film: Timed, m: MotionRates, t: number): FilmMoment {
  */
 export function restTime(film: Timed, m: MotionRates, p: number): number {
   const page = film.pages[p];
+  const still = page ? stillAt(page) : null;
+  if (still !== null) return still;
   const t = (page?.allOn ?? 0) + 0.05;
   if (!page || !m.fps || filmMoment(film, m, t).t >= page.allOn - 1e-6) return t;
   const next = page.start + Math.ceil((page.allOn - page.start) * m.fps - 1e-6) / m.fps + 1e-3;

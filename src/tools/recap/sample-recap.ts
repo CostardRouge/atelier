@@ -60,6 +60,12 @@ export function sampleRecap(template: RecapTemplate, anchor: string, period: { f
   }
   // A Nest is chosen by hand: its card lets the rule pick five, so it has a chain to show.
   if (template === 'nest') doc = withRecap(doc, { count: 5, carousel: { ...doc.carousel, byHand: false, chosen: null } });
+  // A Pile too, and it is nothing without a pile: every sample.
+  if (template === 'pile') doc = withRecap(doc, { count: SAMPLES, carousel: { ...doc.carousel, byHand: false, chosen: null } });
+  // A Relay hands on its whole sequence: eight pictures, as it opens.
+  if (template === 'relay') doc = withRecap(doc, { count: 8, carousel: { ...doc.carousel, byHand: false, chosen: null } });
+  // A Peek hands on too, once its tiles have blinked: its reel, a few pictures.
+  if (template === 'peek') doc = withRecap(doc, { count: 4, peek: { ...doc.peek, made: 'reel', hold: 2 }, carousel: { ...doc.carousel, byHand: false, chosen: null } });
   let days = templateDays(doc);
   if (period && PERIOD_TEMPLATES.includes(template)) {
     const held = enumerateDays(period.from, period.to).slice(0, SAMPLES);

@@ -31,6 +31,7 @@ describe('recap text styles', () => {
     expect(readTextStyles({ heading: { size: 2 }, bogus: { size: 2 } })).toEqual({ heading: expect.objectContaining({ size: 2 }) });
     expect(rolesOf('month')).toContain('weekdays');
     expect(rolesOf('onThisDay')).toContain('labels');
+    expect(rolesOf('pile')).toEqual(['heading', 'subheading', 'cta']);
   });
 
   it('draws each text in its own style: face, weight, colour, outline, size', () => {

@@ -16,6 +16,14 @@ import {
 const pic = (key: string, day: string, extra: Partial<RecapPicture> = {}): RecapPicture => ({ key, origin: 'local', name: key, kind: 'photo', day, ...extra });
 
 describe('recap document', () => {
+  it('gives a clip stored without its length the one it has when it is added again', () => {
+    const doc = withPictures(createRecapDoc('month', 'local', { anchor: '2026-10-14', now: 1 }), [pic('c', '2026-10-02', { kind: 'video', duration: 0, name: 'kept' }), pic('d', '2026-10-03', { kind: 'video', duration: 2 })], 2);
+    const again = withPictures(doc, [pic('c', '2026-10-02', { kind: 'video', duration: 4, width: 720, height: 900, name: 'new' }), pic('d', '2026-10-03', { kind: 'video', duration: 9 })], 3);
+    expect(again.pictures.map((p) => p.duration)).toEqual([4, 2]);
+    expect(again.pictures[0]).toMatchObject({ name: 'kept', width: 720 });
+    expect(withPictures(again, [pic('c', '2026-10-02', { kind: 'video', duration: 4 })], 4)).toBe(again);
+  });
+
   it('has a clip that joins a Nest play from its reveal, and leaves the ones it holds alone', () => {
     const clip = (key: string) => pic(key, '2026-10-02', { kind: 'video', duration: 8 });
     const old = readRecapDoc({ ...createRecapDoc('nest', 'local', { now: 1000 }), pictures: [clip('old.mp4')] }, 'local')!;

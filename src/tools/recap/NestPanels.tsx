@@ -433,9 +433,9 @@ function PlaysWhile({ play, dive, onPlay }: { play: ClipPlay; dive: boolean; onP
  * (`recap-clip-play.ts`). ONE choice of three replaces a play/pause switch, a speed and a length set apart; the
  * line under it says what the choice comes to. *Plays while* (lab 4) is when it moves on its way through the Nest. *On screen* is the clip's own passage — the Nest's until touched.
  */
-export function NestClipSection({ pic, length, base, passage, dive, change }: { pic: RecapPicture; length: number; /** The Nest's own time on screen for a picture: its hold and its move. */ base: number; /** How long it moves in all, and the part of it spent as an inset. */ passage: { moves: number; nested: number }; dive: boolean; change: Change }) {
+export function NestClipSection({ pic, length, base, passage, dive, change, timed = true }: { pic: RecapPicture; length: number; /** The template's own time on screen for this picture: in a Nest, its hold and its move. */ base: number; /** How long it moves in all, and the part of it spent as an inset. */ passage: { moves: number; nested: number }; dive: boolean; change: Change; /** Its time on screen, and when it moves in it, may be its own; in a Relay the transitions on either side make them. */ timed?: boolean }) {
   const play = clipPlayOf(pic.play);
-  const onScreen = play.onScreen ?? base;
+  const onScreen = (timed ? play.onScreen : null) ?? base;
   const set = (patch: Partial<ClipPlay>) => change((d) => withPicture(d, pic.key, { play: storedClipPlay({ ...play, ...patch }) }));
   const span = excerptSpan(play, passage.moves, length);
   /** What its neighbours' pages add to its own. */
@@ -472,7 +472,7 @@ export function NestClipSection({ pic, length, base, passage, dive, change }: { 
                   // The band's place is where the excerpt starts; its length, all the time it moves at this speed.
                   const out = loop.loopOut ?? length;
                   const on = Math.min(ON_SCREEN_RANGE[1], Math.max(ON_SCREEN_RANGE[0], (out - loop.loopIn) / play.speed - around));
-                  set({ start: Math.round(loop.loopIn * 10) / 10, ...(Math.abs(on - onScreen) > 0.05 ? { onScreen: Math.round(on * 10) / 10 } : {}) });
+                  set({ start: Math.round(loop.loopIn * 10) / 10, ...(timed && Math.abs(on - onScreen) > 0.05 ? { onScreen: Math.round(on * 10) / 10 } : {}) });
                 }}
               />
             )}
@@ -480,11 +480,11 @@ export function NestClipSection({ pic, length, base, passage, dive, change }: { 
           </>
         )}
         {play.mode === 'still' && <SliderRow label="Frame at" value={Math.min(play.frame, Math.max(0, length))} min={0} max={Math.max(0, Math.round(length * 10) / 10)} step={0.1} reset={0} format={seconds} onChange={(frame) => set({ frame })} disabled={!known} />}
-        {play.mode !== 'still' && <PlaysWhile play={play} dive={dive} onPlay={(next) => change((d) => withPicture(d, pic.key, { play: storedClipPlay(next) }))} />}
+        {timed && play.mode !== 'still' && <PlaysWhile play={play} dive={dive} onPlay={(next) => change((d) => withPicture(d, pic.key, { play: storedClipPlay(next) }))} />}
         <p className="m-0 rounded-control bg-accent-wash px-2.5 py-1.5 font-mono text-2xs tabular-nums text-ink" role="status">
           {describeClipPlay(play, passage.moves, length, passage.nested)}
         </p>
-        <SliderRow
+        {timed && <SliderRow
           label="On screen"
           value={onScreen}
           min={ON_SCREEN_RANGE[0]}
@@ -493,7 +493,7 @@ export function NestClipSection({ pic, length, base, passage, dive, change }: { 
           reset={base}
           format={(v) => (play.onScreen === null ? `${v.toFixed(1)} s · the Nest’s` : seconds(v))}
           onChange={(v) => set({ onScreen: Math.abs(v - base) < 0.05 ? null : v })}
-        />
+        />}
       </div>
     </InspectorSection>
   );

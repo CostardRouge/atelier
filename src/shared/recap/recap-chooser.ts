@@ -118,6 +118,8 @@ export function slideLabel(layout: RecapLayout, slot: string): string | null {
   for (let i = 0; i < layout.pages.length; i++) {
     const cells = layout.pages[i].parts.filter((p) => p.kind === 'cell');
     const at = cells.findIndex((p) => p.id === slot);
+    // One page holds them all (a Pile): there is no slide to name.
+    if (at >= 0 && layout.pages.length === 1 && cells.length > 1) return `Picture ${at + 1} of ${cells.length}`;
     if (at >= 0) return cells.length > 1 ? `Slide ${i + 1} · ${at + 1} of ${cells.length}` : `Slide ${i + 1}`;
   }
   return null;

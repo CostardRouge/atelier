@@ -11,6 +11,22 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 
 ### Added
 
+- Recap: a new template, **Pile**. Your pictures land one after the other over the title, in a snake down the page, the
+  last ones large in the middle, then leave in the same order until the title is alone again, so the video loops. You
+  pick the pictures and their order. *Layout* sets their size, how many end large, the path (Snake, Rows, Spiral,
+  Chance) and whether they pass over the title or under it; *Motion* sets the length, how much it slows down, how many
+  stay on screen, how they leave and arrive, and a click on each one.
+- Recap: a new template, **Relay**. Each picture fills the page and hands it to the next one tile by tile, the last back
+  to the first, so the video loops. *Motion* shows your pictures in a row with a transition between each two: click one
+  to see it alone, over and over, and choose among nine patterns drawn on your own two pictures (Wipe, Chevron, Spiral,
+  Circle, Diamond, Snake, Blinds, Checker, Noise), where it starts, how long it lasts, whether the next one waits for it
+  or chases it, and how a tile arrives. Three ready sequences, *Apply to all*, *Surprise me*, and transitions on the
+  beat of your sound. *Layout* sets the columns and the grid's black lines. Clips play while they pass.
+- Recap: a new template, **Peek**. A fine grid lies over each picture, and near its right edge the tiles blink to show the
+  next one, as if it lay behind. *Made for* Carousel, each slide is a video that loops without a jump and announces the
+  next, the last one resting under its grid; *Made for* Reel, the tiles end up taking the whole page, picture after
+  picture, back to the first. *Motion* sets how far the tiles reach, how many at the edge, how long each stays and whether
+  the picture before shows too; *Layout*, the columns and the lines. Clips play in their slide.
 - Recap: *Motion › Frame rate*, for every recap — the film at 24, 15, 10 or 5 images a second for a jerky, hand-made
   feel, and the clips at a rate of their own (a smooth camera over jerky clips, or the reverse). The opener and the end
   card stay smooth; the file stays at 30 or 60 with its images repeated, and a film at 24 is written at 24.
@@ -20,11 +36,15 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 
 ### Changed
 
+- Recap: a *Blurred* background with its blur at 0 shows exactly its frame, no longer slightly closer.
+
 - The home page is an index of the tools by name: one line per editor, with your last documents beside it as pictures (projects, a trip's days, a roll, an atlas, the series' covers, mosaics, recaps), at every width and without hovering. The smaller tools sit on the line of the editor they go with. A line still opens the tool's gallery.
 - Flight Atlas, Storytelling, Mosaic and Recap show what you last made there on the home page, and Mosaic and Recap have a drawing until you have made something.
 
 ### Fixed
 
+- Recap: a clip added from a file on this device plays. Its length was read as zero, so it showed its first picture only
+  (add the file again in a recap made before).
 - The app's icon on an iPhone or iPad stays readable with iOS's Dark icons: a light frame on a dark tile, as on
   Android. An icon already installed changes only once you remove it and add it again; export the documents you keep
   in that app first, as iOS may delete them with it.
