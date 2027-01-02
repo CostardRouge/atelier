@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { beforeClip } from './wipe-clip';
+import { beforeClip, splitDrawn } from './wipe-clip';
 
 describe('beforeClip', () => {
   it('shows nothing without a split or before anything is measured', () => {
@@ -23,5 +23,18 @@ describe('beforeClip', () => {
   it('stops at the picture’s right edge with the divider all the way across', () => {
     expect(beforeClip(1, { w: 300, h: 200 }, { width: 800, height: 200 })).toBe('inset(0 250px 0 0)');
     expect(beforeClip(1.5, { w: 300, h: 200 }, { width: 800, height: 200 })).toBe('inset(0 250px 0 0)');
+  });
+});
+
+describe('splitDrawn', () => {
+  it('draws the before side from the press, not from the lift', () => {
+    expect(splitDrawn(0, true, false)).toBe(false);
+    expect(splitDrawn(0, true, true)).toBe(true);
+    expect(splitDrawn(0.5, true, false)).toBe(true);
+  });
+
+  it('draws none while nothing is compared, whatever the hand does', () => {
+    expect(splitDrawn(0.5, false, false)).toBe(false);
+    expect(splitDrawn(0, false, true)).toBe(false);
   });
 });

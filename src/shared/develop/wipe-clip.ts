@@ -27,6 +27,16 @@ export function beforeClip(
   return `inset(0 ${round2(box.width - cut)}px 0 0)`;
 }
 
+/**
+ * Whether the before side is DRAWN: a divider placed past the left edge, or one
+ * under the hand. A drag moves the divider without a render (`liveWipe`), so
+ * the first pull off the left edge still reads `wipe` 0 until the lift — and
+ * the before layer, never painted, had nothing to show under its clip.
+ */
+export function splitDrawn(wipe: number, comparing: boolean, dragging: boolean): boolean {
+  return comparing && (wipe > 0 || dragging);
+}
+
 function round2(n: number): number {
   return Math.round(n * 100) / 100;
 }
