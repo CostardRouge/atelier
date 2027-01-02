@@ -23,7 +23,7 @@ import { openStageStill } from './stage-sources';
 import { usePictureZoom, viewTransform, type PictureZoom } from '../ui/use-picture-zoom';
 import { HISTOGRAM_SAMPLE_EDGE, luminanceHistogram, type Histogram } from './histogram';
 import { HAND_SETTLE_MS, HAND_WARM_MS, handSize, inputsMoved, isHandStep } from './stage-hand';
-import { beforeClip } from './wipe-clip';
+import { beforeClip, splitDrawn } from './wipe-clip';
 import { WIPE_DETENTS, detentOf } from './wipe-detents';
 
 /** The long edge a colour-range sample is read at: fine enough to aim, coarse enough to average grain away. */
@@ -530,6 +530,8 @@ export interface DevelopPicture {
    * 0 = no split, the whole picture corrected.
    */
   wipe: number;
+  /** The before side is drawn: a divider placed, or one under the hand (`splitDrawn`). */
+  splitShown: boolean;
   /**
    * The as-shot picture on a canvas of its own, laid over the stage's in the
    * same box and transform, and cut at the divider by `beforeClip` — the
@@ -982,11 +984,13 @@ export function useDevelopPicture({
    * was the moment the tool is put down.
    */
   const suspended = Boolean(paint) || picking;
-  const shownWipe = compare && !suspended ? wipe : 0;
+  const splitOffered = compare && !suspended;
+  const shownWipe = splitOffered ? wipe : 0;
+  const [wipeDragging, setWipeDragging] = useState(false);
   // Whether there is a before side at all: what the stage's PAINT follows.
   // Where the divider is goes only to the before layer's clip, so a drag of
   // the divider repaints nothing (`wipe-clip.ts`).
-  const splitShown = shownWipe > 0;
+  const splitShown = splitDrawn(shownWipe, splitOffered, wipeDragging);
 
   // Read at decode time, not listed as a dep: the gain is measured by the
   // first decode and STORED by the host right after, and a re-decode for the
@@ -2514,7 +2518,6 @@ export function useDevelopPicture({
   // picture as drawn; ⌥ drags past them. The ticks show only while a drag
   // is under way, and the one holding is said in the accent.
   const [wipeCaught, setWipeCaught] = useState<number | null>(null);
-  const [wipeDragging, setWipeDragging] = useState(false);
   const wipeCaughtRef = useRef<number | null>(null);
   // The divider UNDER THE HAND (pass D, D4): a drag moves it here and places the before layer's clip
   // and the handle itself, and React hears where it was left when the hand lifts. Setting the split
@@ -2762,6 +2765,7 @@ export function useDevelopPicture({
     gamut: rawGamut,
     view,
     wipe: shownWipe,
+    splitShown,
     beforeCanvasRef,
     wipeHandleRef,
     overlayRef,

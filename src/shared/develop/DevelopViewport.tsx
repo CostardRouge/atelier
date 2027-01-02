@@ -254,7 +254,7 @@ export default function DevelopViewport({
    */
   onCropToView?: () => void;
 }) {
-  const { view, source, problem, cube, holding, wipe, divider, handlers } = picture;
+  const { view, source, problem, cube, holding, splitShown, divider, handlers } = picture;
   const picking = Boolean(onPick && picture.picking && source);
   // Under a finger the picture itself is held for its before (`hold-before.ts`):
   // the pill is a mouse's way in and only takes room over a phone's photograph.
@@ -523,7 +523,7 @@ export default function DevelopViewport({
           title="Drag to compare with the picture as shot — the middle and the edges hold the line (⌥ drags past them); double-click for the middle"
           aria-hidden="true"
         >
-          {wipe > 0 && (
+          {splitShown && (
             <span
               className={`absolute inset-y-0 left-1/2 pointer-events-none ${
                 divider.caught ? 'w-[2px] -ml-px bg-accent' : 'w-[1.5px] -ml-[0.75px] bg-on-media/90'
@@ -763,11 +763,11 @@ export default function DevelopViewport({
       )}
       {source && cube && !picking && (
         <>
-          {beforeMenu && wipe > 0 && !holding ? (
+          {beforeMenu && splitShown && !holding ? (
             <BeforeLabel menu={beforeMenu} />
           ) : (
             <span className={`absolute top-2 left-2.5 ${developPillClass} bg-surface/86 text-ink-soft`}>
-              {holding ? 'before' : wipe > 0 ? 'before · after' : 'after'}
+              {holding ? 'before' : splitShown ? 'before · after' : 'after'}
             </span>
           )}
           {!coarse && (

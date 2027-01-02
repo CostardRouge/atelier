@@ -304,20 +304,14 @@ async function demo(context, work, routes) {
     await drag('Temperature', 0.5, 0.6, 700);
     await drag('Exposure', 0.5, 0.55, 700);
     await page.waitForTimeout(400);
-    // The divider waits at the picture's left edge. The app draws the "before" side from the first release on, so
-    // a short pull brings it out and a second one wipes. Held low, where the pointer leaves its handle in sight.
+    // The divider waits at the picture's left edge. Held low, where the pointer leaves its handle in sight.
     const b = await stageBox(page);
     const y = b.y + b.height * 0.72;
-    const wipe = async (to, ms) => {
-      const grip = await page.locator('[data-wipe-handle]').first().boundingBox();
-      if (Math.abs(at[0] - grip.x - grip.width / 2) > 2) await glide(grip.x + grip.width / 2, y, 500);
-      await page.mouse.down();
-      for (const x of to) await glide(b.x + b.width * x, y, ms);
-      await page.mouse.up();
-    };
-    await wipe([0.12], 260);
-    await page.waitForTimeout(120);
-    await wipe([0.82, 0.46], 1300);
+    const grip = await page.locator('[data-wipe-handle]').first().boundingBox();
+    await glide(grip.x + grip.width / 2, y, 500);
+    await page.mouse.down();
+    for (const x of [0.82, 0.46]) await glide(b.x + b.width * x, y, 1400);
+    await page.mouse.up();
     await page.waitForTimeout(1300);
   });
   await page.close();

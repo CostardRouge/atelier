@@ -48,6 +48,8 @@ Versions 0.1.0 to 0.12.0 were given after the fact to the history's turning poin
 - The app's icon on an iPhone or iPad stays readable with iOS's Dark icons: a light frame on a dark tile, as on
   Android. An icon already installed changes only once you remove it and add it again; export the documents you keep
   in that app first, as iOS may delete them with it.
+- Develop: the first time you drag the before/after divider from the picture's left edge, the before side and its line
+  show while you drag, not only once you let go.
 
 ## [1.19.0] - 2026-12-21 — Malachite
 
