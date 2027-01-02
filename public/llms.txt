@@ -29,4 +29,4 @@ Atelier is a thin shell plus self-contained tools that share one asset library: 
 - [Home](https://atelier.steeve.website/): The suite's home page, one card per tool.
 - [Driving Atelier from an agent](https://atelier.steeve.website/#/agents): How to connect an MCP client (Claude Desktop, Claude Code, others) to an open Atelier tab through a local bridge.
 - [Legal notice](https://atelier.steeve.website/#/legal): Publisher, host, what the browser keeps, every request that may leave it, what is counted and the switch to stop it.
-- [Source code](https://github.com/CostardRouge/atelier): The repository, its README and its changelog.
+- [Source code](https://github.com/CostardRouge/atelier): The repository, with its README, its full guide and its changelog.
